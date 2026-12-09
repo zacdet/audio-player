@@ -44,16 +44,23 @@ final class GespeicherteBuchdaten {
     var name: String = ""
     var dauer: Double = 0
     var position: Double = 0
+    var tempo: Double = 1
+    var zuletztGehoert: Date?
 
     init() {}
 
     var buchdaten: Buchdaten {
-        Buchdaten(kennung: Buchkennung(normalisiertemNamen: name, dauer: dauer), position: position)
+        Buchdaten(
+            kennung: Buchkennung(normalisiertemNamen: name, dauer: dauer), position: position, tempo: tempo,
+            zuletztGehoert: zuletztGehoert
+        )
     }
 
     func uebernehmen(_ daten: Buchdaten) {
         name = daten.kennung.name
         dauer = daten.kennung.dauer
         position = daten.position
+        tempo = daten.tempo
+        zuletztGehoert = daten.zuletztGehoert
     }
 }

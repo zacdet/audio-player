@@ -68,7 +68,8 @@ final class Sperrbildschirm {
             MPMediaItemPropertyTitle: buch.name,
             MPMediaItemPropertyPlaybackDuration: buch.dauer,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: steuerung.position,
-            MPNowPlayingInfoPropertyPlaybackRate: steuerung.spielt ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: steuerung.spielt ? steuerung.tempo : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: steuerung.tempo,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if let autor = buch.autor { info[MPMediaItemPropertyArtist] = autor }

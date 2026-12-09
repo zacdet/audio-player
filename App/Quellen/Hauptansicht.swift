@@ -107,4 +107,5 @@ private final class VorschauEngine: AudioEngine {
     func abspielen() {}
     func pausieren() {}
     func spulen(zu position: TimeInterval) {}
+    func setzeTempo(_ tempo: Double) {}
 }

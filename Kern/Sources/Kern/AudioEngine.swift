@@ -8,6 +8,8 @@ public protocol AudioEngine: AnyObject {
     func abspielen()
     func pausieren()
     func spulen(zu position: TimeInterval)
+    /// Wiedergabetempo, 1 = normal; die Tonhöhe bleibt gleich. Gilt auch für später geladene Dateien.
+    func setzeTempo(_ tempo: Double)
     /// Meldet während der Wiedergabe regelmäßig die Position.
     var beiFortschritt: ((TimeInterval) -> Void)? { get set }
     /// Meldet, dass die Datei zu Ende gespielt ist.

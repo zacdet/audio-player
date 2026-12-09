@@ -32,6 +32,10 @@ _Avoid_: Buchtitel, Titel (für Bücher)
 Ein Abschnitt eines Buches, festgelegt durch die Kapitelmarken der Datei. Ein Buch ohne Kapitelmarken ist ein einziges Kapitel.
 _Avoid_: Track, Titel
 
+**Tempo**:
+Wie schnell ein Buch abgespielt wird, von 0,5× bis 3,0×; die Tonhöhe bleibt gleich. Jedes Buch merkt sein eigenes Tempo, Musik spielt immer mit 1,0×.
+_Avoid_: Geschwindigkeit, Rate
+
 **Serie**:
 Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe. Jeder Unterordner in `Hörbücher/`, der Bücher enthält, ist eine Serie.
 _Avoid_: Reihe, Sammlung

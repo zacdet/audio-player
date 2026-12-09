@@ -15,18 +15,25 @@ public final class Abspielsteuerung {
     /// So lange nach dem Kapitelanfang führt „Kapitel zurück“ ins vorige Kapitel statt an den
     /// Anfang des aktuellen, wie bei „Zurück“ in Musik-Playern.
     static let kapitelZurueckSchwelle: TimeInterval = 3
+    /// Lief ein Buch länger nicht, setzt es beim Fortsetzen um `wiedereinstieg` früher ein.
+    public static let langePause: TimeInterval = 60 * 60
+    public static let wiedereinstieg: TimeInterval = 10
 
     public private(set) var buch: Buch?
     public private(set) var position: TimeInterval = 0
     public private(set) var spielt = false
+    /// Tempo des aktuellen Buchs, 1 = normal.
+    public private(set) var tempo: Double = 1
 
     @ObservationIgnored private let engine: AudioEngine
     @ObservationIgnored private let daten: Bibliotheksdaten
+    @ObservationIgnored private let uhr: any Uhr
     @ObservationIgnored private var gemerkt: TimeInterval?
 
-    public init(engine: AudioEngine, daten: Bibliotheksdaten) {
+    public init(engine: AudioEngine, daten: Bibliotheksdaten, uhr: any Uhr = Systemuhr()) {
         self.engine = engine
         self.daten = daten
+        self.uhr = uhr
         engine.beiFortschritt = { [weak self] position in self?.fortschritt(position) }
         engine.beiEnde = { [weak self] in self?.zuEnde() }
         engine.beiAnhalten = { [weak self] in self?.angehalten() }
@@ -64,10 +71,12 @@ public final class Abspielsteuerung {
     public func abspielen(_ buch: Buch) {
         guard buch.abspielbar else { return }
         if self.buch?.kennung != buch.kennung {
-            merken()
+            merken(gehoert: spielt)
             self.buch = buch
             position = daten.position(für: buch) ?? 0
             gemerkt = position
+            tempo = daten.tempo(für: buch) ?? 1
+            engine.setzeTempo(tempo)
             engine.laden(buch.url, ab: position)
         } else if self.buch?.url != buch.url {
             // Dasselbe Buch, inzwischen umbenannt oder verschoben.
@@ -77,19 +86,25 @@ public final class Abspielsteuerung {
         fortsetzen()
     }
 
+    /// Spielt weiter. Lief das Buch länger als `langePause` nicht, setzt es `wiedereinstieg` früher ein.
     public func fortsetzen() {
         guard let buch else { return }
         if position >= buch.dauer {
             spulen(zu: 0)
+        } else if !spielt, let zuletzt = daten.zuletztGehoert(buch),
+                  uhr.jetzt.timeIntervalSince(zuletzt) > Self.langePause {
+            spulen(zu: position - Self.wiedereinstieg)
         }
         engine.abspielen()
         spielt = true
+        merken(gehoert: true)
     }
 
     public func pausieren() {
+        let lief = spielt
         engine.pausieren()
         spielt = false
-        merken()
+        merken(gehoert: lief)
     }
 
     public func abspielenOderPausieren() {
@@ -126,7 +141,31 @@ public final class Abspielsteuerung {
         guard let buch else { return }
         position = ziel.begrenzt(auf: 0...buch.dauer)
         engine.spulen(zu: position)
-        merken()
+        merken(gehoert: spielt)
+    }
+
+    // MARK: - Tempo
+
+    /// Tempo in Schritten von `tempoSchritt` von `tempoBereich.lowerBound` bis `upperBound`.
+    public static let tempoBereich: ClosedRange<Double> = 0.5...3.0
+    public static let tempoSchritt: Double = 0.25
+
+    /// Wie lange das Buch ab der Position beim aktuellen Tempo noch dauert.
+    public var restzeitBeiTempo: TimeInterval {
+        guard let buch else { return 0 }
+        return max(buch.dauer - position, 0) / tempo
+    }
+
+    public func schneller() { setzeTempo(tempo + Self.tempoSchritt) }
+    public func langsamer() { setzeTempo(tempo - Self.tempoSchritt) }
+
+    /// Setzt das Tempo des aktuellen Buchs, gerundet auf den nächsten Schritt und begrenzt.
+    public func setzeTempo(_ neu: Double) {
+        guard let buch else { return }
+        let gerastert = (neu / Self.tempoSchritt).rounded() * Self.tempoSchritt
+        tempo = gerastert.begrenzt(auf: Self.tempoBereich)
+        engine.setzeTempo(tempo)
+        daten.merke(tempo: tempo, für: buch)
     }
 
     // MARK: - Meldungen der Engine
@@ -134,24 +173,25 @@ public final class Abspielsteuerung {
     private func fortschritt(_ neu: TimeInterval) {
         position = neu
         if abs(position - (gemerkt ?? -.infinity)) >= Self.speicherabstand {
-            merken()
+            merken(gehoert: true)
         }
     }
 
     private func angehalten() {
         spielt = false
-        merken()
+        merken(gehoert: true)
     }
 
     private func zuEnde() {
         position = buch?.dauer ?? position
         spielt = false
-        merken()
+        merken(gehoert: true)
     }
 
-    private func merken() {
+    /// Speichert die Position; `gehoert`: Das Buch lief bis eben, der Zeitpunkt wird mit gemerkt.
+    private func merken(gehoert: Bool) {
         guard let buch else { return }
-        daten.merke(position: position, für: buch)
+        daten.merke(position: position, gehoertAm: gehoert ? uhr.jetzt : nil, für: buch)
         gemerkt = position
     }
 }

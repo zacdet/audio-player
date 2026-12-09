@@ -61,6 +61,8 @@ final class AVEngine: AudioEngine {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.beiEnde?() }
         }
+        // Tonhöhe bleibt bei jedem Tempo gleich; `.spectral` deckt 1/32× bis 32× ab.
+        eintrag.audioTimePitchAlgorithm = .spectral
         player.pause()
         player.replaceCurrentItem(with: eintrag)
         spulen(zu: position)
@@ -77,6 +79,13 @@ final class AVEngine: AudioEngine {
 
     func pausieren() {
         player.pause()
+    }
+
+    /// `play()` startet mit `defaultRate`; `rate` nur setzen, wenn der Player läuft, denn eine Rate
+    /// über 0 startet ihn.
+    func setzeTempo(_ tempo: Double) {
+        player.defaultRate = Float(tempo)
+        if player.rate != 0 { player.rate = Float(tempo) }
     }
 
     func spulen(zu position: TimeInterval) {

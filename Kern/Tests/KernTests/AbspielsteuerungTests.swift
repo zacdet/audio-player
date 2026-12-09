@@ -294,6 +294,7 @@ final class FakeEngine: AudioEngine {
     private(set) var geladen: URL?
     private(set) var spielt = false
     private(set) var position: TimeInterval = 0
+    private(set) var tempo: Double = 1
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
     var beiAnhalten: (() -> Void)?
@@ -307,6 +308,7 @@ final class FakeEngine: AudioEngine {
     func abspielen() { spielt = true }
     func pausieren() { spielt = false }
     func spulen(zu position: TimeInterval) { self.position = position }
+    func setzeTempo(_ tempo: Double) { self.tempo = tempo }
 
     /// Die Wiedergabe ist bis `position` gelaufen.
     func laeuftBis(_ position: TimeInterval) {
