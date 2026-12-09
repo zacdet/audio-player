@@ -137,6 +137,7 @@ struct MusikPlayer: View {
             Button {} label: {
                 Image(systemName: "text.badge.plus")
                     .font(.system(size: 20))
+                    .foregroundStyle(.tertiary)
                     .frame(width: 34, height: 44)
             }
             .disabled(true)
