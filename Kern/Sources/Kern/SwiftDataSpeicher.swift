@@ -10,7 +10,8 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     /// `ablage`: Datei der Datenbank; ohne Angabe der Standardort der App.
     public init(ablage: URL? = nil) throws {
         let konfiguration = ablage.map { ModelConfiguration(url: $0) } ?? ModelConfiguration()
-        let container = try ModelContainer(for: GespeicherteBuchdaten.self, configurations: konfiguration)
+        let container = try ModelContainer(
+            for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, configurations: konfiguration)
         kontext = ModelContext(container)
     }
 
@@ -26,10 +27,32 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
                 return neu
             }()
         eintrag.uebernehmen(daten)
+        uebernehmeLesezeichen(daten.lesezeichen, in: eintrag)
         do {
             try kontext.save()
         } catch {
             print("Buchdaten konnten nicht gespeichert werden: \(error)")
+        }
+    }
+
+    /// Gleicht die Lesezeichen des Eintrags mit `lesezeichen` ab: entfernte löschen, geänderte
+    /// übernehmen, neue anlegen.
+    private func uebernehmeLesezeichen(_ lesezeichen: [Lesezeichen], in eintrag: GespeicherteBuchdaten) {
+        let gewollt = Dictionary(lesezeichen.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { erstes, _ in erstes })
+        var vorhanden: Set<String> = []
+        for gespeichert in eintrag.lesezeichen ?? [] {
+            if let neu = gewollt[gespeichert.kennung] {
+                gespeichert.uebernehmen(neu)
+                vorhanden.insert(gespeichert.kennung)
+            } else {
+                kontext.delete(gespeichert)
+            }
+        }
+        for neu in lesezeichen where !vorhanden.contains(neu.id.uuidString) {
+            let gespeichert = GespeichertesLesezeichen()
+            gespeichert.uebernehmen(neu)
+            kontext.insert(gespeichert)
+            gespeichert.buch = eintrag
         }
     }
 
@@ -46,13 +69,19 @@ final class GespeicherteBuchdaten {
     var position: Double = 0
     var tempo: Double = 1
     var zuletztGehoert: Date?
+    /// `Buchstatus.rawValue`; nil bei Daten von vor dem Status.
+    var status: String?
+    /// Optional und ohne Eindeutigkeit, wie CloudKit es verlangt.
+    @Relationship(deleteRule: .cascade, inverse: \GespeichertesLesezeichen.buch)
+    var lesezeichen: [GespeichertesLesezeichen]? = []
 
     init() {}
 
     var buchdaten: Buchdaten {
         Buchdaten(
             kennung: Buchkennung(normalisiertemNamen: name, dauer: dauer), position: position, tempo: tempo,
-            zuletztGehoert: zuletztGehoert
+            zuletztGehoert: zuletztGehoert, lesezeichen: (lesezeichen ?? []).compactMap(\.lesezeichen),
+            status: status.flatMap(Buchstatus.init(rawValue:))
         )
     }
 
@@ -62,5 +91,30 @@ final class GespeicherteBuchdaten {
         position = daten.position
         tempo = daten.tempo
         zuletztGehoert = daten.zuletztGehoert
+        status = daten.status?.rawValue
+    }
+}
+
+@Model
+final class GespeichertesLesezeichen {
+    /// `Lesezeichen.id` als Text.
+    var kennung: String = ""
+    var position: Double = 0
+    var notiz: String?
+    var erstellt: Date = Date.distantPast
+    var buch: GespeicherteBuchdaten?
+
+    init() {}
+
+    var lesezeichen: Lesezeichen? {
+        guard let id = UUID(uuidString: kennung) else { return nil }
+        return Lesezeichen(id: id, position: position, notiz: notiz, erstellt: erstellt)
+    }
+
+    func uebernehmen(_ lesezeichen: Lesezeichen) {
+        kennung = lesezeichen.id.uuidString
+        position = lesezeichen.position
+        notiz = lesezeichen.notiz
+        erstellt = lesezeichen.erstellt
     }
 }
