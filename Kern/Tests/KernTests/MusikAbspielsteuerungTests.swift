@@ -177,12 +177,12 @@ struct MusikAbspielsteuerungTests {
 
     @Test("Zufällig spielt jeden Titel des Albums genau einmal")
     func zufaellig() {
-        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
-        var zufall = FesterZufall()
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten, zufall: FesterZufall())
 
-        steuerung.zufaelligAbspielen(album, zufall: &zufall)
+        steuerung.zufaelligAbspielen(album)
 
         #expect(steuerung.spielt)
+        #expect(steuerung.shuffle, "der Shuffle-Knopf im Player zeigt es an")
         #expect(steuerung.folge.count == 3)
         #expect(Set(steuerung.folge.map(\.name)) == ["Eins", "Zwei", "Drei"])
         #expect(steuerung.titel == steuerung.folge.first)

@@ -26,27 +26,35 @@ struct Musikansicht: View {
                 description: Text("Lege Dateien in der Dateien-App in den Ordner „Musik“.")
             )
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Chips(auswahl: $auswahl)
-                    switch auswahl {
-                    case .alben:
-                        Albenraster(alben: musik.alben)
-                    case .kuenstler:
-                        Kuenstlerliste(kuenstler: musik.kuenstler)
-                    case .titel:
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(musik.titel.enumerated()), id: \.element.id) { stelle, titel in
-                                Titelzeile(titel: titel, steuerung: steuerung, unterzeile: .kuenstlerUndAlbum) {
-                                    abspielen(musik.titel, stelle)
-                                }
-                                Divider()
+            Group {
+                if auswahl == .titel {
+                    // Eine `List`, damit Titel sich wischen lassen (`swipeActions` wirkt nur dort).
+                    List {
+                        Chips(auswahl: $auswahl)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 10, trailing: 20))
+                        ForEach(Array(musik.titel.enumerated()), id: \.element.id) { stelle, titel in
+                            Titelzeile(titel: titel, steuerung: steuerung, unterzeile: .kuenstlerUndAlbum) {
+                                abspielen(musik.titel, stelle)
                             }
+                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                         }
                     }
+                    .listStyle(.plain)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            Chips(auswahl: $auswahl)
+                            if auswahl == .alben {
+                                Albenraster(alben: musik.alben)
+                            } else {
+                                Kuenstlerliste(kuenstler: musik.kuenstler)
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
             }
             .navigationDestination(for: Album.self) { album in
                 Albumansicht(album: album, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
@@ -171,9 +179,13 @@ struct Albumansicht: View {
     let abspielen: (_ titel: [Titel], _ ab: Int) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
 
+    /// Abstand der Zeilen vom Rand, wie zuvor in der `ScrollView`.
+    private static let rand = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        // Eine `List`, damit Titel sich wischen lassen (`swipeActions` wirkt nur dort).
+        List {
+            Group {
                 HStack(alignment: .bottom, spacing: 16) {
                     Cover(album: album, radius: 8)
                         .frame(width: 132, height: 132)
@@ -195,6 +207,8 @@ struct Albumansicht: View {
 
                 HStack(spacing: 10) {
                     Button {
+                        // „Abspielen“ spielt in Albumreihenfolge; „Zufällig“ schaltet Shuffle ein.
+                        steuerung.setzeShuffle(false)
                         abspielen(album.titel, 0)
                     } label: {
                         Label("Abspielen", systemImage: "play.fill")
@@ -215,20 +229,22 @@ struct Albumansicht: View {
                 .buttonStyle(.plain)
                 .disabled(!album.titel.contains(where: \.abspielbar))
                 .padding(.bottom, 12)
-
-                ForEach(Array(album.titel.enumerated()), id: \.element.id) { stelle, titel in
-                    Titelzeile(
-                        titel: titel, steuerung: steuerung,
-                        unterzeile: titel.kuenstler == album.kuenstler ? .keine : .kuenstler,
-                        nummer: titel.titelnummer ?? stelle + 1
-                    ) {
-                        abspielen(album.titel, stelle)
-                    }
-                    Divider()
-                }
             }
-            .padding(.horizontal, 20)
+            .listRowSeparator(.hidden)
+            .listRowInsets(Self.rand)
+
+            ForEach(Array(album.titel.enumerated()), id: \.element.id) { stelle, titel in
+                Titelzeile(
+                    titel: titel, steuerung: steuerung,
+                    unterzeile: titel.kuenstler == album.kuenstler ? .keine : .kuenstler,
+                    nummer: titel.titelnummer ?? stelle + 1
+                ) {
+                    abspielen(album.titel, stelle)
+                }
+                .listRowInsets(Self.rand)
+            }
         }
+        .listStyle(.plain)
         .navigationTitle(album.name)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -241,7 +257,8 @@ struct Albumansicht: View {
 }
 
 /// Ein Titel in einer Liste: in Albumansicht mit Nummer, sonst mit kleinem Cover. Der laufende Titel
-/// steht in der Akzentfarbe; nicht abspielbare sind grau und lassen sich nicht wählen.
+/// steht in der Akzentfarbe; nicht abspielbare sind grau und lassen sich nicht wählen. Nach rechts
+/// gewischt, hängt er sich an „Als Nächstes“ an; das wirkt nur in einer `List`.
 struct Titelzeile: View {
     enum Unterzeile { case keine, kuenstler, kuenstlerUndAlbum }
 
@@ -288,6 +305,19 @@ struct Titelzeile: View {
         .buttonStyle(.plain)
         .disabled(!titel.abspielbar)
         .accessibilityAddTraits(laeuft ? .isSelected : [])
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if titel.abspielbar {
+                Button {
+                    steuerung.anhaengen(titel)
+                } label: {
+                    Label("Als Nächstes", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+                .tint(.accentColor)
+            }
+        }
+        .accessibilityAction(named: "An „Als Nächstes“ anhängen") {
+            steuerung.anhaengen(titel)
+        }
     }
 
     private var unterzeileText: String? {

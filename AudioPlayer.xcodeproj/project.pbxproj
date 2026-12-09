@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		246D346EBA740529B29BD904 /* AlsNaechstes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C333E47CA9966D63FDE7DD01 /* AlsNaechstes.swift */; };
 		272A843A11D05CDEF7FFB626 /* Kapitelliste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 069EEF7F947797211EC11A8A /* Kapitelliste.swift */; };
 		2EEB82A29FB1C5356088EA74 /* MiniPlayerLeiste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA152D05A17A837C6C2014C /* MiniPlayerLeiste.swift */; };
 		425356CB42EE3F73F7DF11B8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 010776FFFCEF5CE8F43F586C /* Assets.xcassets */; };
@@ -46,6 +47,7 @@
 		B810BE938909FB107E9817DE /* Hoerbuchliste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hoerbuchliste.swift; sourceTree = "<group>"; };
 		B9BCF165D73BC72920CAF723 /* TempoFenster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TempoFenster.swift; sourceTree = "<group>"; };
 		C2055434CB4F5FE9E9DDAFAA /* AVEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVEngine.swift; sourceTree = "<group>"; };
+		C333E47CA9966D63FDE7DD01 /* AlsNaechstes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlsNaechstes.swift; sourceTree = "<group>"; };
 		CC2352BA5D9C20E4107DBE30 /* Suchansicht.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Suchansicht.swift; sourceTree = "<group>"; };
 		E24E90E2F72F78661D46DDCC /* HoerbuchPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoerbuchPlayer.swift; sourceTree = "<group>"; };
 		FDAFDD7FE53FE1B343DEB282 /* Buchbalken.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buchbalken.swift; sourceTree = "<group>"; };
@@ -83,6 +85,7 @@
 		53313173192AF2F9CA13396D /* Quellen */ = {
 			isa = PBXGroup;
 			children = (
+				C333E47CA9966D63FDE7DD01 /* AlsNaechstes.swift */,
 				9AE43D9858FB59DA82C91DF2 /* AudioPlayerApp.swift */,
 				C2055434CB4F5FE9E9DDAFAA /* AVEngine.swift */,
 				FDAFDD7FE53FE1B343DEB282 /* Buchbalken.swift */,
@@ -202,6 +205,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F3E34F46F0D71853E474C2E8 /* AVEngine.swift in Sources */,
+				246D346EBA740529B29BD904 /* AlsNaechstes.swift in Sources */,
 				BB6E1F81CDB016F473E1A093 /* AudioPlayerApp.swift in Sources */,
 				AB30ED62F4D2265A2633E195 /* Buchbalken.swift in Sources */,
 				F66E75836C4D352A3BB29089 /* Buchmenue.swift in Sources */,

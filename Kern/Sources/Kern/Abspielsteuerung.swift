@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Moduswechsel) und
-/// liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt. Geladen ist ein Buch oder ein Titel, nie
+/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Warteschlange,
+/// Shuffle, Wiederholen, Moduswechsel) und liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt. Geladen ist ein Buch oder ein Titel, nie
 /// beides; das zuletzt Gespielte des anderen Modus bleibt für den Mini-Player gemerkt. Merkt Position,
 /// Tempo und den Zeitpunkt der letzten Wiedergabe je Buch und den letzten Modus in den
 /// Bibliotheksdaten; Musik merkt sich ihre Stelle nur, solange die App läuft.
@@ -28,8 +28,13 @@ public final class Abspielsteuerung {
     public private(set) var buch: Buch?
     /// Der geladene Musiktitel.
     public private(set) var titel: Titel?
-    /// Die Titel, die nacheinander laufen (etwa ein Album), nur abspielbare; leer bei einem Buch.
-    public private(set) var folge: [Titel] = []
+    /// „Als Nächstes“: von Hand angehängte Titel. Sie laufen nach dem aktuellen Titel und vor dem Rest
+    /// der Folge; ein gespielter Eintrag fällt heraus. Die Warteschlange bleibt, wenn ein anderes Album
+    /// oder ein Buch startet.
+    public private(set) var warteschlange: [Warteschlangeneintrag] = []
+    /// Ob die Folge gemischt läuft.
+    public private(set) var shuffle = false
+    public private(set) var wiederholen: Wiederholen = .aus
     public private(set) var position: TimeInterval = 0
     public private(set) var spielt = false
     /// Tempo des aktuellen Buchs, 1 = normal.
@@ -47,13 +52,25 @@ public final class Abspielsteuerung {
     @ObservationIgnored public let daten: Bibliotheksdaten
     @ObservationIgnored private let uhr: any Uhr
     @ObservationIgnored private var gemerkt: TimeInterval?
-    /// Index von `titel` in `folge`.
-    @ObservationIgnored private var stelle = 0
+    @ObservationIgnored private var zufall: Zufallsquelle
+    /// Die Titel, aus denen gespielt wird (etwa ein Album), nur abspielbare, in ihrer eigenen
+    /// Reihenfolge; leer bei einem Buch.
+    private var quelle: [Titel] = []
+    /// Spielreihenfolge als Indizes in `quelle`; bei Shuffle gemischt.
+    private var reihenfolge: [Int] = []
+    /// Stelle in `reihenfolge` des zuletzt gespielten Titels der Folge.
+    private var stelle = 0
+    /// Ob `titel` aus der Warteschlange kam; dann ist `stelle` der Titel der Folge davor.
+    private var ausWarteschlange = false
 
-    public init(engine: AudioEngine, daten: Bibliotheksdaten, uhr: any Uhr = Systemuhr()) {
+    public init(
+        engine: AudioEngine, daten: Bibliotheksdaten, uhr: any Uhr = Systemuhr(),
+        zufall: some RandomNumberGenerator = SystemRandomNumberGenerator()
+    ) {
         self.engine = engine
         self.daten = daten
         self.uhr = uhr
+        self.zufall = Zufallsquelle(basis: zufall)
         aktiverModus = daten.letzterModus ?? .musik
         engine.beiFortschritt = { [weak self] position in self?.fortschritt(position) }
         engine.beiEnde = { [weak self] in self?.zuEnde() }
@@ -144,9 +161,17 @@ public final class Abspielsteuerung {
         case let .titel(titel):
             guard titel.abspielbar, self.titel?.id != titel.id else { return }
             if let musik = geparkteMusik, musik.titel.id == titel.id {
-                titelLaden(musik.folge, stelle: musik.stelle, ab: musik.position)
+                quelle = musik.quelle
+                reihenfolge = musik.reihenfolge
+                stelle = musik.stelle
+                ausWarteschlange = musik.ausWarteschlange
+                titelLaden(musik.titel, ab: musik.position)
             } else {
-                titelLaden([titel], stelle: 0)
+                quelle = [titel]
+                reihenfolge = [0]
+                stelle = 0
+                ausWarteschlange = false
+                titelLaden(titel)
             }
         }
     }
@@ -163,14 +188,20 @@ public final class Abspielsteuerung {
     private func buchLaden(_ buch: Buch) {
         if self.buch?.kennung != buch.kennung {
             merken(gehoert: spielt)
-            if titel != nil {
-                geparkteMusik = GeparkteMusik(folge: folge, stelle: stelle, position: position)
+            if let titel {
+                geparkteMusik = GeparkteMusik(
+                    quelle: quelle, reihenfolge: reihenfolge, stelle: stelle, ausWarteschlange: ausWarteschlange,
+                    titel: titel, position: position
+                )
             }
             geparktesBuch = nil
             // `laden` hält die Engine an; das neue Buch läuft noch nicht.
             spielt = false
             titel = nil
-            folge = []
+            quelle = []
+            reihenfolge = []
+            stelle = 0
+            ausWarteschlange = false
             self.buch = buch
             position = daten.position(für: buch) ?? 0
             gemerkt = position
@@ -306,57 +337,185 @@ public final class Abspielsteuerung {
 
     // MARK: - Musik
 
+    /// Die Titel, die nacheinander laufen (etwa ein Album), in Spielreihenfolge; bei Shuffle gemischt.
+    public var folge: [Titel] { reihenfolge.map { quelle[$0] } }
+
+    /// Was nach der Warteschlange aus der Folge kommt, ohne Wiederholung; leer, solange keine Musik
+    /// geladen ist.
+    public var danach: [Titel] {
+        guard titel != nil, stelle + 1 < reihenfolge.count else { return [] }
+        return reihenfolge[(stelle + 1)...].map { quelle[$0] }
+    }
+
     /// Spielt `titel` der Reihe nach ab dem an `start`, lückenlos; nicht abspielbare werden
-    /// übersprungen. Ein laufendes Buch hält an und merkt seine Position.
+    /// übersprungen. Bei Shuffle kommt der gewählte Titel zuerst, die übrigen gemischt. Ein laufendes
+    /// Buch hält an und merkt seine Position.
     public func abspielen(_ titel: [Titel], ab start: Int = 0) {
-        let folge = titel.filter(\.abspielbar)
-        guard !folge.isEmpty else { return }
-        // Stelle in `folge` über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe
-        // Titel kann mehrfach in einer Liste stehen.
+        let abspielbar = titel.filter(\.abspielbar)
+        guard !abspielbar.isEmpty else { return }
+        // Stelle über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe Titel kann
+        // mehrfach in einer Liste stehen.
         let gewaehlt = titel.indices.contains(start) ? titel[start...].firstIndex(where: \.abspielbar) : nil
-        let stelle = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
-        titelLaden(folge, stelle: stelle)
+        let erster = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
+        quelle = abspielbar
+        if shuffle {
+            reihenfolge = [erster] + gemischt(quelle.indices.filter { $0 != erster })
+            stelle = 0
+        } else {
+            reihenfolge = Array(quelle.indices)
+            stelle = erster
+        }
+        ausWarteschlange = false
+        titelLaden(quelle[erster])
         fortsetzen()
     }
 
-    /// Spielt die abspielbaren `titel` in zufälliger Reihenfolge, jeden einmal.
+    /// Schaltet Shuffle ein und spielt die abspielbaren `titel` in zufälliger Reihenfolge, jeden einmal.
     public func zufaelligAbspielen(_ titel: [Titel]) {
-        var zufall = SystemRandomNumberGenerator()
-        zufaelligAbspielen(titel, zufall: &zufall)
+        let abspielbar = titel.indices.filter { titel[$0].abspielbar }
+        guard !abspielbar.isEmpty else { return }
+        shuffle = true
+        // `abspielen` zählt `ab` in der ganzen Liste, auch über nicht abspielbare Titel.
+        abspielen(titel, ab: abspielbar[Int.random(in: abspielbar.indices, using: &zufall)])
     }
 
-    public func zufaelligAbspielen(_ titel: [Titel], zufall: inout some RandomNumberGenerator) {
-        abspielen(titel.filter(\.abspielbar).shuffled(using: &zufall))
-    }
+    public func shuffleUmschalten() { setzeShuffle(!shuffle) }
 
-    /// Nächster Titel der Folge; nach dem letzten endet die Folge wie beim Ausspielen.
-    public func naechsterTitel() {
-        guard titel != nil else { return }
-        guard stelle + 1 < folge.count else { return folgeZuEnde() }
-        titelWechseln(zu: stelle + 1)
-    }
-
-    /// An den Anfang des Titels; steht die Position noch kurz dahinter, zum vorigen Titel.
-    public func vorigerTitel() {
-        guard titel != nil else { return }
-        if position > Self.zurueckSchwelle || stelle == 0 {
-            spulen(zu: 0)
+    /// Shuffle an: Der laufende Titel bleibt, die übrigen Titel der Folge kommen danach gemischt. Shuffle
+    /// aus: Es geht in der eigenen Reihenfolge nach dem laufenden Titel weiter. Der laufende Titel wird
+    /// nicht neu geladen, die Warteschlange bleibt, wie sie ist.
+    public func setzeShuffle(_ an: Bool) {
+        guard an != shuffle else { return }
+        shuffle = an
+        guard reihenfolge.indices.contains(stelle) else { return }
+        let aktuell = reihenfolge[stelle]
+        if an {
+            reihenfolge = [aktuell] + gemischt(quelle.indices.filter { $0 != aktuell })
+            stelle = 0
         } else {
-            titelWechseln(zu: stelle - 1)
+            reihenfolge = Array(quelle.indices)
+            stelle = aktuell
+        }
+        vormerkungAktualisieren()
+    }
+
+    private func gemischt(_ stellen: [Int]) -> [Int] {
+        stellen.shuffled(using: &zufall)
+    }
+
+    /// Aus → alle → einer → aus.
+    public func wiederholenUmschalten() { setzeWiederholen(wiederholen.naechste) }
+
+    public func setzeWiederholen(_ neu: Wiederholen) {
+        wiederholen = neu
+        vormerkungAktualisieren()
+    }
+
+    // MARK: - Warteschlange
+
+    /// Hängt `titel` an „Als Nächstes“ an; nicht abspielbare nicht. Läuft gerade keine Musik, wartet er
+    /// auf die nächste.
+    public func anhaengen(_ titel: Titel) {
+        guard titel.abspielbar else { return }
+        warteschlange.append(Warteschlangeneintrag(titel))
+        vormerkungAktualisieren()
+    }
+
+    /// Verschiebt Einträge, wie `onMove` in SwiftUI es meldet: `ziel` zählt vor dem Verschieben.
+    public func verschiebeInWarteschlange(von stellen: IndexSet, nach ziel: Int) {
+        warteschlange.verschiebe(von: stellen, nach: ziel)
+        vormerkungAktualisieren()
+    }
+
+    public func leereWarteschlange() {
+        warteschlange.removeAll()
+        vormerkungAktualisieren()
+    }
+
+    // MARK: - Weiter und zurück
+
+    /// Was nach dem laufenden Titel kommt.
+    private enum Naechster {
+        /// Derselbe Titel von vorn (Wiederholen einer).
+        case derselbe
+        /// Der erste der Warteschlange.
+        case ausWarteschlange
+        /// Der Titel der Folge an dieser Stelle von `reihenfolge`.
+        case inFolge(Int)
+    }
+
+    /// Die eine Regel für „was kommt als Nächstes“, für Vormerkung, Wechsel und Weiter: Wiederholen
+    /// einer (nur `automatisch`), dann die Warteschlange, dann die Folge, an ihrem Ende mit Wiederholen
+    /// wieder ihr Anfang; sonst nichts.
+    private func naechster(automatisch: Bool) -> Naechster? {
+        guard titel != nil else { return nil }
+        if automatisch, wiederholen == .einer { return .derselbe }
+        if !warteschlange.isEmpty { return .ausWarteschlange }
+        if stelle + 1 < reihenfolge.count { return .inFolge(stelle + 1) }
+        if wiederholen != .aus, !reihenfolge.isEmpty { return .inFolge(0) }
+        return nil
+    }
+
+    private func titel(für naechster: Naechster) -> Titel? {
+        switch naechster {
+        case .derselbe: titel
+        case .ausWarteschlange: warteschlange.first?.titel
+        case let .inFolge(neueStelle): quelle[reihenfolge[neueStelle]]
         }
     }
 
-    /// Lädt einen anderen Titel der Folge; lief die Wiedergabe, läuft sie weiter.
-    private func titelWechseln(zu neueStelle: Int) {
+    /// Rückt den Zustand auf `naechster` vor; ein Eintrag der Warteschlange fällt dabei heraus.
+    private func vorruecken(zu naechster: Naechster) {
+        switch naechster {
+        case .derselbe:
+            break
+        case .ausWarteschlange:
+            titel = warteschlange.removeFirst().titel
+            ausWarteschlange = true
+        case let .inFolge(neueStelle):
+            stelle = neueStelle
+            titel = quelle[reihenfolge[neueStelle]]
+            ausWarteschlange = false
+        }
+    }
+
+    /// Merkt den nächsten Titel für lückenloses Weiterspielen vor, nach jeder Änderung an Titel, Folge,
+    /// Warteschlange, Shuffle oder Wiederholen. Ist keine Musik geladen, bleibt die Engine unberührt.
+    private func vormerkungAktualisieren() {
+        guard titel != nil else { return }
+        engine.vormerken(naechster(automatisch: true).flatMap { titel(für: $0) }?.url)
+    }
+
+    /// Nächster Titel: die Warteschlange, dann die Folge, auch bei Wiederholen einer. Kommt nichts mehr,
+    /// endet die Folge wie beim Ausspielen.
+    public func naechsterTitel() {
+        guard titel != nil else { return }
+        guard let naechster = naechster(automatisch: false) else { return folgeZuEnde() }
+        titelWechseln(zu: naechster)
+    }
+
+    /// An den Anfang des Titels; steht die Position noch kurz dahinter, zum vorigen Titel der Folge.
+    /// Ein Titel aus der Warteschlange führt zurück zum Titel der Folge, der vor ihm lief.
+    public func vorigerTitel() {
+        guard titel != nil else { return }
+        if position > Self.zurueckSchwelle || (stelle == 0 && !ausWarteschlange) {
+            spulen(zu: 0)
+        } else {
+            titelWechseln(zu: .inFolge(ausWarteschlange ? stelle : stelle - 1))
+        }
+    }
+
+    /// Lädt einen anderen Titel; lief die Wiedergabe, läuft sie weiter.
+    private func titelWechseln(zu naechster: Naechster) {
         let lief = spielt
-        titelLaden(folge, stelle: neueStelle)
+        vorruecken(zu: naechster)
+        if let titel { titelLaden(titel) }
         if lief { fortsetzen() }
     }
 
-    /// Lädt `folge[stelle]` pausiert ab `start` und merkt den nächsten Titel für lückenloses
-    /// Weiterspielen vor. Kommt die Steuerung von einem Buch, merkt sie dessen Position und spielt
-    /// Musik mit 1,0×.
-    private func titelLaden(_ folge: [Titel], stelle: Int, ab start: TimeInterval = 0) {
+    /// Lädt `titel` pausiert ab `start` und merkt den nächsten vor. Kommt die Steuerung von einem Buch,
+    /// merkt sie dessen Position und spielt Musik mit 1,0×. Folge und Stelle setzt der Aufrufer.
+    private func titelLaden(_ titel: Titel, ab start: TimeInterval = 0) {
         if let buch {
             merken(gehoert: spielt)
             geparktesBuch = buch
@@ -366,33 +525,28 @@ public final class Abspielsteuerung {
         spielt = false
         tempo = 1
         engine.setzeTempo(1)
-        self.folge = folge
-        self.stelle = stelle
-        titel = folge[stelle]
+        self.titel = titel
         position = start
-        engine.laden(folge[stelle].url, ab: start)
-        engine.vormerken(naechsterInFolge?.url)
-    }
-
-    private var naechsterInFolge: Titel? {
-        stelle + 1 < folge.count ? folge[stelle + 1] : nil
+        engine.laden(titel.url, ab: start)
+        vormerkungAktualisieren()
     }
 
     /// Nach dem letzten Titel hält die Wiedergabe an und steht wieder am Anfang der Folge.
     private func folgeZuEnde() {
-        titelLaden(folge, stelle: 0)
+        guard !reihenfolge.isEmpty else { return }
+        vorruecken(zu: .inFolge(0))
+        if let titel { titelLaden(titel) }
     }
 
     // MARK: - Meldungen der Engine
 
-    /// Der vorgemerkte Titel läuft schon; nur der Zustand rückt nach. Vorgemerkt wird nur, wenn ein
-    /// nächster Titel da ist, daher passt die Folge immer.
+    /// Der vorgemerkte Titel läuft schon; nur der Zustand rückt nach. Vorgemerkt ist immer, was
+    /// `naechster(automatisch: true)` liefert, daher rückt der Zustand nach derselben Regel.
     private func gewechselt() {
-        guard titel != nil, let naechster = naechsterInFolge else { return }
-        stelle += 1
-        titel = naechster
+        guard titel != nil, let naechster = naechster(automatisch: true) else { return }
+        vorruecken(zu: naechster)
         position = 0
-        engine.vormerken(naechsterInFolge?.url)
+        vormerkungAktualisieren()
     }
 
     private func fortschritt(_ neu: TimeInterval) {
@@ -422,13 +576,14 @@ public final class Abspielsteuerung {
     }
 }
 
-/// Wo die Musik stand, als ein Buch sie abgelöst hat.
+/// Wo die Musik stand, als ein Buch sie abgelöst hat. Die Warteschlange bleibt ohnehin stehen.
 private struct GeparkteMusik: Hashable {
-    let folge: [Titel]
+    let quelle: [Titel]
+    let reihenfolge: [Int]
     let stelle: Int
+    let ausWarteschlange: Bool
+    let titel: Titel
     let position: TimeInterval
-
-    var titel: Titel { folge[stelle] }
 }
 
 extension Comparable {
