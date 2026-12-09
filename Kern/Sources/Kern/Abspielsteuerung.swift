@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Warteschlange,
+/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Warteschlange, Bewertung,
 /// Shuffle, Wiederholen, Moduswechsel) und liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt.
 /// Geladen ist ein Buch oder ein Titel, nie beides; das zuletzt Gespielte des anderen Modus bleibt
 /// für den Mini-Player gemerkt. Merkt Position,
@@ -64,6 +64,9 @@ public final class Abspielsteuerung {
     private var stelle = 0
     /// Ob `titel` aus der Warteschlange kam; dann ist `stelle` der Titel der Folge davor.
     private var ausWarteschlange = false
+    /// Ob die Folge abgelehnte Titel spielt, weil beim Start jeder ihrer Titel abgelehnt war (etwa die
+    /// Playlist „Gefällt mir nicht“). Gilt bis zur nächsten Folge, auch wenn sich Bewertungen ändern.
+    private var ueberspringtNichts = false
 
     public init(
         engine: AudioEngine, daten: Bibliotheksdaten, uhr: any Uhr = Systemuhr(),
@@ -167,12 +170,14 @@ public final class Abspielsteuerung {
                 reihenfolge = musik.reihenfolge
                 stelle = musik.stelle
                 ausWarteschlange = musik.ausWarteschlange
+                ueberspringtNichts = musik.ueberspringtNichts
                 titelLaden(musik.titel, ab: musik.position)
             } else {
                 quelle = [titel]
                 reihenfolge = [0]
                 stelle = 0
                 ausWarteschlange = false
+                ueberspringtNichts = false
                 titelLaden(titel)
             }
         }
@@ -193,7 +198,7 @@ public final class Abspielsteuerung {
             if let titel {
                 geparkteMusik = GeparkteMusik(
                     quelle: quelle, reihenfolge: reihenfolge, stelle: stelle, ausWarteschlange: ausWarteschlange,
-                    titel: titel, position: position
+                    ueberspringtNichts: ueberspringtNichts, titel: titel, position: position
                 )
             }
             geparktesBuch = nil
@@ -342,23 +347,32 @@ public final class Abspielsteuerung {
     /// Die Titel, die nacheinander laufen (etwa ein Album), in Spielreihenfolge; bei Shuffle gemischt.
     public var folge: [Titel] { reihenfolge.map { quelle[$0] } }
 
-    /// Was nach der Warteschlange aus der Folge kommt, ohne Wiederholung; leer, solange keine Musik
-    /// geladen ist.
+    /// Was nach der Warteschlange aus der Folge kommt, ohne Wiederholung und ohne abgelehnte Titel;
+    /// leer, solange keine Musik geladen ist.
     public var danach: [Titel] {
         guard titel != nil, stelle + 1 < reihenfolge.count else { return [] }
-        return reihenfolge[(stelle + 1)...].map { quelle[$0] }
+        let weg = uebersprungen()
+        return reihenfolge[(stelle + 1)...].filter { !weg[$0] }.map { quelle[$0] }
     }
 
-    /// Spielt `titel` der Reihe nach ab dem an `start`, lückenlos; nicht abspielbare werden
-    /// übersprungen. Bei Shuffle kommt der gewählte Titel zuerst, die übrigen gemischt. Ein laufendes
-    /// Buch hält an und merkt seine Position.
-    public func abspielen(_ titel: [Titel], ab start: Int = 0) {
+    /// Spielt `titel` der Reihe nach ab dem an `start`, lückenlos; nicht abspielbare und abgelehnte
+    /// werden übersprungen. Der gewählte Titel an `start` spielt auch, wenn er abgelehnt ist; ohne
+    /// `start` beginnt die Folge beim ersten, den sie nicht überspringt. Bei Shuffle kommt der erste
+    /// Titel zuerst, die übrigen gemischt. Ein laufendes Buch hält an und merkt seine Position.
+    public func abspielen(_ titel: [Titel], ab start: Int? = nil) {
         let abspielbar = titel.filter(\.abspielbar)
         guard !abspielbar.isEmpty else { return }
-        // Stelle über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe Titel kann
-        // mehrfach in einer Liste stehen.
-        let gewaehlt = titel.indices.contains(start) ? titel[start...].firstIndex(where: \.abspielbar) : nil
-        let erster = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
+        let abgelehnt = abgelehnt(abspielbar)
+        ueberspringtNichts = abgelehnt.allSatisfy(\.self)
+        let erster: Int
+        if let start {
+            // Stelle über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe Titel
+            // kann mehrfach in einer Liste stehen.
+            let gewaehlt = titel.indices.contains(start) ? titel[start...].firstIndex(where: \.abspielbar) : nil
+            erster = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
+        } else {
+            erster = ueberspringtNichts ? 0 : abgelehnt.firstIndex(of: false) ?? 0
+        }
         quelle = abspielbar
         if shuffle {
             reihenfolge = gemischt(ab: erster)
@@ -372,13 +386,15 @@ public final class Abspielsteuerung {
         fortsetzen()
     }
 
-    /// Schaltet Shuffle ein und spielt die abspielbaren `titel` in zufälliger Reihenfolge, jeden einmal.
+    /// Schaltet Shuffle ein und spielt die abspielbaren `titel` in zufälliger Reihenfolge, jeden einmal;
+    /// abgelehnte nicht, auch nicht als ersten.
     public func zufaelligAbspielen(_ titel: [Titel]) {
-        let abspielbar = titel.indices.filter { titel[$0].abspielbar }
-        guard !abspielbar.isEmpty else { return }
+        let weg = uebersprungen(titel)
+        let kandidaten = titel.indices.filter { titel[$0].abspielbar && !weg[$0] }
+        guard !kandidaten.isEmpty else { return }
         shuffle = true
         // `abspielen` zählt `ab` in der ganzen Liste, auch über nicht abspielbare Titel.
-        abspielen(titel, ab: abspielbar[Int.random(in: abspielbar.indices, using: &zufall)])
+        abspielen(titel, ab: kandidaten[Int.random(in: kandidaten.indices, using: &zufall)])
     }
 
     /// Shuffle an bzw. aus, siehe `setzeShuffle`.
@@ -413,6 +429,16 @@ public final class Abspielsteuerung {
     /// Setzt Wiederholen; der laufende Titel läuft weiter, nur die Vormerkung ändert sich.
     public func setzeWiederholen(_ neu: Wiederholen) {
         wiederholen = neu
+        vormerkungAktualisieren()
+    }
+
+    // MARK: - Bewertung
+
+    /// Der Knopf im Musik-Player: setzt `bewertung` für `titel`; hat er sie schon, hebt der Tipp sie
+    /// auf. Was als Nächstes läuft, folgt sofort der neuen Bewertung.
+    public func bewertungUmschalten(_ bewertung: Bewertung, für titel: Titel) {
+        let neu: Bewertung? = daten.bewertung(für: titel) == bewertung ? nil : bewertung
+        daten.setzeBewertung(neu, für: titel)
         vormerkungAktualisieren()
     }
 
@@ -451,15 +477,38 @@ public final class Abspielsteuerung {
     }
 
     /// Die eine Regel für „was kommt als Nächstes“, für Vormerkung, Wechsel und Weiter: Wiederholen
-    /// einer (nur `automatisch`), dann die Warteschlange, dann die Folge, an ihrem Ende mit Wiederholen
-    /// wieder ihr Anfang; sonst nichts.
+    /// einer (nur `automatisch`), dann die Warteschlange, dann der nächste nicht abgelehnte Titel der
+    /// Folge, an ihrem Ende mit Wiederholen wieder ab ihrem Anfang; sonst nichts.
     private func naechster(automatisch: Bool) -> Naechster? {
         guard titel != nil else { return nil }
         if automatisch, wiederholen == .einer { return .derselbe }
         if !warteschlange.isEmpty { return .ausWarteschlange }
-        if stelle + 1 < reihenfolge.count { return .inFolge(stelle + 1) }
-        if wiederholen != .aus, !reihenfolge.isEmpty { return .inFolge(0) }
+        let weg = uebersprungen()
+        let spielbar = { (neueStelle: Int) in !weg[self.reihenfolge[neueStelle]] }
+        if let neueStelle = (stelle + 1..<reihenfolge.count).first(where: spielbar) { return .inFolge(neueStelle) }
+        if wiederholen != .aus, let neueStelle = reihenfolge.indices.first(where: spielbar) {
+            return .inFolge(neueStelle)
+        }
         return nil
+    }
+
+    /// Je Titel von `quelle`, ob die Folge ihn überspringt: abgelehnte, außer die Folge spielt sie
+    /// (`ueberspringtNichts`).
+    private func uebersprungen() -> [Bool] {
+        ueberspringtNichts ? quelle.map { _ in false } : abgelehnt(quelle)
+    }
+
+    /// Je Titel von `titel`, ob eine neue Folge daraus ihn überspringt: „Gefällt mir nicht“. Ist jeder
+    /// abspielbare Titel abgelehnt (etwa die Playlist „Gefällt mir nicht“), wird keiner übersprungen.
+    private func uebersprungen(_ titel: [Titel]) -> [Bool] {
+        let abgelehnt = abgelehnt(titel)
+        let alleAbgelehnt = zip(titel, abgelehnt).allSatisfy { !$0.abspielbar || $1 }
+        return alleAbgelehnt ? abgelehnt.map { _ in false } : abgelehnt
+    }
+
+    /// Je Titel von `titel`, ob er „Gefällt mir nicht“ hat.
+    private func abgelehnt(_ titel: [Titel]) -> [Bool] {
+        daten.bewertungen(für: titel).map { $0 == .gefaelltMirNicht }
     }
 
     private func titel(für naechster: Naechster) -> Titel? {
@@ -500,15 +549,24 @@ public final class Abspielsteuerung {
         titelWechseln(zu: naechster)
     }
 
-    /// An den Anfang des Titels; steht die Position noch kurz dahinter, zum vorigen Titel der Folge.
-    /// Ein Titel aus der Warteschlange führt zurück zum Titel der Folge, der vor ihm lief.
+    /// An den Anfang des Titels; steht die Position noch kurz dahinter, zum vorigen nicht abgelehnten
+    /// Titel der Folge. Ein Titel aus der Warteschlange führt zurück zum Titel der Folge, der vor ihm lief.
     public func vorigerTitel() {
         guard titel != nil else { return }
-        if position > Self.zurueckSchwelle || (stelle == 0 && !ausWarteschlange) {
+        let ziel = ausWarteschlange ? stelle : vorigeStelle()
+        if position > Self.zurueckSchwelle {
             spulen(zu: 0)
+        } else if let ziel {
+            titelWechseln(zu: .inFolge(ziel))
         } else {
-            titelWechseln(zu: .inFolge(ausWarteschlange ? stelle : stelle - 1))
+            spulen(zu: 0)
         }
+    }
+
+    /// Die letzte Stelle vor `stelle`, die die Folge nicht überspringt.
+    private func vorigeStelle() -> Int? {
+        let weg = uebersprungen()
+        return (0..<stelle).last { !weg[reihenfolge[$0]] }
     }
 
     /// Lädt einen anderen Titel; lief die Wiedergabe, läuft sie weiter.
@@ -537,10 +595,12 @@ public final class Abspielsteuerung {
         vormerkungAktualisieren()
     }
 
-    /// Nach dem letzten Titel hält die Wiedergabe an und steht wieder am Anfang der Folge.
+    /// Nach dem letzten Titel hält die Wiedergabe an und steht wieder am Anfang der Folge, beim ersten
+    /// Titel, den sie nicht überspringt.
     private func folgeZuEnde() {
         guard !reihenfolge.isEmpty else { return }
-        vorruecken(zu: .inFolge(0))
+        let weg = uebersprungen()
+        vorruecken(zu: .inFolge(reihenfolge.indices.first { !weg[reihenfolge[$0]] } ?? 0))
         if let titel { titelLaden(titel) }
     }
 
@@ -588,6 +648,7 @@ private struct GeparkteMusik: Hashable {
     let reihenfolge: [Int]
     let stelle: Int
     let ausWarteschlange: Bool
+    let ueberspringtNichts: Bool
     let titel: Titel
     let position: TimeInterval
 }

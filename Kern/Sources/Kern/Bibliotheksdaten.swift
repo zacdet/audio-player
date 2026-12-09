@@ -27,8 +27,8 @@ public struct Buchdaten: Sendable, Hashable {
     }
 }
 
-/// Speicher für Buchdaten und den letzten Modus, ohne eigene Logik. Welcher Eintrag zu welchem Buch
-/// gehört, entscheidet `Bibliotheksdaten`.
+/// Speicher für Buchdaten, Titeldaten und den letzten Modus, ohne eigene Logik. Welcher Eintrag zu
+/// welchem Buch bzw. Titel gehört, entscheidet `Bibliotheksdaten`.
 @MainActor
 public protocol BuchdatenSpeicher: AnyObject {
     func alleBuchdaten() -> [Buchdaten]
@@ -37,10 +37,13 @@ public protocol BuchdatenSpeicher: AnyObject {
     /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
     func letzterModus() -> Modus?
     func speichere(letzterModus: Modus)
+    func alleTiteldaten() -> [Titeldaten]
+    /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
+    func speichere(_ daten: Titeldaten, statt alt: Titelkennung?)
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
-/// dazu der zuletzt benutzte Modus.
+/// die Bewertung je Titel, wiedererkannt über die Titelkennung, dazu der zuletzt benutzte Modus.
 ///
 /// Beobachtbar: Ansichten, die hier lesen, erneuern sich nach jeder Änderung.
 @MainActor
@@ -166,6 +169,50 @@ public final class Bibliotheksdaten {
         aendere(buch) { $0.lesezeichen.removeAll { $0.id == lesezeichen.id } }
     }
 
+    // MARK: - Bewertung
+
+    /// Die Bewertung eines Titels, auch wenn die Datei inzwischen anders heißt oder liegt; nil: neutral.
+    public func bewertung(für titel: Titel) -> Bewertung? {
+        Self.eintrag(für: titel.kennung, in: alleTiteleintraege())?.bewertung
+    }
+
+    /// Die Bewertungen von `titel` in derselben Reihenfolge. Liest den Speicher einmal, nicht je Titel,
+    /// und sucht je Titel nur unter Einträgen mit gleichem Namen.
+    public func bewertungen(für titel: [Titel]) -> [Bewertung?] {
+        let jeName = Dictionary(grouping: alleTiteleintraege().filter { $0.bewertung != nil }, by: \.kennung.name)
+        guard !jeName.isEmpty else { return titel.map { _ in nil } }
+        return titel.map { Self.eintrag(für: $0.kennung, in: jeName[$0.kennung.name] ?? [])?.bewertung }
+    }
+
+    /// Die automatische Playlist „Gefällt mir“ bzw. „Gefällt mir nicht“: die Titel aus `titel` mit
+    /// dieser Bewertung, in derselben Reihenfolge.
+    public func titel(mit bewertung: Bewertung, aus titel: [Titel]) -> [Titel] {
+        zip(titel, bewertungen(für: titel)).filter { $0.1 == bewertung }.map(\.0)
+    }
+
+    /// Setzt die Bewertung eines Titels; nil hebt sie auf. Während Musik läuft, geht das über
+    /// `Abspielsteuerung.bewertungUmschalten`, damit der vorgemerkte Titel der Bewertung folgt.
+    public func setzeBewertung(_ bewertung: Bewertung?, für titel: Titel) {
+        let alt = Self.eintrag(für: titel.kennung, in: alleTiteleintraege())
+        var neu = alt ?? Titeldaten(kennung: titel.kennung)
+        neu.kennung = titel.kennung
+        neu.bewertung = bewertung
+        guard neu != alt else { return }
+        speicher.speichere(neu, statt: alt?.kennung)
+        stand += 1
+    }
+
+    private func alleTiteleintraege() -> [Titeldaten] {
+        _ = stand
+        return speicher.alleTiteldaten()
+    }
+
+    /// Der Eintrag, dessen Kennung passt; bei mehreren der mit der nächsten Länge.
+    private static func eintrag(für kennung: Titelkennung, in eintraege: [Titeldaten]) -> Titeldaten? {
+        let passende = eintraege.filter { $0.kennung.passt(zu: kennung) }
+        return passende.min { abs($0.kennung.dauer - kennung.dauer) < abs($1.kennung.dauer - kennung.dauer) }
+    }
+
     /// Ändert den Eintrag des Buchs (oder legt ihn an) und behält, was die Änderung nicht berührt.
     /// Der Eintrag bekommt dabei die heutige Kennung des Buchs.
     private func aendere(_ buch: Buch, _ aenderung: (inout Buchdaten) -> Void) {
@@ -199,6 +246,7 @@ public final class Bibliotheksdaten {
 @MainActor
 public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     private var eintraege: [Buchdaten] = []
+    private var titeleintraege: [Titeldaten] = []
     private var modus: Modus?
 
     public init() {}
@@ -213,6 +261,16 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
             eintraege[index] = daten
         } else {
             eintraege.append(daten)
+        }
+    }
+
+    public func alleTiteldaten() -> [Titeldaten] { titeleintraege }
+
+    public func speichere(_ daten: Titeldaten, statt alt: Titelkennung?) {
+        if let alt, let index = titeleintraege.firstIndex(where: { $0.kennung == alt }) {
+            titeleintraege[index] = daten
+        } else {
+            titeleintraege.append(daten)
         }
     }
 }

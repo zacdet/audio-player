@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Der Musik-Player nach Mockup (Seite „Player“): oben das Album, Cover, Titel und Künstler, Balken
 /// zum Spulen im Titel, Shuffle, Zurück, Play/Pause, Weiter, Wiederholen; unten links das
-/// Ausgabegerät, rechts „Als Nächstes“. Bewertung und Zu Playlist kommen mit späteren Tickets.
+/// Ausgabegerät, rechts „Als Nächstes“. Neben dem Titel „Gefällt mir“, „Gefällt mir nicht“ und
+/// „Zu Playlist“; Letzteres bekommt sein Ziel mit den eigenen Playlists und ist bis dahin gesperrt.
 struct MusikPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
@@ -21,16 +22,20 @@ struct MusikPlayer: View {
                     .shadow(color: .black.opacity(0.18), radius: 18, y: 14)
                     .padding(.top, 24)
                     .padding(.bottom, 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(titel.name)
-                        .font(.title3.weight(.bold))
-                        .lineLimit(1)
-                    Text(titel.kuenstler)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(titel.name)
+                            .font(.title3.weight(.bold))
+                            .lineLimit(1)
+                        Text(titel.kuenstler)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 6)
+                    bewertungsknoepfe(titel)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 Titelbalken(steuerung: steuerung, titel: titel)
                     .padding(.top, 22)
                 knoepfe
@@ -105,6 +110,39 @@ struct MusikPlayer: View {
                 .accessibilityLabel("Player schließen")
                 Spacer()
             }
+        }
+        .foregroundStyle(.primary)
+    }
+
+    /// „Gefällt mir“, „Gefällt mir nicht“ (ein zweiter Tipp hebt auf) und „Zu Playlist“, eng beieinander.
+    private func bewertungsknoepfe(_ titel: Titel) -> some View {
+        let aktuell = steuerung.daten.bewertung(für: titel)
+        return HStack(spacing: 0) {
+            ForEach(Bewertung.allCases, id: \.self) { bewertung in
+                let gesetzt = aktuell == bewertung
+                Button {
+                    steuerung.bewertungUmschalten(bewertung, für: titel)
+                } label: {
+                    Image(systemName: bewertung.symbol(gefuellt: gesetzt))
+                        .font(.system(size: 20))
+                        .foregroundStyle(
+                            !gesetzt ? AnyShapeStyle(.primary)
+                                : bewertung == .gefaelltMir ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
+                        )
+                        .frame(width: 34, height: 44)
+                }
+                .accessibilityLabel(gesetzt ? "\(bewertung.playlistname) entfernen" : bewertung.playlistname)
+                .accessibilityAddTraits(gesetzt ? .isSelected : [])
+            }
+            Button {} label: {
+                Image(systemName: "text.badge.plus")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 34, height: 44)
+            }
+            .disabled(true)
+            .accessibilityLabel("Zu Playlist hinzufügen")
+            .accessibilityHint("Kommt mit eigenen Playlists")
         }
         .foregroundStyle(.primary)
     }

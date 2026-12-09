@@ -10,7 +10,7 @@ struct Suchansicht: View {
     let musik: Musikbibliothek
     let steuerung: Abspielsteuerung
     let abspielenBuch: (Buch) -> Void
-    let abspielenTitel: (_ titel: [Titel], _ ab: Int) -> Void
+    let abspielenTitel: (_ titel: [Titel], _ ab: Int?) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
     let schliessen: () -> Void
 

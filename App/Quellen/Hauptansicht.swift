@@ -81,7 +81,8 @@ struct Hauptansicht: View {
         playerOffen = true
     }
 
-    private func titelAbspielen(_ titel: [Titel], ab stelle: Int) {
+    /// `stelle` nil: von vorn, ohne gewählten Titel („Abspielen“); abgelehnte Titel werden übersprungen.
+    private func titelAbspielen(_ titel: [Titel], ab stelle: Int?) {
         steuerung.abspielen(titel, ab: stelle)
         playerOffen = true
     }

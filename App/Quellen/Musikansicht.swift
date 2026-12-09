@@ -1,20 +1,20 @@
 import Kern
 import SwiftUI
 
-/// Die Musik im Quellordner `Musik/`, wahlweise als Alben, Künstler oder Titel (Filter-Chips nach
-/// Mockup „Navigation“). Ein Tipp auf ein Album oder einen Künstler öffnet dessen Ansicht, ein Tipp
-/// auf einen Titel spielt ihn.
+/// Die Musik im Quellordner `Musik/`, wahlweise als Alben, Künstler, Titel oder Playlists (Filter-Chips
+/// nach Mockup „Navigation“ und „Playlists“). Ein Tipp auf ein Album, einen Künstler oder eine Playlist
+/// öffnet deren Ansicht, ein Tipp auf einen Titel spielt ihn.
 struct Musikansicht: View {
     let musik: Musikbibliothek
     let steuerung: Abspielsteuerung
     /// Spielt die Titel ab dem an der Stelle und öffnet den Player.
-    let abspielen: (_ titel: [Titel], _ ab: Int) -> Void
+    let abspielen: (_ titel: [Titel], _ ab: Int?) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
 
     @State private var auswahl: Auswahl = .alben
 
     enum Auswahl: String, CaseIterable, Identifiable {
-        case alben = "Alben", kuenstler = "Künstler", titel = "Titel"
+        case alben = "Alben", kuenstler = "Künstler", titel = "Titel", playlists = "Playlists"
         var id: Self { self }
     }
 
@@ -45,10 +45,12 @@ struct Musikansicht: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
                             Chips(auswahl: $auswahl)
-                            if auswahl == .alben {
-                                Albenraster(alben: musik.alben)
-                            } else {
-                                Kuenstlerliste(kuenstler: musik.kuenstler)
+                            switch auswahl {
+                            case .alben: Albenraster(alben: musik.alben)
+                            case .kuenstler: Kuenstlerliste(kuenstler: musik.kuenstler)
+                            case .playlists: Playlistliste(musik: musik, daten: steuerung.daten)
+                            // Der Titel-Tab ist oben eine `List`.
+                            case .titel: EmptyView()
                             }
                         }
                         .padding(.horizontal, 20)
@@ -61,6 +63,11 @@ struct Musikansicht: View {
             }
             .navigationDestination(for: Kuenstler.self) { kuenstler in
                 Kuenstleransicht(kuenstler: kuenstler)
+            }
+            .navigationDestination(for: Bewertung.self) { bewertung in
+                AutomatischePlaylistansicht(
+                    bewertung: bewertung, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
+                )
             }
         }
     }
@@ -176,7 +183,7 @@ private struct Kuenstlerliste: View {
 struct Albumansicht: View {
     let album: Album
     let steuerung: Abspielsteuerung
-    let abspielen: (_ titel: [Titel], _ ab: Int) -> Void
+    let abspielen: (_ titel: [Titel], _ ab: Int?) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
 
     /// Abstand der Zeilen vom Rand, wie zuvor in der `ScrollView`.
@@ -205,30 +212,8 @@ struct Albumansicht: View {
                 .padding(.top, 8)
                 .padding(.bottom, 20)
 
-                HStack(spacing: 10) {
-                    Button {
-                        // „Abspielen“ spielt in Albumreihenfolge; „Zufällig“ schaltet Shuffle ein.
-                        steuerung.setzeShuffle(false)
-                        abspielen(album.titel, 0)
-                    } label: {
-                        Label("Abspielen", systemImage: "play.fill")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(Color(.systemBackground))
-                            .background(Color.primary, in: .rect(cornerRadius: 12))
-                    }
-                    Button {
-                        zufaellig(album.titel)
-                    } label: {
-                        Label("Zufällig", systemImage: "shuffle")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(.primary)
-                            .background(Color(.secondarySystemFill), in: .rect(cornerRadius: 12))
-                    }
-                }
-                .font(.body.weight(.semibold))
-                .buttonStyle(.plain)
-                .disabled(!album.titel.contains(where: \.abspielbar))
-                .padding(.bottom, 12)
+                AbspielenUndZufaellig(titel: album.titel, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
+                    .padding(.bottom, 12)
             }
             .listRowSeparator(.hidden)
             .listRowInsets(Self.rand)
@@ -256,9 +241,45 @@ struct Albumansicht: View {
     }
 }
 
+/// „Abspielen“ und „Zufällig“ über einer Titelliste (Album, Playlist). „Abspielen“ spielt in der
+/// Reihenfolge der Liste ab dem ersten nicht abgelehnten Titel und schaltet Shuffle aus; „Zufällig“
+/// schaltet Shuffle ein.
+struct AbspielenUndZufaellig: View {
+    let titel: [Titel]
+    let steuerung: Abspielsteuerung
+    let abspielen: (_ titel: [Titel], _ ab: Int?) -> Void
+    let zufaellig: (_ titel: [Titel]) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button {
+                steuerung.setzeShuffle(false)
+                abspielen(titel, nil)
+            } label: {
+                Label("Abspielen", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(Color(.systemBackground))
+                    .background(Color.primary, in: .rect(cornerRadius: 12))
+            }
+            Button {
+                zufaellig(titel)
+            } label: {
+                Label("Zufällig", systemImage: "shuffle")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(.primary)
+                    .background(Color(.secondarySystemFill), in: .rect(cornerRadius: 12))
+            }
+        }
+        .font(.body.weight(.semibold))
+        .buttonStyle(.plain)
+        .disabled(!titel.contains(where: \.abspielbar))
+    }
+}
+
 /// Ein Titel in einer Liste: in Albumansicht mit Nummer, sonst mit kleinem Cover. Der laufende Titel
-/// steht in der Akzentfarbe; nicht abspielbare sind grau und lassen sich nicht wählen. Nach rechts
-/// gewischt, hängt er sich an „Als Nächstes“ an; das wirkt nur in einer `List`.
+/// steht in der Akzentfarbe; nicht abspielbare und abgelehnte sind grau, nicht abspielbare lassen sich
+/// nicht wählen. Rechts steht ein kleines Symbol für die Bewertung. Nach rechts gewischt, hängt er sich
+/// an „Als Nächstes“ an; das wirkt nur in einer `List`.
 struct Titelzeile: View {
     enum Unterzeile { case keine, kuenstler, kuenstlerUndAlbum }
 
@@ -270,6 +291,8 @@ struct Titelzeile: View {
 
     var body: some View {
         let laeuft = steuerung.titel?.id == titel.id
+        let bewertung = steuerung.daten.bewertung(für: titel)
+        let grau = !titel.abspielbar || bewertung == .gefaelltMirNicht
         Button(action: abspielen) {
             HStack(spacing: 14) {
                 if let nummer {
@@ -285,7 +308,7 @@ struct Titelzeile: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titel.name)
                         .font(.body)
-                        .foregroundStyle(laeuft ? AnyShapeStyle(.tint) : titel.abspielbar ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(laeuft ? AnyShapeStyle(.tint) : grau ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                         .lineLimit(1)
                     if let text = unterzeileText {
                         Text(text)
@@ -295,6 +318,9 @@ struct Titelzeile: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if let bewertung {
+                    Bewertungssymbol(bewertung: bewertung)
+                }
                 Text(titel.abspielbar ? Zeitangabe.uhr(titel.dauer) : "nicht abspielbar")
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)

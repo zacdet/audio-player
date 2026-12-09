@@ -1,17 +1,20 @@
 import Foundation
 import SwiftData
 
-/// Buchdaten in SwiftData. Das Modell ist CloudKit-tauglich (alle Felder mit Standardwert, keine
+/// Buch- und Titeldaten in SwiftData. Das Modell ist CloudKit-tauglich (alle Felder mit Standardwert, keine
 /// Eindeutigkeits-Regel), damit der spätere iCloud-Sync ohne Umbau kommt.
 @MainActor
 public final class SwiftDataSpeicher: BuchdatenSpeicher {
     private let kontext: ModelContext
+    /// Titeldaten liest jede Titelzeile; daher einmal geholt und erst nach dem Speichern neu.
+    private var titelzwischenspeicher: [Titeldaten]?
 
     /// `ablage`: Datei der Datenbank; ohne Angabe der Standardort der App.
     public init(ablage: URL? = nil) throws {
         let konfiguration = ablage.map { ModelConfiguration(url: $0) } ?? ModelConfiguration()
         let container = try ModelContainer(
             for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, GespeicherteEinstellungen.self,
+            GespeicherteTiteldaten.self,
             configurations: konfiguration)
         kontext = ModelContext(container)
     }
@@ -52,6 +55,33 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         } catch {
             print("Letzter Modus konnte nicht gespeichert werden: \(error)")
         }
+    }
+
+    public func alleTiteldaten() -> [Titeldaten] {
+        if let titelzwischenspeicher { return titelzwischenspeicher }
+        let alle = titeleintraege().map(\.titeldaten)
+        titelzwischenspeicher = alle
+        return alle
+    }
+
+    public func speichere(_ daten: Titeldaten, statt alt: Titelkennung?) {
+        let eintrag = alt.flatMap { alt in titeleintraege().first { $0.titeldaten.kennung == alt } }
+            ?? {
+                let neu = GespeicherteTiteldaten()
+                kontext.insert(neu)
+                return neu
+            }()
+        eintrag.uebernehmen(daten)
+        titelzwischenspeicher = nil
+        do {
+            try kontext.save()
+        } catch {
+            print("Titeldaten konnten nicht gespeichert werden: \(error)")
+        }
+    }
+
+    private func titeleintraege() -> [GespeicherteTiteldaten] {
+        (try? kontext.fetch(FetchDescriptor<GespeicherteTiteldaten>())) ?? []
     }
 
     /// Der eine Eintrag für Einstellungen; ohne Eindeutigkeits-Regel gilt der erste.
@@ -140,6 +170,36 @@ final class GespeichertesLesezeichen {
         position = lesezeichen.position
         notiz = lesezeichen.notiz
         erstellt = lesezeichen.erstellt
+    }
+}
+
+/// Was die App je Musiktitel merkt; die Felder bilden die `Titelkennung`, schon normalisiert.
+@Model
+final class GespeicherteTiteldaten {
+    var kuenstler: String = ""
+    var album: String = ""
+    var titelnummer: Int?
+    var name: String = ""
+    var dauer: Double = 0
+    /// `Bewertung.rawValue`; nil: neutral.
+    var bewertung: String?
+
+    init() {}
+
+    var titeldaten: Titeldaten {
+        Titeldaten(
+            kennung: Titelkennung(kuenstler: kuenstler, album: album, titelnummer: titelnummer, name: name, dauer: dauer),
+            bewertung: bewertung.flatMap(Bewertung.init(rawValue:))
+        )
+    }
+
+    func uebernehmen(_ daten: Titeldaten) {
+        kuenstler = daten.kennung.kuenstler
+        album = daten.kennung.album
+        titelnummer = daten.kennung.titelnummer
+        name = daten.kennung.name
+        dauer = daten.kennung.dauer
+        bewertung = daten.bewertung?.rawValue
     }
 }
 

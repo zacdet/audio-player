@@ -91,5 +91,7 @@ Aus, alle (nach dem letzten Titel der Folge wieder der erste) oder einer (der la
 _Avoid_: Repeat, Schleife
 
 **Bewertung**:
-„Gefällt mir“ oder „Gefällt mir nicht“ für einen Titel; ohne Bewertung ist ein Titel neutral.
+„Gefällt mir“ oder „Gefällt mir nicht“ für einen Titel; ohne Bewertung ist ein Titel neutral. Ein Titel
+mit „Gefällt mir nicht“ ist **abgelehnt**: Die Folge überspringt ihn bei Shuffle, beim Weiterspielen und
+bei Weiter/Zurück; gezielt gewählt oder unter „Als Nächstes“ spielt er.
 _Avoid_: Like, Rating, Sterne
