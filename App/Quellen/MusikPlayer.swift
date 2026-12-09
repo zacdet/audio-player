@@ -48,7 +48,7 @@ struct MusikPlayer: View {
                             Image(systemName: "list.bullet")
                         }
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                         .frame(minHeight: 44)
                     }
                     .accessibilityHint("Zeigt die Warteschlange")

@@ -23,51 +23,53 @@ struct AlsNaechstes: View {
                             .lineLimit(1)
                     }
                 }
-                .padding(.vertical, 4)
-                .moveDisabled(true)
+                .padding(.bottom, 8)
+                .accessibilityElement(children: .combine)
             }
 
-            Section {
-                if steuerung.warteschlange.isEmpty {
-                    Text("Wische einen Titel in einer Liste nach rechts, um ihn hier anzuhängen.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .moveDisabled(true)
-                } else {
-                    ForEach(steuerung.warteschlange) { eintrag in
-                        Zeile(titel: eintrag.titel)
+            // Überschriften als Zeilen statt Abschnittsköpfen: ohne graues Band, wie im Mockup.
+            HStack(alignment: .firstTextBaseline) {
+                Text("Als Nächstes")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if !steuerung.warteschlange.isEmpty {
+                    Button("Leeren") {
+                        withAnimation { steuerung.leereWarteschlange() }
                     }
-                    .onMove(perform: steuerung.verschiebeInWarteschlange)
+                    .buttonStyle(.plain)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
+                    .frame(minHeight: 44)
                 }
-            } header: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Als Nächstes")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    if !steuerung.warteschlange.isEmpty {
-                        Button("Leeren") {
-                            withAnimation { steuerung.leereWarteschlange() }
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 44)
-                    }
+            }
+            .padding(.top, 12)
+            .listRowSeparator(.hidden)
+
+            if steuerung.warteschlange.isEmpty {
+                Text("Wische einen Titel in einer Liste nach rechts, um ihn hier anzuhängen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden)
+            } else {
+                ForEach(steuerung.warteschlange) { eintrag in
+                    Zeile(titel: eintrag.titel)
                 }
-                .textCase(nil)
+                .onMove(perform: steuerung.verschiebeInWarteschlange)
             }
 
             if !steuerung.danach.isEmpty {
-                Section {
-                    ForEach(Array(steuerung.danach.enumerated()), id: \.offset) { _, titel in
-                        Zeile(titel: titel)
-                            .opacity(0.6)
-                            .moveDisabled(true)
-                    }
-                } header: {
-                    Text(danachUeberschrift)
-                        .font(.caption.weight(.semibold))
-                        .tracking(0.6)
+                Text(danachUeberschrift)
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.6)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 18)
+                    .listRowSeparator(.hidden)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(steuerung.danach.enumerated()), id: \.offset) { _, titel in
+                    Zeile(titel: titel)
+                        .opacity(0.6)
                 }
             }
         }
@@ -79,8 +81,7 @@ struct AlsNaechstes: View {
 
     /// „Danach aus dem Album“, wenn die ganze Folge ein Album ist, sonst „Danach“.
     private var danachUeberschrift: String {
-        let alben = Set(steuerung.folge.map(\.album))
-        return alben.count == 1 ? "Danach aus dem Album" : "Danach"
+        Set(steuerung.folge.map(\.album)).count == 1 ? "Danach aus dem Album" : "Danach"
     }
 }
 
