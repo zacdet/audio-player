@@ -65,6 +65,7 @@ public enum Bibliothek {
         var autor = await text(.commonIdentifierArtist, in: metadaten)
         if autor == nil { autor = await text(.commonIdentifierAuthor, in: metadaten) }
         let name = titel ?? ausDateiname
+        let alleMetadaten = (try? await asset.load(.metadata)) ?? []
 
         return Buch(
             url: datei,
@@ -74,7 +75,9 @@ public enum Bibliothek {
             dauer: dauer,
             hatCover: await coverDaten(in: metadaten) != nil,
             abspielbar: true,
-            kapitel: await kapitel(von: asset, dauer: dauer)
+            kapitel: await kapitel(von: asset, dauer: dauer),
+            serieAusTag: await freiform("SERIES", in: alleMetadaten),
+            teilAusTag: await freiform("PART", in: alleMetadaten)
         )
     }
 
@@ -84,6 +87,21 @@ public enum Bibliothek {
                !wert.isEmpty {
                 return wert
             }
+        }
+        return nil
+    }
+
+    /// Ein iTunes-Freiform-Tag (`----:<Namensraum>:<name>`) aus beliebigem Namensraum, etwa
+    /// `com.pilabor.tone:SERIES`. AVFoundation liefert ihn im Schlüsselraum `itlk` (iTunes Long Form)
+    /// mit dem Schlüssel `<Namensraum>.<name>`.
+    private static func freiform(_ name: String, in metadaten: [AVMetadataItem]) async -> String? {
+        for eintrag in metadaten where eintrag.keySpace?.rawValue == "itlk" {
+            guard let schluessel = eintrag.key as? String,
+                  schluessel.split(separator: ".").last?.caseInsensitiveCompare(name) == .orderedSame,
+                  let wert = try? await eintrag.load(.stringValue)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !wert.isEmpty
+            else { continue }
+            return wert
         }
         return nil
     }

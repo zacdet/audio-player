@@ -15,10 +15,15 @@ public struct Buch: Sendable, Hashable, Identifiable {
     public let abspielbar: Bool
     /// Mindestens ein Kapitel, wenn das Buch abspielbar ist.
     public let kapitel: [Kapitel]
+    /// Freiform-Tag `SERIES` der Datei, gleich aus welchem Namensraum.
+    public let serieAusTag: String?
+    /// Freiform-Tag `PART` der Datei, so wie er dort steht (z. B. „2“ oder „1.5“).
+    public let teilAusTag: String?
 
     public init(
         url: URL, pfad: String, originalname: String, autor: String? = nil, dauer: TimeInterval,
-        hatCover: Bool = false, abspielbar: Bool = true, kapitel: [Kapitel]? = nil
+        hatCover: Bool = false, abspielbar: Bool = true, kapitel: [Kapitel]? = nil,
+        serieAusTag: String? = nil, teilAusTag: String? = nil
     ) {
         self.url = url
         self.pfad = pfad
@@ -27,6 +32,8 @@ public struct Buch: Sendable, Hashable, Identifiable {
         self.dauer = dauer
         self.hatCover = hatCover
         self.abspielbar = abspielbar
+        self.serieAusTag = serieAusTag
+        self.teilAusTag = teilAusTag
         // Marken ohne Länge (gleicher Start wie die nächste) wären nie das aktuelle Kapitel und
         // würden „Kapitel zurück“ festhalten.
         let mitLaenge = (kapitel ?? []).filter { $0.dauer > 0 }
@@ -41,6 +48,14 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
     /// Wie das Buch in der App heißt. Korrekturen kommen mit einem späteren Ticket.
     public var name: String { originalname }
+
+    /// Die Serie ohne Korrektur: `SERIES`-Tag, sonst der Ordner, in dem die Datei direkt liegt.
+    /// Bücher direkt im Quellordner haben ohne Tag keine Serie.
+    public var serie: String? {
+        if let serieAusTag { return serieAusTag }
+        let ordner = (pfad as NSString).deletingLastPathComponent
+        return ordner.isEmpty ? nil : (ordner as NSString).lastPathComponent
+    }
 
     /// Woran das Buch wiedererkannt wird, auch nach Umbenennen oder Verschieben.
     public var kennung: Buchkennung { Buchkennung(originalname: originalname, dauer: dauer) }
