@@ -151,6 +151,17 @@ struct MusikAbspielsteuerungTests {
         #expect(steuerung.titel?.name == "Drei")
     }
 
+    @Test("Steht ein Titel zweimal in der Liste, beginnt die Wiedergabe an der gewählten Stelle")
+    func doppelterTitel() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let liste = [titel("Eins", nummer: 1), titel("Zwei", nummer: 2), titel("Eins", nummer: 1)]
+
+        steuerung.abspielen(liste, ab: 2)
+
+        #expect(steuerung.titel?.name == "Eins")
+        #expect(engine.vorgemerkt == nil, "die zweite „Eins“ ist die letzte der Liste")
+    }
+
     @Test("Spulen bleibt im Titel")
     func spulen() {
         let steuerung = Abspielsteuerung(engine: engine, daten: daten)

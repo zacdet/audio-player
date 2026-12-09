@@ -52,7 +52,7 @@ public struct Titel: Sendable, Hashable, Identifiable {
     public var hatCover: Bool { hatEingebettetesCover || ordnercover != nil }
 
     /// Unter wem das Album steht: Albumkünstler, sonst Künstler.
-    public var albumangabe: String { albumkuenstler ?? kuenstler }
+    public var kuenstlerDesAlbums: String { albumkuenstler ?? kuenstler }
 
     /// Woran der Titel wiedererkannt wird, auch nach Umbenennen oder Verschieben.
     public var kennung: Titelkennung {
@@ -106,7 +106,7 @@ public struct Album: Sendable, Hashable, Identifiable {
     /// Ob ein Titel des Albums ein Cover hat.
     public var hatCover: Bool { titel.contains(where: \.hatCover) }
 
-    /// Gesamtlänge der abspielbaren Titel.
+    /// Gesamtlänge aller Titel; nicht abspielbare zählen mit 0.
     public var dauer: TimeInterval { titel.reduce(0) { $0 + $1.dauer } }
 }
 
@@ -140,12 +140,12 @@ public struct Musikbibliothek: Sendable, Hashable {
 
         var gruppen: [String: [Titel]] = [:]
         for eintrag in titel {
-            let schluessel = Album(name: eintrag.album, kuenstler: eintrag.albumangabe, titel: []).id
+            let schluessel = Album(name: eintrag.album, kuenstler: eintrag.kuenstlerDesAlbums, titel: []).id
             gruppen[schluessel, default: []].append(eintrag)
         }
         alben = gruppen.values.map { gruppe in
             let sortiert = gruppe.sorted(by: Self.albumfolge)
-            return Album(name: sortiert[0].album, kuenstler: sortiert[0].albumangabe, titel: sortiert)
+            return Album(name: sortiert[0].album, kuenstler: sortiert[0].kuenstlerDesAlbums, titel: sortiert)
         }
         .sorted { $0.name == $1.name ? Self.vor($0.kuenstler, $1.kuenstler) : Self.vor($0.name, $1.name) }
 

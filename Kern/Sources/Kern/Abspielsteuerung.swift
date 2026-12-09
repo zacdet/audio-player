@@ -13,9 +13,9 @@ public final class Abspielsteuerung {
     /// Während der Wiedergabe wird die Position höchstens so oft gespeichert; bei Pause, Sprung,
     /// Buchwechsel und Ende immer.
     static let speicherabstand: TimeInterval = 5
-    /// So lange nach dem Kapitelanfang führt „Kapitel zurück“ ins vorige Kapitel statt an den
-    /// Anfang des aktuellen, wie bei „Zurück“ in Musik-Playern.
-    static let kapitelZurueckSchwelle: TimeInterval = 3
+    /// So lange nach dem Anfang eines Kapitels bzw. Titels führt „Zurück“ zum vorigen statt an den
+    /// Anfang des aktuellen, wie in Musik-Playern üblich.
+    static let zurueckSchwelle: TimeInterval = 3
     /// Lief ein Buch länger nicht, setzt es beim Fortsetzen um `wiedereinstieg` früher ein.
     static let langePause: TimeInterval = 60 * 60
     static let wiedereinstieg: TimeInterval = 10
@@ -152,7 +152,7 @@ public final class Abspielsteuerung {
     /// Anfang des vorigen.
     public func kapitelZurueck() {
         guard let buch, let kapitel, let nummer = kapitelnummer else { return }
-        if positionImKapitel > Self.kapitelZurueckSchwelle || nummer == 1 {
+        if positionImKapitel > Self.zurueckSchwelle || nummer == 1 {
             spulen(zu: kapitel.beginn)
         } else {
             spulen(zu: buch.kapitel[nummer - 2].beginn)
@@ -234,9 +234,12 @@ public final class Abspielsteuerung {
     /// übersprungen. Ein laufendes Buch hält an und merkt seine Position.
     public func abspielen(_ titel: [Titel], ab start: Int = 0) {
         let folge = titel.filter(\.abspielbar)
-        let gewaehlt = titel.indices.contains(start) ? titel[start...].first(where: \.abspielbar) : nil
-        guard let erster = gewaehlt ?? folge.first, let index = folge.firstIndex(of: erster) else { return }
-        titelLaden(folge, stelle: index)
+        guard !folge.isEmpty else { return }
+        // Stelle in `folge` über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe
+        // Titel kann mehrfach in einer Liste stehen.
+        let gewaehlt = titel.indices.contains(start) ? titel[start...].firstIndex(where: \.abspielbar) : nil
+        let stelle = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
+        titelLaden(folge, stelle: stelle)
         fortsetzen()
     }
 
@@ -260,7 +263,7 @@ public final class Abspielsteuerung {
     /// An den Anfang des Titels; steht die Position noch kurz dahinter, zum vorigen Titel.
     public func vorigerTitel() {
         guard titel != nil else { return }
-        if position > Self.kapitelZurueckSchwelle || stelle == 0 {
+        if position > Self.zurueckSchwelle || stelle == 0 {
             spulen(zu: 0)
         } else {
             titelWechseln(zu: stelle - 1)
@@ -303,7 +306,8 @@ public final class Abspielsteuerung {
 
     // MARK: - Meldungen der Engine
 
-    /// Der vorgemerkte Titel läuft schon; nur der Zustand rückt nach.
+    /// Der vorgemerkte Titel läuft schon; nur der Zustand rückt nach. Vorgemerkt wird nur, wenn ein
+    /// nächster Titel da ist, daher passt die Folge immer.
     private func gewechselt() {
         guard titel != nil, let naechster = naechsterInFolge else { return }
         stelle += 1

@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Der Musik-Player nach Mockup (Seite „Player“): oben das Album, Cover, Titel und Künstler, Balken
 /// zum Spulen im Titel, Zurück, Play/Pause, Weiter; unten links das Ausgabegerät. Bewertung, Zu
-/// Playlist, Shuffle, Wiederholen und „Als Nächstes“ kommen mit späteren Tickets; ihre Plätze bleiben
-/// frei, damit nichts springt.
+/// Playlist, Shuffle, Wiederholen und „Als Nächstes“ kommen mit späteren Tickets; für Shuffle und
+/// Wiederholen bleibt der Platz neben den Tasten frei, damit die Mitte nicht springt.
 struct MusikPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
