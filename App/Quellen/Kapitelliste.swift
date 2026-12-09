@@ -1,42 +1,60 @@
 import Kern
 import SwiftUI
 
-/// Die Kapitel des laufenden Buchs nach Mockup (Seite „Player“, „Kapitel und Lesezeichen“):
-/// gehörte grau, das aktuelle in der Akzentfarbe hervorgehoben. Ein Tipp springt an den Anfang des
-/// Kapitels. Lesezeichen kommen mit einem späteren Ticket.
+/// Kapitel und Lesezeichen des laufenden Buchs nach Mockup (Seite „Player“, „Kapitel und
+/// Lesezeichen“), umgeschaltet über ein Segment oben. Kapitel: gehörte grau, das aktuelle in der
+/// Akzentfarbe. Lesezeichen: Stelle, Datum und Notiz; Wischen löscht. Ein Tipp springt hin.
 struct Kapitelliste: View {
     let steuerung: Abspielsteuerung
+    @State var tab: Tab = .kapitel
     @Environment(\.dismiss) private var schliessen
+
+    enum Tab: Hashable {
+        case kapitel, lesezeichen
+    }
 
     var body: some View {
         if let buch = steuerung.buch {
-            let staende = buch.kapitelstaende(bei: steuerung.position)
-            NavigationStack {
-                ScrollViewReader { leser in
-                    List {
-                        ForEach(Array(buch.kapitel.enumerated()), id: \.offset) { index, kapitel in
-                            let nummer = index + 1
-                            Button {
-                                steuerung.springen(zu: kapitel)
-                                schliessen()
-                            } label: {
-                                Zeile(nummer: nummer, kapitel: kapitel, stand: staende[index])
-                            }
-                            .id(nummer)
-                        }
-                    }
-                    .listStyle(.plain)
-                    .onAppear {
-                        if let aktuell = steuerung.kapitelnummer { leser.scrollTo(aktuell, anchor: .center) }
-                    }
+            VStack(spacing: 0) {
+                Picker("Ansicht", selection: $tab) {
+                    Text("Kapitel").tag(Tab.kapitel)
+                    Text("Lesezeichen").tag(Tab.lesezeichen)
                 }
-                .navigationTitle("Kapitel")
-                .navigationBarTitleDisplayMode(.inline)
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+                .padding(.top, 24)
+                .padding(.bottom, 4)
+                switch tab {
+                case .kapitel: kapitel(buch)
+                case .lesezeichen: LesezeichenListe(steuerung: steuerung, buch: buch) { schliessen() }
+                }
             }
         }
     }
 
-    private struct Zeile: View {
+    private func kapitel(_ buch: Buch) -> some View {
+        let staende = buch.kapitelstaende(bei: steuerung.position)
+        return ScrollViewReader { leser in
+            List {
+                ForEach(Array(buch.kapitel.enumerated()), id: \.offset) { index, kapitel in
+                    let nummer = index + 1
+                    Button {
+                        steuerung.springen(zu: kapitel)
+                        schliessen()
+                    } label: {
+                        Kapitelzeile(nummer: nummer, kapitel: kapitel, stand: staende[index])
+                    }
+                    .id(nummer)
+                }
+            }
+            .listStyle(.plain)
+            .onAppear {
+                if let aktuell = steuerung.kapitelnummer { leser.scrollTo(aktuell, anchor: .center) }
+            }
+        }
+    }
+
+    private struct Kapitelzeile: View {
         let nummer: Int
         let kapitel: Kapitel
         let stand: Kapitelstand

@@ -35,7 +35,7 @@ struct Hauptansicht: View {
     private var inhalt: some View {
         switch modus {
         case .hoerbuecher:
-            Hoerbuchliste(buecher: buecher) { buch in
+            Hoerbuchliste(buecher: buecher, steuerung: steuerung) { buch in
                 steuerung.abspielen(buch)
                 playerOffen = true
             }

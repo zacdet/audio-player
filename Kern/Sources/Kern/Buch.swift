@@ -78,6 +78,16 @@ public struct Buch: Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Nummer des Kapitels, in dem `position` liegt, ab 1.
+    public func kapitelnummer(bei position: TimeInterval) -> Int? {
+        kapitelindex(bei: position).map { $0 + 1 }
+    }
+
+    /// Ob `position` am Ende des Buchs steht; ein Buch ohne Länge ist nie zu Ende.
+    func istAmEnde(bei position: TimeInterval) -> Bool {
+        dauer > 0 && position >= dauer
+    }
+
     /// Index des Kapitels, in dem `position` liegt.
     func kapitelindex(bei position: TimeInterval) -> Int? {
         kapitel.lastIndex { $0.beginn <= position } ?? (kapitel.isEmpty ? nil : 0)

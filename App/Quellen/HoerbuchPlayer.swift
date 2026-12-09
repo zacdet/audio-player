@@ -3,15 +3,16 @@ import SwiftUI
 
 /// Der Hörbuch-Player nach Mockup (Seite „Player“): Cover, Name, „Kapitel n von m“ öffnet die
 /// Kapitelliste, Buchbalken, Balken zum Spulen im aktuellen Kapitel, Kapitel vor/zurück, ±15/30 s
-/// und Play/Pause; unten „Tempo“ öffnet das Tempo-Fenster. Lesezeichen und Ausgabe kommen mit
-/// späteren Tickets.
+/// und Play/Pause; unten „Tempo“ öffnet das Tempo-Fenster, „Lesezeichen“ setzt eines an der
+/// aktuellen Stelle; „…“ oben rechts ist das Menü des Buchs. Ausgabe kommt mit einem späteren Ticket.
 struct HoerbuchPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
     /// Welches Fenster über dem Player liegt.
     @State private var fenster: Fenster?
+    @State private var lesezeichenOffen = false
     private enum Fenster: Identifiable {
-        case kapitel, tempo
+        case kapitel, lesezeichen, tempo
         var id: Self { self }
     }
     /// Wie weit der Player nach unten gezogen ist; ab `schliessweg` schließt er beim Loslassen.
@@ -46,6 +47,22 @@ struct HoerbuchPlayer: View {
                     }
                     .accessibilityLabel(kapitelangabe)
                     .accessibilityHint("Öffnet die Kapitelliste")
+                    .padding(.top, 2)
+                } else if case let anzahl = steuerung.daten.lesezeichen(für: buch).count, anzahl > 0 {
+                    // Ohne Kapitelmarken gibt es keine Kapitelangabe; die Lesezeichen bleiben erreichbar.
+                    Button {
+                        fenster = .lesezeichen
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(anzahl == 1 ? "1 Lesezeichen" : "\(anzahl) Lesezeichen")
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                        .frame(minHeight: 32)
+                    }
+                    .accessibilityHint("Öffnet die Lesezeichen")
                     .padding(.top, 2)
                 }
                 Buchbalken(steuerung: steuerung)
@@ -90,6 +107,9 @@ struct HoerbuchPlayer: View {
                     case .kapitel:
                         Kapitelliste(steuerung: steuerung)
                             .presentationDetents([.large])
+                    case .lesezeichen:
+                        Kapitelliste(steuerung: steuerung, tab: .lesezeichen)
+                            .presentationDetents([.large])
                     case .tempo:
                         TempoFenster(steuerung: steuerung)
                             .presentationDetents([.height(TempoFenster.hoehe)])
@@ -101,8 +121,8 @@ struct HoerbuchPlayer: View {
         }
     }
 
-    /// Untere Leiste nach Mockup: drei Spalten, Tempo links; Lesezeichen und Ausgabe folgen mit
-    /// späteren Tickets, ihre Spalten bleiben bis dahin leer.
+    /// Untere Leiste nach Mockup: drei Spalten, Tempo links, Lesezeichen in der Mitte; Ausgabe folgt
+    /// mit einem späteren Ticket, ihre Spalte bleibt bis dahin leer.
     private var unten: some View {
         HStack(spacing: 0) {
             Button {
@@ -122,9 +142,26 @@ struct HoerbuchPlayer: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Tempo \(Zeitangabe.tempo(steuerung.tempo))")
             .accessibilityHint("Öffnet die Tempo-Wahl")
-            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            Button {
+                lesezeichenOffen = true
+            } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "bookmark")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Text("Lesezeichen")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Lesezeichen setzen")
+            .accessibilityHint("Setzt ein Lesezeichen an der aktuellen Stelle, optional mit Notiz")
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
+        .lesezeichenSetzen(isPresented: $lesezeichenOffen, steuerung: steuerung)
     }
 
     private func kopf(_ buch: Buch) -> some View {
@@ -144,6 +181,14 @@ struct HoerbuchPlayer: View {
                 }
                 .accessibilityLabel("Player schließen")
                 Spacer()
+                Menu {
+                    Buchmenue(buch: buch, steuerung: steuerung)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Mehr")
             }
         }
         .foregroundStyle(.primary)
@@ -275,11 +320,10 @@ private struct Kapitelbalken: View {
 
 extension Abspielsteuerung {
     /// Gehörter Anteil des Buchs in ganzen Prozent, abgerundet.
-    var prozentGehoert: Int { Int((anteilGehoert * 100).rounded(.down)) }
+    var prozentGehoert: Int { Zeitangabe.prozent(anteilGehoert) }
 
     /// „Kapitel 12 von 38“; ohne Kapitelmarken nichts.
     var kapitelangabe: String? {
-        guard let buch, buch.hatKapitelmarken, let kapitelnummer else { return nil }
-        return "Kapitel \(kapitelnummer) von \(buch.kapitel.count)"
+        buch.flatMap { Zeitangabe.kapitelangabe(position, in: $0) }
     }
 }

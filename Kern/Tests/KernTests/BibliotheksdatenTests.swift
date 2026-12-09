@@ -94,13 +94,8 @@ struct BibliotheksdatenTests {
 
     @Test("Position übersteht einen Neustart mit SwiftData")
     func neustartMitSwiftData() async throws {
-        let ablage = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KernTests-\(UUID().uuidString).store")
-        defer {
-            for endung in ["", "-shm", "-wal"] {
-                try? FileManager.default.removeItem(atPath: ablage.path + endung)
-            }
-        }
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
 
         let position = try await positionNachUmbau(
             "Der zweite Band", bis: 2.25, speicher: try SwiftDataSpeicher(ablage: ablage)
@@ -121,13 +116,8 @@ struct BibliotheksdatenTests {
 
     @Test("Tempo und Position überstehen gemeinsam einen Neustart mit SwiftData")
     func tempoNachNeustart() throws {
-        let ablage = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KernTests-\(UUID().uuidString).store")
-        defer {
-            for endung in ["", "-shm", "-wal"] {
-                try? FileManager.default.removeItem(atPath: ablage.path + endung)
-            }
-        }
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
         let effi = Buch(url: URL(fileURLWithPath: "/tmp/e.m4b"), pfad: "e.m4b", originalname: "Effi Briest", dauer: 36_000)
 
         let vorher = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))

@@ -29,7 +29,8 @@ public final class Abspielsteuerung {
     public private(set) var tempo: Double = 1
 
     @ObservationIgnored private let engine: AudioEngine
-    @ObservationIgnored private let daten: Bibliotheksdaten
+    /// Fortschritt, Status und Lesezeichen aller Bücher; selbst beobachtbar.
+    @ObservationIgnored public let daten: Bibliotheksdaten
     @ObservationIgnored private let uhr: any Uhr
     @ObservationIgnored private var gemerkt: TimeInterval?
 
@@ -59,7 +60,7 @@ public final class Abspielsteuerung {
 
     /// Nummer des aktuellen Kapitels, ab 1.
     public var kapitelnummer: Int? {
-        buch?.kapitelindex(bei: position).map { $0 + 1 }
+        buch?.kapitelnummer(bei: position)
     }
 
     /// Ob „Kapitel vor“ etwas tut.
@@ -148,6 +149,36 @@ public final class Abspielsteuerung {
         position = ziel.begrenzt(auf: 0...buch.dauer)
         engine.spulen(zu: position)
         merken(gehoert: true)
+    }
+
+    // MARK: - Lesezeichen
+
+    /// Setzt ein Lesezeichen bei `stelle`, ohne Angabe an der aktuellen Stelle. Wer erst nach einer
+    /// Notiz fragt, merkt sich die Stelle vorher: Die Wiedergabe läuft beim Tippen weiter.
+    public func lesezeichenSetzen(bei stelle: TimeInterval? = nil, notiz: String? = nil) {
+        guard let buch else { return }
+        daten.setzeLesezeichen(bei: stelle ?? position, notiz: notiz, erstellt: uhr.jetzt, für: buch)
+    }
+
+    /// Springt an die Stelle des Lesezeichens.
+    public func springen(zu lesezeichen: Lesezeichen) {
+        spulen(zu: lesezeichen.position)
+    }
+
+    // MARK: - Status
+
+    /// Setzt den Status eines Buchs von Hand. Ist es das geladene Buch, hält die Wiedergabe an und
+    /// steht danach dort, wo der Status es verlangt (neu: vorn, gehört: am Ende).
+    public func setzeStatus(_ status: Buchstatus, für buch: Buch) {
+        guard buch.kennung == self.buch?.kennung else {
+            daten.setzeStatus(status, für: buch)
+            return
+        }
+        if spielt { pausieren() }
+        daten.setzeStatus(status, für: buch)
+        position = daten.position(für: buch) ?? 0
+        gemerkt = position
+        engine.spulen(zu: position)
     }
 
     // MARK: - Tempo
