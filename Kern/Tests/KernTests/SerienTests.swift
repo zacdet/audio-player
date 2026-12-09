@@ -39,17 +39,21 @@ struct SerienTests {
         let ordner = try quellordner(mit: [
             "Erika Muster/Die Ordnerreihe/1 Anfang.mp3",
             "Erika Muster/Die Ordnerreihe/2 Ende.mp3",
+            "Erika Muster/Sammelband.mp3",
             "Einzeln.mp3",
         ])
         defer { try? FileManager.default.removeItem(at: ordner) }
 
         let serien = Bibliothek.serien(aus: try await Bibliothek.buecher(in: ordner))
 
-        #expect(serien.map(\.name) == ["Die Ordnerreihe"])
+        // „Erika Muster“ ist nur für das Buch eine Serie, das direkt darin liegt; die Bände in
+        // „Die Ordnerreihe“ gehören nicht dazu. „Einzeln“ liegt im Quellordner selbst: keine Serie.
+        #expect(serien.map(\.name) == ["Die Ordnerreihe", "Erika Muster"])
         #expect(serien.first?.buecher.map(\.pfad) == [
             "Erika Muster/Die Ordnerreihe/1 Anfang.mp3",
             "Erika Muster/Die Ordnerreihe/2 Ende.mp3",
         ])
+        #expect(serien.last?.buecher.map(\.pfad) == ["Erika Muster/Sammelband.mp3"])
     }
 
     @Test("SERIES und PART aus der M4B gehen dem Ordner vor")

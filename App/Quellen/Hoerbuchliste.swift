@@ -54,7 +54,7 @@ struct Serienansicht: View {
                         Text(serie.name)
                             .font(.title2.weight(.bold))
                             .multilineTextAlignment(.center)
-                        Text(Serienzeile.unterzeile(von: serie))
+                        Text(serienangabe(serie))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -75,6 +75,15 @@ struct Serienansicht: View {
         .navigationTitle(serie.name)
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+/// „3 Bände · Erika Muster“; der Autor nur, wenn alle Bände denselben haben.
+private func serienangabe(_ serie: Serie) -> String {
+    let anzahl = serie.buecher.count
+    let baende = anzahl == 1 ? "1 Band" : "\(anzahl) Bände"
+    let autoren = Set(serie.buecher.map(\.autor))
+    let autor = autoren.count == 1 ? autoren.first ?? nil : nil
+    return [baende, autor].compactMap(\.self).joined(separator: " · ")
 }
 
 private struct Listenkopf: View {
@@ -99,7 +108,7 @@ private struct Serienzeile: View {
                 Text(serie.name)
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
-                Text(Self.unterzeile(von: serie))
+                Text(serienangabe(serie))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -108,15 +117,6 @@ private struct Serienzeile: View {
         }
         .padding(.vertical, 4)
         .contentShape(.rect)
-    }
-
-    /// „3 Bände · Erika Muster“; der Autor nur, wenn alle Bände denselben haben.
-    static func unterzeile(von serie: Serie) -> String {
-        let anzahl = serie.buecher.count
-        let baende = anzahl == 1 ? "1 Band" : "\(anzahl) Bände"
-        let autoren = Set(serie.buecher.map(\.autor))
-        let autor = autoren.count == 1 ? autoren.first ?? nil : nil
-        return [baende, autor].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -129,12 +129,13 @@ private struct Coverstapel: View {
         GeometryReader { platz in
             let versatz = platz.size.width * 0.08
             let seite = platz.size.width - versatz * CGFloat(max(stapel.count - 1, 0))
+            let radius: CGFloat = seite > 80 ? 10 : 5
             ZStack(alignment: .topLeading) {
                 ForEach(Array(stapel.enumerated().reversed()), id: \.element.id) { stelle, buch in
-                    Cover(buch: buch, radius: seite > 80 ? 10 : 5)
+                    Cover(buch: buch, radius: radius)
                         .frame(width: seite, height: seite)
                         .overlay {
-                            RoundedRectangle(cornerRadius: seite > 80 ? 10 : 5)
+                            RoundedRectangle(cornerRadius: radius)
                                 .stroke(Color(.systemBackground), lineWidth: stelle == 0 ? 0 : 1)
                         }
                         .brightness(stelle == 0 ? 0 : -0.08 * Double(stelle))

@@ -63,7 +63,7 @@ public enum Hoerbucheintrag: Sendable, Hashable, Identifiable {
 extension Bibliothek {
     /// Die Serien unter `buecher`, nach Name sortiert.
     public static func serien(aus buecher: [Buch]) -> [Serie] {
-        Dictionary(grouping: buecher.filter { $0.serie != nil }) { $0.serie! }
+        Dictionary(grouping: buecher.filter { $0.serienname != nil }) { $0.serienname! }
             .map { Serie(name: $0.key, buecher: $0.value) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -71,7 +71,7 @@ extension Bibliothek {
     /// Was die Hörbuchliste zeigt: jede Serie einmal und jedes Buch ohne Serie, nach Name sortiert.
     public static func eintraege(aus buecher: [Buch]) -> [Hoerbucheintrag] {
         let serien = serien(aus: buecher).map(Hoerbucheintrag.serie)
-        let einzeln = buecher.filter { $0.serie == nil }.map(Hoerbucheintrag.buch)
+        let einzeln = buecher.filter { $0.serienname == nil }.map(Hoerbucheintrag.buch)
         return (serien + einzeln).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }

@@ -51,7 +51,7 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
     /// Die Serie ohne Korrektur: `SERIES`-Tag, sonst der Ordner, in dem die Datei direkt liegt.
     /// Bücher direkt im Quellordner haben ohne Tag keine Serie.
-    public var serie: String? {
+    public var serienname: String? {
         if let serieAusTag { return serieAusTag }
         let ordner = (pfad as NSString).deletingLastPathComponent
         return ordner.isEmpty ? nil : (ordner as NSString).lastPathComponent
