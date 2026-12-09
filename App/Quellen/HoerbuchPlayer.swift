@@ -12,7 +12,7 @@ struct HoerbuchPlayer: View {
     @State private var fenster: Fenster?
     @State private var lesezeichenOffen = false
     private enum Fenster: Identifiable {
-        case kapitel, tempo
+        case kapitel, lesezeichen, tempo
         var id: Self { self }
     }
     /// Wie weit der Player nach unten gezogen ist; ab `schliessweg` schließt er beim Loslassen.
@@ -47,6 +47,22 @@ struct HoerbuchPlayer: View {
                     }
                     .accessibilityLabel(kapitelangabe)
                     .accessibilityHint("Öffnet die Kapitelliste")
+                    .padding(.top, 2)
+                } else if case let anzahl = steuerung.daten.lesezeichen(für: buch).count, anzahl > 0 {
+                    // Ohne Kapitelmarken gibt es keine Kapitelangabe; die Lesezeichen bleiben erreichbar.
+                    Button {
+                        fenster = .lesezeichen
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(anzahl == 1 ? "1 Lesezeichen" : "\(anzahl) Lesezeichen")
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                        .frame(minHeight: 32)
+                    }
+                    .accessibilityHint("Öffnet die Lesezeichen")
                     .padding(.top, 2)
                 }
                 Buchbalken(steuerung: steuerung)
@@ -90,6 +106,9 @@ struct HoerbuchPlayer: View {
                     switch fenster {
                     case .kapitel:
                         Kapitelliste(steuerung: steuerung)
+                            .presentationDetents([.large])
+                    case .lesezeichen:
+                        Kapitelliste(steuerung: steuerung, tab: .lesezeichen)
                             .presentationDetents([.large])
                     case .tempo:
                         TempoFenster(steuerung: steuerung)
