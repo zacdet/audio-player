@@ -1,14 +1,17 @@
 import AVFoundation
 import Kern
 
-/// Die Audio-Engine der App: ein `AVPlayer` hinter der Schnittstelle des Kerns.
+/// Die Audio-Engine der App: ein `AVQueuePlayer` hinter der Schnittstelle des Kerns. Die Warteschlange
+/// hält höchstens die aktuelle und die vorgemerkte Datei; so geht Musik lückenlos weiter.
 @MainActor
 final class AVEngine: AudioEngine {
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
     var beiAnhalten: (() -> Void)?
+    var beiWechsel: (() -> Void)?
 
-    private let player = AVPlayer()
+    private let player = AVQueuePlayer()
+    private var vorgemerkt: AVPlayerItem?
     private var zeitBeobachter: Any?
     private var endeBeobachter: NSObjectProtocol?
     /// Solange ein Sprung läuft, meldet der Player noch die alte Zeit; die wird nicht weitergegeben,
@@ -54,18 +57,52 @@ final class AVEngine: AudioEngine {
     }
 
     func laden(_ url: URL, ab position: TimeInterval) {
+        let eintrag = Self.eintrag(url)
+        player.pause()
+        player.removeAllItems()
+        vorgemerkt = nil
+        player.actionAtItemEnd = .pause
+        player.insert(eintrag, after: nil)
+        endeBeobachten(eintrag)
+        spulen(zu: position)
+    }
+
+    func vormerken(_ url: URL?) {
+        if let vorgemerkt { player.remove(vorgemerkt) }
+        vorgemerkt = url.map(Self.eintrag)
+        // Ans Ende der Warteschlange: Beim Wechsel kann der ausgespielte Eintrag noch darin stehen.
+        if let vorgemerkt { player.insert(vorgemerkt, after: player.items().last) }
+        // Ohne Vormerkung bleibt die Datei am Ende stehen, statt aus der Warteschlange zu fallen.
+        player.actionAtItemEnd = vorgemerkt == nil ? .pause : .advance
+    }
+
+    private static func eintrag(_ url: URL) -> AVPlayerItem {
         let eintrag = AVPlayerItem(url: url)
+        // Tonhöhe bleibt bei jedem Tempo gleich; `.spectral` deckt 1/32× bis 32× ab.
+        eintrag.audioTimePitchAlgorithm = .spectral
+        return eintrag
+    }
+
+    /// Meldet das Ende von `eintrag`: Lag etwas vorgemerkt, läuft es schon (der Player rückt selbst
+    /// weiter), sonst ist die Wiedergabe zu Ende.
+    private func endeBeobachten(_ eintrag: AVPlayerItem) {
         if let endeBeobachter { NotificationCenter.default.removeObserver(endeBeobachter) }
         endeBeobachter = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: eintrag, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.beiEnde?() }
+            MainActor.assumeIsolated { self?.eintragZuEnde() }
         }
-        // Tonhöhe bleibt bei jedem Tempo gleich; `.spectral` deckt 1/32× bis 32× ab.
-        eintrag.audioTimePitchAlgorithm = .spectral
-        player.pause()
-        player.replaceCurrentItem(with: eintrag)
-        spulen(zu: position)
+    }
+
+    private func eintragZuEnde() {
+        guard let naechster = vorgemerkt else {
+            beiEnde?()
+            return
+        }
+        // `actionAtItemEnd` setzt erst die nächste Vormerkung; hier könnte es das Weiterrücken stören.
+        vorgemerkt = nil
+        endeBeobachten(naechster)
+        beiWechsel?()
     }
 
     func abspielen() {

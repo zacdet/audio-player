@@ -7,6 +7,7 @@ struct Hauptansicht: View {
 
     @State private var modus: Modus = .musik
     @State private var buecher: [Buch] = []
+    @State private var musik: Musikbibliothek = .leer
     @State private var playerOffen = false
     @Environment(\.scenePhase) private var phase
 
@@ -21,13 +22,16 @@ struct Hauptansicht: View {
                 }
         }
         .fullScreenCover(isPresented: $playerOffen) {
-            HoerbuchPlayer(steuerung: steuerung)
+            switch steuerung.modus {
+            case .musik: MusikPlayer(steuerung: steuerung)
+            case .hoerbuecher, nil: HoerbuchPlayer(steuerung: steuerung)
+            }
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue und
         // gelöschte Dateien erkennen.
         .task(id: Einlesegrund(phase: phase, modus: modus)) {
-            guard phase == .active, modus == .hoerbuecher else { return }
-            await einlesen()
+            guard phase == .active else { return }
+            await einlesen(modus)
         }
     }
 
@@ -40,20 +44,25 @@ struct Hauptansicht: View {
                 playerOffen = true
             }
         case .musik:
-            ContentUnavailableView(
-                "Noch nichts da",
-                systemImage: "music.note",
-                description: Text("Lege Dateien in der Dateien-App in den Ordner „Musik“.")
-            )
+            Musikansicht(musik: musik, steuerung: steuerung) { titel, stelle in
+                steuerung.abspielen(titel, ab: stelle)
+                playerOffen = true
+            } zufaellig: { titel in
+                steuerung.zufaelligAbspielen(titel)
+                playerOffen = true
+            }
         }
     }
 
-    private func einlesen() async {
-        let ordner = Quellordner.url(für: .hoerbuecher, in: .documentsDirectory)
+    private func einlesen(_ modus: Modus) async {
+        let ordner = Quellordner.url(für: modus, in: .documentsDirectory)
         do {
-            buecher = try await Bibliothek.buecher(in: ordner)
+            switch modus {
+            case .hoerbuecher: buecher = try await Bibliothek.buecher(in: ordner)
+            case .musik: musik = try await Bibliothek.musik(in: ordner)
+            }
         } catch {
-            print("Hörbücher konnten nicht eingelesen werden: \(error)")
+            print("\(modus.bezeichnung) konnten nicht eingelesen werden: \(error)")
         }
     }
 }
@@ -104,7 +113,9 @@ private final class VorschauEngine: AudioEngine {
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
     var beiAnhalten: (() -> Void)?
+    var beiWechsel: (() -> Void)?
     func laden(_ url: URL, ab position: TimeInterval) {}
+    func vormerken(_ url: URL?) {}
     func abspielen() {}
     func pausieren() {}
     func spulen(zu position: TimeInterval) {}

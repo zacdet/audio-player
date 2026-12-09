@@ -56,6 +56,14 @@ _Avoid_: Reihe, Sammlung
 Ein einzelnes Musikstück.
 _Avoid_: Song, Track
 
+**Album**:
+Die Titel mit gleichem Album-Tag und gleichem Albumkünstler, geordnet nach CD- und Titelnummer. Ohne Album-Tag gilt der Ordner, in dem die Datei liegt.
+_Avoid_: Platte, Release
+
+**Künstler**:
+Wer einen Titel singt oder spielt, aus dem Künstler-Tag; ohne Tag „Unbekannt“. Der **Albumkünstler** steht für das ganze Album; unter ihm erscheint ein Album in der Bibliothek, ohne ihn unter dem Künstler.
+_Avoid_: Interpret, Artist
+
 **Playlist**:
 Eine Folge von Titeln in der App, selbst angelegt, einmalig aus einer `.m3u`-Datei importiert oder automatisch aus der Bewertung gebildet.
 _Avoid_: Wiedergabeliste, Mix

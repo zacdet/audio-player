@@ -1,23 +1,57 @@
 import Kern
 import SwiftUI
 
-/// Das eingebettete Cover eines Buchs, sonst eine ruhige Farbfläche mit dem Namen.
+/// Das Cover eines Buchs, Titels oder Albums, sonst eine ruhige Farbfläche mit dem Namen.
 struct Cover: View {
-    let buch: Buch
+    /// Wechselt sie, lädt das Bild neu.
+    private let kennung: String
+    private let name: String
+    private let hatCover: Bool
+    private let laden: @Sendable () async -> Data?
     var radius: CGFloat = 5
     /// Ob der Name auf der Farbfläche steht (im Player; in Listen ist sie zu klein dafür).
     var mitName = false
 
     @State private var bild: UIImage?
 
+    /// Das eingebettete Cover eines Buchs.
+    init(buch: Buch, radius: CGFloat = 5, mitName: Bool = false) {
+        kennung = "buch:" + buch.id
+        name = buch.name
+        hatCover = buch.hatCover
+        laden = { await Bibliothek.cover(von: buch) }
+        self.radius = radius
+        self.mitName = mitName
+    }
+
+    /// Eingebettetes Cover eines Titels, sonst `cover.jpg`/`folder.jpg` im Ordner.
+    init(titel: Titel, radius: CGFloat = 5, mitName: Bool = false) {
+        kennung = "titel:" + titel.id
+        name = titel.album
+        hatCover = titel.hatCover
+        laden = { await Bibliothek.cover(von: titel) }
+        self.radius = radius
+        self.mitName = mitName
+    }
+
+    /// Das Cover des ersten Titels, der eines hat.
+    init(album: Album, radius: CGFloat = 5, mitName: Bool = false) {
+        kennung = "album:" + album.id
+        name = album.name
+        hatCover = album.hatCover
+        laden = { await Bibliothek.cover(von: album) }
+        self.radius = radius
+        self.mitName = mitName
+    }
+
     var body: some View {
         Rectangle()
-            .fill(Self.farbe(für: buch.name))
+            .fill(Self.farbe(für: name))
             .overlay {
                 if let bild {
                     Image(uiImage: bild).resizable().scaledToFill()
                 } else if mitName {
-                    Text(buch.name)
+                    Text(name)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.9))
                         .multilineTextAlignment(.center)
@@ -27,9 +61,9 @@ struct Cover: View {
             .aspectRatio(1, contentMode: .fit)
             .clipShape(.rect(cornerRadius: radius))
             .accessibilityHidden(true)
-            .task(id: buch.id) {
+            .task(id: kennung) {
                 bild = nil
-                guard buch.hatCover, let daten = await Bibliothek.cover(von: buch) else { return }
+                guard hatCover, let daten = await laden() else { return }
                 bild = UIImage(data: daten)
             }
     }
