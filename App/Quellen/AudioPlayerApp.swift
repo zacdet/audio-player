@@ -4,14 +4,20 @@ import SwiftUI
 
 @main
 struct AudioPlayerApp: App {
+    @State private var steuerung: Abspielsteuerung
+    private let sperrbildschirm: Sperrbildschirm
+
     init() {
         Self.quellordnerAnlegen()
         Self.audioSitzungEinrichten()
+        let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher()))
+        _steuerung = State(initialValue: steuerung)
+        sperrbildschirm = Sperrbildschirm(steuerung: steuerung)
     }
 
     var body: some Scene {
         WindowGroup {
-            Hauptansicht()
+            Hauptansicht(steuerung: steuerung)
         }
     }
 
@@ -31,6 +37,17 @@ struct AudioPlayerApp: App {
             try AVAudioSession.sharedInstance().setCategory(.playback)
         } catch {
             print("Audio-Sitzung konnte nicht eingerichtet werden: \(error)")
+        }
+    }
+
+    /// Bibliotheksdaten in SwiftData (Standardort der App, nicht im Dokumente-Ordner). Scheitert das
+    /// Öffnen, läuft die App mit Daten nur im Arbeitsspeicher weiter, statt abzustürzen.
+    private static func speicher() -> BuchdatenSpeicher {
+        do {
+            return try SwiftDataSpeicher()
+        } catch {
+            print("Bibliotheksdaten konnten nicht geöffnet werden: \(error)")
+            return SpeicherImArbeitsspeicher()
         }
     }
 }
