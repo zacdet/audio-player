@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo) und liefert den Zustand der Wiedergabe.
-/// Merkt Position, Tempo und den Zeitpunkt der letzten Wiedergabe je Buch in den Bibliotheksdaten.
+/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück) und liefert den
+/// Zustand der Wiedergabe. Geladen ist ein Buch oder ein Titel, nie beides. Merkt Position, Tempo und
+/// den Zeitpunkt der letzten Wiedergabe je Buch in den Bibliotheksdaten; Musik merkt nichts.
 @MainActor
 @Observable
 public final class Abspielsteuerung {
@@ -12,9 +13,9 @@ public final class Abspielsteuerung {
     /// Während der Wiedergabe wird die Position höchstens so oft gespeichert; bei Pause, Sprung,
     /// Buchwechsel und Ende immer.
     static let speicherabstand: TimeInterval = 5
-    /// So lange nach dem Kapitelanfang führt „Kapitel zurück“ ins vorige Kapitel statt an den
-    /// Anfang des aktuellen, wie bei „Zurück“ in Musik-Playern.
-    static let kapitelZurueckSchwelle: TimeInterval = 3
+    /// So lange nach dem Anfang eines Kapitels bzw. Titels führt „Zurück“ zum vorigen statt an den
+    /// Anfang des aktuellen, wie in Musik-Playern üblich.
+    static let zurueckSchwelle: TimeInterval = 3
     /// Lief ein Buch länger nicht, setzt es beim Fortsetzen um `wiedereinstieg` früher ein.
     static let langePause: TimeInterval = 60 * 60
     static let wiedereinstieg: TimeInterval = 10
@@ -23,6 +24,10 @@ public final class Abspielsteuerung {
     public static let tempoSchritt: Double = 0.25
 
     public private(set) var buch: Buch?
+    /// Der geladene Musiktitel.
+    public private(set) var titel: Titel?
+    /// Die Titel, die nacheinander laufen (etwa ein Album), nur abspielbare; leer bei einem Buch.
+    public private(set) var folge: [Titel] = []
     public private(set) var position: TimeInterval = 0
     public private(set) var spielt = false
     /// Tempo des aktuellen Buchs, 1 = normal.
@@ -33,6 +38,8 @@ public final class Abspielsteuerung {
     @ObservationIgnored public let daten: Bibliotheksdaten
     @ObservationIgnored private let uhr: any Uhr
     @ObservationIgnored private var gemerkt: TimeInterval?
+    /// Index von `titel` in `folge`.
+    @ObservationIgnored private var stelle = 0
 
     public init(engine: AudioEngine, daten: Bibliotheksdaten, uhr: any Uhr = Systemuhr()) {
         self.engine = engine
@@ -41,6 +48,13 @@ public final class Abspielsteuerung {
         engine.beiFortschritt = { [weak self] position in self?.fortschritt(position) }
         engine.beiEnde = { [weak self] in self?.zuEnde() }
         engine.beiAnhalten = { [weak self] in self?.angehalten() }
+        engine.beiWechsel = { [weak self] in self?.gewechselt() }
+    }
+
+    /// Zu welchem Modus das Geladene gehört; nil, solange nichts geladen ist.
+    public var modus: Modus? {
+        if buch != nil { return .hoerbuecher }
+        return titel != nil ? .musik : nil
     }
 
     /// Das Kapitel an der aktuellen Position.
@@ -78,6 +92,8 @@ public final class Abspielsteuerung {
             merken(gehoert: spielt)
             // `laden` hält die Engine an; das neue Buch läuft noch nicht.
             spielt = false
+            titel = nil
+            folge = []
             self.buch = buch
             position = daten.position(für: buch) ?? 0
             gemerkt = position
@@ -94,7 +110,13 @@ public final class Abspielsteuerung {
 
     /// Spielt weiter. Lief das Buch länger als `langePause` nicht, setzt es `wiedereinstieg` früher ein.
     public func fortsetzen() {
-        guard let buch else { return }
+        guard let buch else {
+            if titel != nil {
+                engine.abspielen()
+                spielt = true
+            }
+            return
+        }
         if position >= buch.dauer {
             spulen(zu: 0)
         } else if !spielt, let zuletzt = daten.zuletztGehoert(buch),
@@ -130,7 +152,7 @@ public final class Abspielsteuerung {
     /// Anfang des vorigen.
     public func kapitelZurueck() {
         guard let buch, let kapitel, let nummer = kapitelnummer else { return }
-        if positionImKapitel > Self.kapitelZurueckSchwelle || nummer == 1 {
+        if positionImKapitel > Self.zurueckSchwelle || nummer == 1 {
             spulen(zu: kapitel.beginn)
         } else {
             spulen(zu: buch.kapitel[nummer - 2].beginn)
@@ -145,7 +167,12 @@ public final class Abspielsteuerung {
     /// Springt an `ziel`, begrenzt auf das Buch. Eine in der Pause gewählte Stelle gilt als frisch
     /// gehört: Beim Fortsetzen geht es dort weiter, ohne Wiedereinstieg.
     public func spulen(zu ziel: TimeInterval) {
-        guard let buch else { return }
+        guard let buch else {
+            guard let titel else { return }
+            position = ziel.begrenzt(auf: 0...titel.dauer)
+            engine.spulen(zu: position)
+            return
+        }
         position = ziel.begrenzt(auf: 0...buch.dauer)
         engine.spulen(zu: position)
         merken(gehoert: true)
@@ -201,7 +228,93 @@ public final class Abspielsteuerung {
         daten.merke(tempo: tempo, für: buch)
     }
 
+    // MARK: - Musik
+
+    /// Spielt `titel` der Reihe nach ab dem an `start`, lückenlos; nicht abspielbare werden
+    /// übersprungen. Ein laufendes Buch hält an und merkt seine Position.
+    public func abspielen(_ titel: [Titel], ab start: Int = 0) {
+        let folge = titel.filter(\.abspielbar)
+        guard !folge.isEmpty else { return }
+        // Stelle in `folge` über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe
+        // Titel kann mehrfach in einer Liste stehen.
+        let gewaehlt = titel.indices.contains(start) ? titel[start...].firstIndex(where: \.abspielbar) : nil
+        let stelle = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
+        titelLaden(folge, stelle: stelle)
+        fortsetzen()
+    }
+
+    /// Spielt die abspielbaren `titel` in zufälliger Reihenfolge, jeden einmal.
+    public func zufaelligAbspielen(_ titel: [Titel]) {
+        var zufall = SystemRandomNumberGenerator()
+        zufaelligAbspielen(titel, zufall: &zufall)
+    }
+
+    public func zufaelligAbspielen(_ titel: [Titel], zufall: inout some RandomNumberGenerator) {
+        abspielen(titel.filter(\.abspielbar).shuffled(using: &zufall))
+    }
+
+    /// Nächster Titel der Folge; nach dem letzten endet die Folge wie beim Ausspielen.
+    public func naechsterTitel() {
+        guard titel != nil else { return }
+        guard stelle + 1 < folge.count else { return folgeZuEnde() }
+        titelWechseln(zu: stelle + 1)
+    }
+
+    /// An den Anfang des Titels; steht die Position noch kurz dahinter, zum vorigen Titel.
+    public func vorigerTitel() {
+        guard titel != nil else { return }
+        if position > Self.zurueckSchwelle || stelle == 0 {
+            spulen(zu: 0)
+        } else {
+            titelWechseln(zu: stelle - 1)
+        }
+    }
+
+    /// Lädt einen anderen Titel der Folge; lief die Wiedergabe, läuft sie weiter.
+    private func titelWechseln(zu neueStelle: Int) {
+        let lief = spielt
+        titelLaden(folge, stelle: neueStelle)
+        if lief { fortsetzen() }
+    }
+
+    /// Lädt `folge[stelle]` pausiert ab 0 und merkt den nächsten Titel für lückenloses Weiterspielen
+    /// vor. Kommt die Steuerung von einem Buch, merkt sie dessen Position und spielt Musik mit 1,0×.
+    private func titelLaden(_ folge: [Titel], stelle: Int) {
+        if buch != nil {
+            merken(gehoert: spielt)
+            buch = nil
+        }
+        spielt = false
+        tempo = 1
+        engine.setzeTempo(1)
+        self.folge = folge
+        self.stelle = stelle
+        titel = folge[stelle]
+        position = 0
+        engine.laden(folge[stelle].url, ab: 0)
+        engine.vormerken(naechsterInFolge?.url)
+    }
+
+    private var naechsterInFolge: Titel? {
+        stelle + 1 < folge.count ? folge[stelle + 1] : nil
+    }
+
+    /// Nach dem letzten Titel hält die Wiedergabe an und steht wieder am Anfang der Folge.
+    private func folgeZuEnde() {
+        titelLaden(folge, stelle: 0)
+    }
+
     // MARK: - Meldungen der Engine
+
+    /// Der vorgemerkte Titel läuft schon; nur der Zustand rückt nach. Vorgemerkt wird nur, wenn ein
+    /// nächster Titel da ist, daher passt die Folge immer.
+    private func gewechselt() {
+        guard titel != nil, let naechster = naechsterInFolge else { return }
+        stelle += 1
+        titel = naechster
+        position = 0
+        engine.vormerken(naechsterInFolge?.url)
+    }
 
     private func fortschritt(_ neu: TimeInterval) {
         position = neu
@@ -216,6 +329,7 @@ public final class Abspielsteuerung {
     }
 
     private func zuEnde() {
+        if titel != nil { return folgeZuEnde() }
         position = buch?.dauer ?? position
         spielt = false
         merken(gehoert: true)

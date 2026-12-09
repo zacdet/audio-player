@@ -7,7 +7,8 @@ import UIKit
 @MainActor
 final class Sperrbildschirm {
     private let steuerung: Abspielsteuerung
-    private var coverFuer: Buch.ID?
+    /// Für welches Buch bzw. welchen Titel `cover` gilt.
+    private var coverFuer: String?
     private var cover: MPMediaItemArtwork?
 
     init(steuerung: Abspielsteuerung) {
@@ -19,8 +20,14 @@ final class Sperrbildschirm {
     private func tastenVerbinden() {
         let tasten = MPRemoteCommandCenter.shared()
         tasten.playCommand.addTarget { [weak self] _ in
-            guard let self, let buch = steuerung.buch else { return .noActionableNowPlayingItem }
-            steuerung.abspielen(buch)
+            guard let self else { return .noActionableNowPlayingItem }
+            if let buch = steuerung.buch {
+                steuerung.abspielen(buch)
+            } else if steuerung.titel != nil {
+                steuerung.fortsetzen()
+            } else {
+                return .noActionableNowPlayingItem
+            }
             return .success
         }
         tasten.pauseCommand.addTarget { [weak self] _ in
@@ -46,8 +53,24 @@ final class Sperrbildschirm {
             self?.steuerung.spulen(zu: ereignis.positionTime)
             return .success
         }
-        tasten.nextTrackCommand.isEnabled = false
-        tasten.previousTrackCommand.isEnabled = false
+        tasten.nextTrackCommand.addTarget { [weak self] _ in
+            self?.steuerung.naechsterTitel()
+            return .success
+        }
+        tasten.previousTrackCommand.addTarget { [weak self] _ in
+            self?.steuerung.vorigerTitel()
+            return .success
+        }
+    }
+
+    /// Hörbücher springen ±15/30 s, Musik wechselt den Titel; das System zeigt nur die freigegebenen
+    /// Tasten.
+    private func tastenFreigeben(musik: Bool) {
+        let tasten = MPRemoteCommandCenter.shared()
+        tasten.skipBackwardCommand.isEnabled = !musik
+        tasten.skipForwardCommand.isEnabled = !musik
+        tasten.nextTrackCommand.isEnabled = musik
+        tasten.previousTrackCommand.isEnabled = musik
     }
 
     /// Schreibt die Anzeige bei jeder Änderung der Steuerung neu.
@@ -60,10 +83,15 @@ final class Sperrbildschirm {
     }
 
     private func anzeigen() {
+        if let titel = steuerung.titel {
+            musikAnzeigen(titel)
+            return
+        }
         guard let buch = steuerung.buch else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
         }
+        tastenFreigeben(musik: false)
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: buch.name,
             MPMediaItemPropertyPlaybackDuration: buch.dauer,
@@ -73,20 +101,41 @@ final class Sperrbildschirm {
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if let autor = buch.autor { info[MPMediaItemPropertyArtist] = autor }
-        if coverFuer == buch.id, let cover { info[MPMediaItemPropertyArtwork] = cover }
+        zeigen(info, cover: "buch:" + buch.id) { await Bibliothek.cover(von: buch) }
+    }
+
+    private func musikAnzeigen(_ titel: Titel) {
+        tastenFreigeben(musik: true)
+        let info: [String: Any] = [
+            MPMediaItemPropertyTitle: titel.name,
+            MPMediaItemPropertyArtist: titel.kuenstler,
+            MPMediaItemPropertyAlbumTitle: titel.album,
+            MPMediaItemPropertyPlaybackDuration: titel.dauer,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: steuerung.position,
+            MPNowPlayingInfoPropertyPlaybackRate: steuerung.spielt ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        zeigen(info, cover: "titel:" + titel.id) { await Bibliothek.cover(von: titel) }
+    }
+
+    /// Setzt die Anzeige samt Cover; ein neues Cover lädt im Hintergrund und zeigt sich danach.
+    private func zeigen(_ angaben: [String: Any], cover kennung: String, laden: @escaping () async -> Data?) {
+        var info = angaben
+        if coverFuer == kennung, let cover { info[MPMediaItemPropertyArtwork] = cover }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = steuerung.spielt ? .playing : .paused
 
-        if coverFuer != buch.id {
-            coverFuer = buch.id
+        if coverFuer != kennung {
+            coverFuer = kennung
             cover = nil
-            Task { await coverLaden(für: buch) }
+            Task { await coverLaden(kennung, laden) }
         }
     }
 
-    private func coverLaden(für buch: Buch) async {
-        guard let daten = await Bibliothek.cover(von: buch), let bild = UIImage(data: daten) else { return }
-        guard coverFuer == buch.id else { return }
+    private func coverLaden(_ kennung: String, _ laden: () async -> Data?) async {
+        guard let daten = await laden(), let bild = UIImage(data: daten) else { return }
+        guard coverFuer == kennung else { return }
         cover = Self.artwork(bild)
         anzeigen()
     }

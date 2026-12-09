@@ -1,0 +1,142 @@
+import Foundation
+import Testing
+import Kern
+
+/// Testpunkt 1: Quellordner `Musik/` rein, Alben, Künstler und Titel raus.
+@Suite("Bibliothek: Musik einlesen")
+struct MusikbibliothekTests {
+    private var musik: URL {
+        Bundle.module.resourceURL!.appendingPathComponent("Fixtures/Quellordner/Musik", isDirectory: true)
+    }
+
+    private func temporaererOrdner() throws -> URL {
+        let ordner = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KernTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+        return ordner
+    }
+
+    private func album(_ name: String, in bibliothek: Musikbibliothek) throws -> Album {
+        try #require(bibliothek.alben.first { $0.name == name }, "kein Album „\(name)“ in \(bibliothek.alben.map(\.name))")
+    }
+
+    @Test("Alben nach Name, mit Albumkünstler")
+    func alben() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        #expect(bibliothek.alben.map(\.name) == ["Doppelalbum", "Lose Dateien", "Testalbum"])
+        #expect(bibliothek.alben.map(\.kuenstler) == ["Verschiedene", "Unbekannt", "Testband"])
+    }
+
+    @Test("Titelreihenfolge im Album: CD-Nummer, dann Titelnummer, nicht der Dateiname")
+    func titelreihenfolge() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        let doppel = try album("Doppelalbum", in: bibliothek)
+        #expect(doppel.titel.map(\.name) == ["Eins", "Zwei", "Drei", "Vier"])
+        #expect(doppel.titel.map(\.cdNummer) == [1, 1, 2, 2])
+        #expect(doppel.titel.map(\.titelnummer) == [1, 2, 1, 2])
+
+        let test = try album("Testalbum", in: bibliothek)
+        #expect(test.titel.map(\.name) == ["Erster Titel", "Zweiter Titel"])
+    }
+
+    @Test("Ein Titel kennt Künstler und Albumkünstler getrennt")
+    func kuenstlerJeTitel() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        let zweiter = try #require(bibliothek.titel.first { $0.name == "Zweiter Titel" })
+        #expect(zweiter.kuenstler == "Gastsängerin")
+        #expect(zweiter.album == "Testalbum")
+        #expect(abs(zweiter.dauer - 2) < 0.2)
+    }
+
+    @Test("Cover: eingebettet, sonst cover.jpg oder folder.jpg im Ordner, sonst keines")
+    func cover() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        #expect(try album("Testalbum", in: bibliothek).hatCover)
+        #expect(try album("Doppelalbum", in: bibliothek).hatCover)
+        #expect(try album("Lose Dateien", in: bibliothek).hatCover)
+        let titel = Dictionary(uniqueKeysWithValues: bibliothek.titel.map { ($0.name, $0.hatCover) })
+        #expect(titel["Erster Titel"] == true)
+        #expect(titel["Zweiter Titel"] == false)
+        #expect(titel["Eins"] == true)
+
+        let doppel = try album("Doppelalbum", in: bibliothek)
+        let daten = try #require(await Bibliothek.cover(von: doppel))
+        #expect(daten.starts(with: [0xFF, 0xD8]), "cover.jpg ist ein JPEG")
+    }
+
+    @Test("Künstler nach Albumkünstler, mit ihren Alben")
+    func kuenstler() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        #expect(bibliothek.kuenstler.map(\.name) == ["Testband", "Unbekannt", "Verschiedene"])
+        #expect(bibliothek.kuenstler.first?.alben.map(\.name) == ["Testalbum"])
+    }
+
+    @Test("Alle Titel nach Name")
+    func titel() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        #expect(bibliothek.titel.map(\.name) == [
+            "Drei", "Eins", "Erster Titel", "ohne tags", "stueck", "Vier", "Zwei", "Zweiter Titel",
+        ])
+    }
+
+    @Test("Ohne Tags: Dateiname als Titel, „Unbekannt“ als Künstler, Ordnername als Album")
+    func ohneTags() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        let ohne = try #require(bibliothek.titel.first { $0.pfad == "Lose Dateien/ohne tags.mp3" })
+        #expect(ohne.name == "ohne tags")
+        #expect(ohne.kuenstler == "Unbekannt")
+        #expect(ohne.album == "Lose Dateien")
+        #expect(ohne.titelnummer == nil)
+        #expect(ohne.abspielbar)
+    }
+
+    @Test("OGG erscheint als nicht abspielbar")
+    func oggNichtAbspielbar() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        let ogg = try #require(bibliothek.titel.first { $0.pfad == "Lose Dateien/stueck.ogg" })
+        #expect(ogg.abspielbar == false)
+        #expect(try album("Lose Dateien", in: bibliothek).titel.map(\.name) == ["ohne tags", "stueck"])
+    }
+
+    @Test("Ohne Tags direkt im Quellordner: Album „Unbekannt“")
+    func ohneTagsImQuellordner() async throws {
+        let ordner = try temporaererOrdner()
+        defer { try? FileManager.default.removeItem(at: ordner) }
+        try FileManager.default.copyItem(
+            at: musik.appendingPathComponent("Lose Dateien/ohne tags.mp3"),
+            to: ordner.appendingPathComponent("lied.mp3")
+        )
+
+        let bibliothek = try await Bibliothek.musik(in: ordner)
+
+        #expect(bibliothek.titel.map(\.album) == ["Unbekannt"])
+        #expect(bibliothek.alben.map(\.name) == ["Unbekannt"])
+    }
+
+    @Test("Ein Titel wird nach Umbenennen und Verschieben wiedererkannt, ein anderer nicht")
+    func erkennung() async throws {
+        let ordner = try temporaererOrdner()
+        defer { try? FileManager.default.removeItem(at: ordner) }
+        let vorher = try #require(try await Bibliothek.musik(in: musik).titel.first { $0.name == "Zweiter Titel" })
+        try FileManager.default.createDirectory(at: ordner.appendingPathComponent("Woanders"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: musik.appendingPathComponent("Testalbum/02 Zweiter Titel.mp3"),
+            to: ordner.appendingPathComponent("Woanders/umbenannt.mp3")
+        )
+
+        let nachher = try #require(try await Bibliothek.musik(in: ordner).titel.first)
+
+        #expect(nachher.pfad == "Woanders/umbenannt.mp3")
+        #expect(nachher.kennung.passt(zu: vorher.kennung))
+        let erster = try #require(try await Bibliothek.musik(in: musik).titel.first { $0.name == "Erster Titel" })
+        #expect(!nachher.kennung.passt(zu: erster.kennung))
+    }
+}
