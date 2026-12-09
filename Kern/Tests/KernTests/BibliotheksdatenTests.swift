@@ -118,4 +118,24 @@ struct BibliotheksdatenTests {
         defer { try? FileManager.default.removeItem(at: ordner) }
         #expect(neu.position(für: try await buch("Der zweite Band", in: ordner)) == 2.25)
     }
+
+    @Test("Tempo und Position überstehen gemeinsam einen Neustart mit SwiftData")
+    func tempoNachNeustart() throws {
+        let ablage = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KernTests-\(UUID().uuidString).store")
+        defer {
+            for endung in ["", "-shm", "-wal"] {
+                try? FileManager.default.removeItem(atPath: ablage.path + endung)
+            }
+        }
+        let effi = Buch(url: URL(fileURLWithPath: "/tmp/e.m4b"), pfad: "e.m4b", originalname: "Effi Briest", dauer: 36_000)
+
+        let vorher = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
+        vorher.merke(tempo: 1.75, für: effi)
+        vorher.merke(position: 900, für: effi)
+
+        let nachher = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
+        #expect(nachher.tempo(für: effi) == 1.75)
+        #expect(nachher.position(für: effi) == 900)
+    }
 }

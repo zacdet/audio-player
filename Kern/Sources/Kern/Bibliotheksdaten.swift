@@ -4,10 +4,16 @@ import Foundation
 public struct Buchdaten: Sendable, Hashable {
     public var kennung: Buchkennung
     public var position: TimeInterval
+    /// Wiedergabetempo des Buchs, 1 = normal.
+    public var tempo: Double
+    /// Wann das Buch zuletzt lief; nil, solange es nie lief.
+    public var zuletztGehoert: Date?
 
-    public init(kennung: Buchkennung, position: TimeInterval) {
+    public init(kennung: Buchkennung, position: TimeInterval = 0, tempo: Double = 1, zuletztGehoert: Date? = nil) {
         self.kennung = kennung
         self.position = position
+        self.tempo = tempo
+        self.zuletztGehoert = zuletztGehoert
     }
 }
 
@@ -20,7 +26,7 @@ public protocol BuchdatenSpeicher: AnyObject {
     func speichere(_ daten: Buchdaten, statt alt: Buchkennung?)
 }
 
-/// Fortschritt je Buch, wiedererkannt über die Buchkennung.
+/// Fortschritt, Tempo und letzte Wiedergabe je Buch, wiedererkannt über die Buchkennung.
 @MainActor
 public final class Bibliotheksdaten {
     private let speicher: BuchdatenSpeicher
@@ -34,10 +40,37 @@ public final class Bibliotheksdaten {
         eintrag(für: buch.kennung)?.position
     }
 
-    public func merke(position: TimeInterval, für buch: Buch) {
+    /// `zuletztGehoert`: Das Buch lief bis zu diesem Zeitpunkt; ohne Angabe bleibt der alte Wert.
+    public func merke(position: TimeInterval, zuletztGehoert: Date? = nil, für buch: Buch) {
+        aendere(buch) { daten in
+            daten.position = position
+            if let zuletztGehoert { daten.zuletztGehoert = zuletztGehoert }
+        }
+    }
+
+    /// Wann das Buch zuletzt lief.
+    public func zuletztGehoert(_ buch: Buch) -> Date? {
+        eintrag(für: buch.kennung)?.zuletztGehoert
+    }
+
+    /// Das gemerkte Tempo eines Buchs.
+    public func tempo(für buch: Buch) -> Double? {
+        eintrag(für: buch.kennung)?.tempo
+    }
+
+    public func merke(tempo: Double, für buch: Buch) {
+        aendere(buch) { $0.tempo = tempo }
+    }
+
+    /// Ändert den Eintrag des Buchs (oder legt ihn an) und behält, was die Änderung nicht berührt.
+    /// Der Eintrag bekommt dabei die heutige Kennung des Buchs.
+    private func aendere(_ buch: Buch, _ aenderung: (inout Buchdaten) -> Void) {
         let alt = eintrag(für: buch.kennung)
-        guard alt?.position != position || alt?.kennung != buch.kennung else { return }
-        speicher.speichere(Buchdaten(kennung: buch.kennung, position: position), statt: alt?.kennung)
+        var neu = alt ?? Buchdaten(kennung: buch.kennung)
+        neu.kennung = buch.kennung
+        aenderung(&neu)
+        guard neu != alt else { return }
+        speicher.speichere(neu, statt: alt?.kennung)
     }
 
     private func eintrag(für kennung: Buchkennung) -> Buchdaten? {

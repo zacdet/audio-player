@@ -3,11 +3,17 @@ import SwiftUI
 
 /// Der Hörbuch-Player nach Mockup (Seite „Player“): Cover, Name, „Kapitel n von m“ öffnet die
 /// Kapitelliste, Buchbalken, Balken zum Spulen im aktuellen Kapitel, Kapitel vor/zurück, ±15/30 s
-/// und Play/Pause. Tempo, Lesezeichen und Ausgabe kommen mit späteren Tickets.
+/// und Play/Pause; unten „Tempo“ öffnet das Tempo-Fenster. Lesezeichen und Ausgabe kommen mit
+/// späteren Tickets.
 struct HoerbuchPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
-    @State private var kapitellisteOffen = false
+    /// Welches Fenster über dem Player liegt.
+    @State private var fenster: Fenster?
+    private enum Fenster: Identifiable {
+        case kapitel, tempo
+        var id: Self { self }
+    }
     /// Wie weit der Player nach unten gezogen ist; ab `schliessweg` schließt er beim Loslassen.
     @State private var zug: CGFloat = 0
     private static let schliessweg: CGFloat = 120
@@ -27,7 +33,7 @@ struct HoerbuchPlayer: View {
                     .lineLimit(2)
                 if let kapitelangabe = steuerung.kapitelangabe {
                     Button {
-                        kapitellisteOffen = true
+                        fenster = .kapitel
                     } label: {
                         HStack(spacing: 4) {
                             Text(kapitelangabe)
@@ -53,6 +59,8 @@ struct HoerbuchPlayer: View {
                 knoepfe
                     .padding(.top, 18)
                 Spacer(minLength: 0)
+                unten
+                    .padding(.bottom, 8)
             }
             .padding(.horizontal, 28)
             .padding(.top, 8)
@@ -74,13 +82,48 @@ struct HoerbuchPlayer: View {
                         }
                     }
             )
-            // Volle Höhe: kommt von unten, nur oben abgerundet (Mockup „Kapitel und Lesezeichen“).
-            .sheet(isPresented: $kapitellisteOffen) {
-                Kapitelliste(steuerung: steuerung)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
-                    .presentationBackground(.background)
+            // Kapitelliste in voller Höhe von unten, nur oben abgerundet (Mockup „Kapitel und
+            // Lesezeichen“); Tempo als niedriges Fenster (Mockup „Tempo wählen“).
+            .sheet(item: $fenster) { fenster in
+                Group {
+                    switch fenster {
+                    case .kapitel:
+                        Kapitelliste(steuerung: steuerung)
+                            .presentationDetents([.large])
+                    case .tempo:
+                        TempoFenster(steuerung: steuerung)
+                            .presentationDetents([.height(TempoFenster.hoehe)])
+                    }
+                }
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.background)
             }
+        }
+    }
+
+    /// Untere Leiste nach Mockup: drei Spalten, Tempo links; Lesezeichen und Ausgabe folgen mit
+    /// späteren Tickets, ihre Spalten bleiben bis dahin leer.
+    private var unten: some View {
+        HStack(spacing: 0) {
+            Button {
+                fenster = .tempo
+            } label: {
+                VStack(spacing: 4) {
+                    Text(Zeitangabe.tempo(steuerung.tempo))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text("Tempo")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tempo \(Zeitangabe.tempo(steuerung.tempo))")
+            .accessibilityHint("Öffnet die Tempo-Wahl")
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
     }
 

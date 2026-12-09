@@ -1,6 +1,6 @@
 import Foundation
 
-/// Zeiten so, wie der Player sie zeigt.
+/// Zeiten und Tempo so, wie der Player sie zeigt.
 enum Zeitangabe {
     /// `7:21` bzw. `1:07:21`.
     static func uhr(_ sekunden: TimeInterval) -> String {
@@ -16,5 +16,10 @@ enum Zeitangabe {
         if h > 0 { return "\(h) h \(String(format: "%02d", m)) min" }
         if m > 0 { return "\(m) min" }
         return "\(s) s"
+    }
+
+    /// Tempo wie `1×`, `1,25×`, `0,5×`.
+    static func tempo(_ tempo: Double) -> String {
+        tempo.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "de_DE"))) + "×"
     }
 }
