@@ -29,4 +29,5 @@ iPhone-App für Musik und Hörbücher. Arbeitstitel, Name steht noch nicht fest.
 - Hörbuch-Regel: ein Unterordner = ein Buch, oder eine `.m4b`-Datei mit Kapitelmarken? Beides?
 - Welche Formate müssen laufen (MP3, M4A/M4B, FLAC, …)?
 - Name der App
-- Tracker: GitHub-Repo oder lokal unter `.scratch/`?
+
+Tickets: GitHub Issues in `zacdet/audio-player`.
