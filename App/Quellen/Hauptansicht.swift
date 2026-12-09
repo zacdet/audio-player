@@ -1,15 +1,19 @@
 import Kern
 import SwiftUI
 
-/// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus.
+/// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus,
+/// ohne die Wiedergabe anzuhalten. Rechts die Lupe für die Suche im aktiven Modus, unten der
+/// Mini-Player.
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
 
-    @State private var modus: Modus = .musik
     @State private var buecher: [Buch] = []
     @State private var musik: Musikbibliothek = .leer
     @State private var playerOffen = false
+    @State private var sucht = false
     @Environment(\.scenePhase) private var phase
+
+    private var modus: Modus { steuerung.aktiverModus }
 
     var body: some View {
         NavigationStack {
@@ -17,9 +21,27 @@ struct Hauptansicht: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        ModusUmschalter(modus: $modus)
+                        ModusUmschalter(modus: Binding(get: { modus }, set: steuerung.wechsleModus(zu:)))
+                    }
+                    if !sucht {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                sucht = true
+                            } label: {
+                                Image(systemName: "magnifyingglass")
+                            }
+                            .accessibilityLabel("Suchen")
+                        }
                     }
                 }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let mini = steuerung.miniPlayer {
+                MiniPlayerLeiste(mini: mini, steuerung: steuerung) {
+                    steuerung.laden(mini.inhalt)
+                    playerOffen = true
+                }
+            }
         }
         .fullScreenCover(isPresented: $playerOffen) {
             switch steuerung.modus {
@@ -37,21 +59,36 @@ struct Hauptansicht: View {
 
     @ViewBuilder
     private var inhalt: some View {
-        switch modus {
-        case .hoerbuecher:
-            Hoerbuchliste(buecher: buecher, steuerung: steuerung) { buch in
-                steuerung.abspielen(buch)
-                playerOffen = true
+        if sucht {
+            Suchansicht(
+                modus: modus, buecher: buecher, musik: musik, steuerung: steuerung,
+                abspielenBuch: buchAbspielen, abspielenTitel: titelAbspielen, zufaellig: zufaelligAbspielen
+            ) {
+                sucht = false
             }
-        case .musik:
-            Musikansicht(musik: musik, steuerung: steuerung) { titel, stelle in
-                steuerung.abspielen(titel, ab: stelle)
-                playerOffen = true
-            } zufaellig: { titel in
-                steuerung.zufaelligAbspielen(titel)
-                playerOffen = true
+        } else {
+            switch modus {
+            case .hoerbuecher:
+                Hoerbuchliste(buecher: buecher, steuerung: steuerung, abspielen: buchAbspielen)
+            case .musik:
+                Musikansicht(musik: musik, steuerung: steuerung, abspielen: titelAbspielen, zufaellig: zufaelligAbspielen)
             }
         }
+    }
+
+    private func buchAbspielen(_ buch: Buch) {
+        steuerung.abspielen(buch)
+        playerOffen = true
+    }
+
+    private func titelAbspielen(_ titel: [Titel], ab stelle: Int) {
+        steuerung.abspielen(titel, ab: stelle)
+        playerOffen = true
+    }
+
+    private func zufaelligAbspielen(_ titel: [Titel]) {
+        steuerung.zufaelligAbspielen(titel)
+        playerOffen = true
     }
 
     private func einlesen(_ modus: Modus) async {
