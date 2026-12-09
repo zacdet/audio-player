@@ -51,7 +51,7 @@ struct MusikPlayer: View {
                         .foregroundStyle(Color.secondary)
                         .frame(minHeight: 44)
                     }
-                    .accessibilityHint("Zeigt die Warteschlange")
+                    .accessibilityHint("Zeigt, was als Nächstes läuft")
                 }
                 .padding(.bottom, 8)
                 .sheet(isPresented: $alsNaechstesOffen) {
@@ -173,11 +173,8 @@ struct MusikPlayer: View {
 
     /// „Als Nächstes · 4 Titel“ nach Mockup; ohne Warteschlange nur „Als Nächstes“.
     private var alsNaechstesText: String {
-        switch steuerung.warteschlange.count {
-        case 0: "Als Nächstes"
-        case 1: "Als Nächstes · 1 Titel"
-        case let anzahl: "Als Nächstes · \(anzahl) Titel"
-        }
+        let anzahl = steuerung.warteschlange.count
+        return anzahl == 0 ? "Als Nächstes" : "Als Nächstes · \(anzahl) Titel"
     }
 }
 

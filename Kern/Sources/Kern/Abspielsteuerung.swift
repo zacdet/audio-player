@@ -2,8 +2,9 @@ import Foundation
 import Observation
 
 /// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Warteschlange,
-/// Shuffle, Wiederholen, Moduswechsel) und liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt. Geladen ist ein Buch oder ein Titel, nie
-/// beides; das zuletzt Gespielte des anderen Modus bleibt für den Mini-Player gemerkt. Merkt Position,
+/// Shuffle, Wiederholen, Moduswechsel) und liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt.
+/// Geladen ist ein Buch oder ein Titel, nie beides; das zuletzt Gespielte des anderen Modus bleibt
+/// für den Mini-Player gemerkt. Merkt Position,
 /// Tempo und den Zeitpunkt der letzten Wiedergabe je Buch und den letzten Modus in den
 /// Bibliotheksdaten; Musik merkt sich ihre Stelle nur, solange die App läuft.
 @MainActor
@@ -34,6 +35,7 @@ public final class Abspielsteuerung {
     public private(set) var warteschlange: [Warteschlangeneintrag] = []
     /// Ob die Folge gemischt läuft.
     public private(set) var shuffle = false
+    /// Wie es am Ende eines Titels bzw. der Folge weitergeht.
     public private(set) var wiederholen: Wiederholen = .aus
     public private(set) var position: TimeInterval = 0
     public private(set) var spielt = false
@@ -359,7 +361,7 @@ public final class Abspielsteuerung {
         let erster = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
         quelle = abspielbar
         if shuffle {
-            reihenfolge = [erster] + gemischt(quelle.indices.filter { $0 != erster })
+            reihenfolge = gemischt(ab: erster)
             stelle = 0
         } else {
             reihenfolge = Array(quelle.indices)
@@ -379,6 +381,7 @@ public final class Abspielsteuerung {
         abspielen(titel, ab: abspielbar[Int.random(in: abspielbar.indices, using: &zufall)])
     }
 
+    /// Shuffle an bzw. aus, siehe `setzeShuffle`.
     public func shuffleUmschalten() { setzeShuffle(!shuffle) }
 
     /// Shuffle an: Der laufende Titel bleibt, die übrigen Titel der Folge kommen danach gemischt. Shuffle
@@ -390,7 +393,7 @@ public final class Abspielsteuerung {
         guard reihenfolge.indices.contains(stelle) else { return }
         let aktuell = reihenfolge[stelle]
         if an {
-            reihenfolge = [aktuell] + gemischt(quelle.indices.filter { $0 != aktuell })
+            reihenfolge = gemischt(ab: aktuell)
             stelle = 0
         } else {
             reihenfolge = Array(quelle.indices)
@@ -399,13 +402,15 @@ public final class Abspielsteuerung {
         vormerkungAktualisieren()
     }
 
-    private func gemischt(_ stellen: [Int]) -> [Int] {
-        stellen.shuffled(using: &zufall)
+    /// Spielreihenfolge mit `erster` vorn, alle übrigen Titel der Folge gemischt dahinter.
+    private func gemischt(ab erster: Int) -> [Int] {
+        [erster] + quelle.indices.filter { $0 != erster }.shuffled(using: &zufall)
     }
 
     /// Aus → alle → einer → aus.
     public func wiederholenUmschalten() { setzeWiederholen(wiederholen.naechste) }
 
+    /// Setzt Wiederholen; der laufende Titel läuft weiter, nur die Vormerkung ändert sich.
     public func setzeWiederholen(_ neu: Wiederholen) {
         wiederholen = neu
         vormerkungAktualisieren()
@@ -427,6 +432,7 @@ public final class Abspielsteuerung {
         vormerkungAktualisieren()
     }
 
+    /// Entfernt alle Einträge; danach ist wieder der nächste Titel der Folge vorgemerkt.
     public func leereWarteschlange() {
         warteschlange.removeAll()
         vormerkungAktualisieren()
