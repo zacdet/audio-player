@@ -1,33 +1,84 @@
 # Audio-Player
 
-iPhone-App für Musik und Hörbücher. Arbeitstitel, Name steht noch nicht fest.
+iPhone-App für Musik und Hörbücher, später auch als Mac-App. Arbeitstitel, Name steht noch nicht fest.
+Begriffe: [GLOSSARY.md](GLOSSARY.md).
 
-## Bisherige Entscheidungen (2026-12-09)
+## Entscheidungen (Stand 2026-12-09)
 
-- **Eine App, zwei Bereiche:** gemeinsamer Kern (Dateien einlesen, Tags, Wiedergabe,
-  Sperrbildschirm- und Kopfhörersteuerung, Hintergrundwiedergabe), darüber die Bereiche
-  **Musik** und **Hörbücher** mit eigener Ansicht und eigenen Wiedergabe-Regeln.
-- **Zwei Quellordner:** Der Speicherort entscheidet, was Musik und was Hörbuch ist, nicht eine
-  Heuristik.
-- **Plattform:** zuerst iPhone. Ein Sync (z. B. mit dem Mac) kommt vielleicht später; der Aufbau
-  soll ihn nicht verbauen.
+- **Eine App, zwei Modi:** gemeinsamer Kern (Dateien einlesen, Tags, Wiedergabe, Sperrbildschirm- und
+  Kopfhörersteuerung, Hintergrundwiedergabe), darüber die Modi **Musik** und **Hörbücher** mit eigener
+  Ansicht und eigenen Wiedergabe-Regeln. Immer ist genau ein Modus aktiv, und auch die Suche findet nur
+  Inhalte dieses Modus.
+- **Umschalter:** Der Titel oben („Musik ⌄“) schaltet den Modus um (Mockup-Variante C), weil selten
+  gewechselt wird. Die App öffnet sich im zuletzt benutzten Modus.
+- **Wiedergabe:** Es läuft nie Musik und Hörbuch gleichzeitig.
+- **Dateien:** Jeder Modus hat einen Quellordner (`Musik/`, `Hörbücher/`) im Speicher der App, sichtbar in
+  der Dateien-App und im Finder. Dazu kommt der Import über „Teilen“ und den Dateiauswahl-Dialog.
+  Der Quellordner entscheidet, ob etwas Musik oder Hörbuch ist.
+- **Apple Music:** nicht in Version 1. Später als eigene Quelle nur für Musik, abgespielt an Ort und
+  Stelle (nur lokale Titel ohne DRM; Abo- und Cloud-Titel gehen technisch nicht).
+- **Formate:** was iOS selbst abspielt (MP3, AAC/M4A, M4B, ALAC, FLAC, WAV, AIFF). Andere Dateien
+  erscheinen als „nicht abspielbar“.
+- **Plattform:** zuerst iPhone, SwiftUI. Der Kern bleibt plattformneutral, damit eine Mac-App folgen kann.
+- **Sync (später):** über iCloud werden nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und
+  Einstellungen abgeglichen, wenige Kilobyte. Die Audiodateien bleiben lokal auf jedem Gerät. Ein Buch
+  gilt auf zwei Geräten als dasselbe, wenn der Originalname (normalisiert) gleich ist und die
+  Gesamtlänge höchstens 1 Minute abweicht.
+- **Verteilung:** bezahlter Apple-Developer-Account, Installation über Xcode bzw. TestFlight für dich und
+  einzelne Freunde. Kein App Store, solange es nicht ausdrücklich ansteht.
+- **Buch = eine Datei:** Jede Audiodatei in `Hörbücher/` ist ein Buch, M4B mit Kapitelmarken ist der
+  Normalfall. Bücher aus vielen Dateien werden vorher in M4B umgewandelt. Buchangaben kommen aus den Tags
+  (Titel, Autor, Cover, `SERIES`, `PART`); keine Hilfsdateien.
+- **Moduswechsel pausiert nichts.** Der Mini-Player zeigt immer, was gerade läuft, auch aus dem anderen
+  Modus; läuft nichts, das zuletzt Gespielte des aktuellen Modus. Play im neuen Modus pausiert das andere.
+- **CarPlay:** zwei Tabs (Hörbücher, Musik), der zuletzt benutzte Modus vorn. Hörbücher mit
+  „Weiterhören“ oben, darunter Serien und Bücher; Musik mit Playlists, Alben, zuletzt gespielt.
+- **Serien:** Ein Unterordner in `Hörbücher/` mit Büchern ist eine Serie, benannt nach dem Ordner, in dem
+  die Dateien direkt liegen. Reihenfolge: `PART`-Tag, sonst Nummer am Anfang des Dateinamens, sonst
+  natürliche Sortierung. Vorrang: Korrektur in der App, dann `SERIES`-Tag, dann Ordner.
+- **Musik:** geordnet nur nach Tags (Album, Albumkünstler, Künstler, Titelnummer, eingebettetes Cover).
+  Ohne Tags: Dateiname als Titel, Künstler „Unbekannt“, Ordnername als Album. Playlists werden in der App
+  angelegt. Eine `.m3u`-Datei lässt sich einmalig als Playlist importieren: Die App sucht die Titel in der
+  vorhandenen Bibliothek (relativer Pfad, sonst Dateiname) und kopiert dabei keine Audiodateien; danach
+  ist es eine normale App-Playlist, die `.m3u` wird nicht weiter beachtet.
+- **Bewertung:** Jeder Titel kann „Gefällt mir“ oder „Gefällt mir nicht“ sein (Knöpfe neben dem Titel im
+  Player, kleines Symbol rechts in Listen). Dazu gibt es zwei automatische Playlists. „Gefällt mir nicht“
+  überspringt den Titel bei Zufallswiedergabe und beim automatischen Weiterspielen; gezielt gewählt spielt er.
+- **Version 1, Musik:** Alben, Künstler, Titel, Playlists, Shuffle, Wiederholen, „Als Nächstes“,
+  lückenlose Wiedergabe. Nicht: Equalizer, Crossfade, Songtexte, Statistiken.
+- **Version 1, Hörbücher:** Tempo 0,5×–3,0× in 0,25-Schritten mit Vorschlägen 1×, 2×, 3×, pro Buch
+  gemerkt; Lesezeichen mit optionaler Notiz; Status neu / angefangen / gehört (automatisch, änderbar);
+  nach über einer Stunde Pause 10 s zurück. Kein Sleep-Timer in Version 1.
+- **Wischgesten (Musik):** In Titellisten fügt Wischen nach links den Titel zu einer Playlist hinzu,
+  Wischen nach rechts hängt ihn an „Als Nächstes“ an.
+- **Hörbuch-Player:** Der Balken zum Spulen zeigt das aktuelle Kapitel. Darüber zeigt ein schmaler grauer
+  Balken den Fortschritt im ganzen Buch, mit Lücken zwischen den Kapiteln, nur als Anzeige. Die Kapitelliste öffnet sich über „Kapitel 12 von 38“.
+- **Darstellung:** Hell und Dunkel folgen dem System oder werden in den Einstellungen fest gewählt.
+  Die Akzentfarbe ist dort wählbar: sechs Vorschläge und „+“ für eine eigene Farbe aus dem
+  Farbwähler des Systems.
+- **Cover:** eingebettet, bei Musik sonst `cover.jpg`/`folder.jpg` im Ordner, sonst eine ruhige Farbfläche
+  mit dem Titel.
+- **Korrekturen** (Serie, Umbenennen, …) liegen in den Bibliotheksdaten der App, die Dateien bleiben
+  unverändert. Als Name eines Buchs gilt das Titel-Tag der Datei, sonst der Dateiname ohne YouTube-IDs in eckigen
+  Klammern.
+  Umbenennen liegt im „…“-Menü eines Buchs, nicht offen sichtbar.
+- **CarPlay** muss funktionieren. Dafür braucht es das Entitlement `com.apple.developer.carplay-audio`,
+  das bei Apple beantragt wird.
+- **Design:** schlicht und aufgeräumt, angelehnt an BookPlayer und Spotify. Mockup:
+  <https://claude.ai/artifact/2Hh78Y1XnoPFP74nUMWU6G>
 
 ## Unterschiede Musik / Hörbuch
 
 | | Musik | Hörbuch |
 | --- | --- | --- |
-| Einheit | Titel, Album, Künstler | Buch mit Kapiteln |
+| Einheit | Titel, Album, Künstler | Buch mit Kapiteln, optional in einer Serie |
 | Position | beginnt meist von vorn | wird pro Buch gemerkt |
 | Springen | nächster Titel | ±15/30 s, Kapitel vor/zurück |
-| Tempo | 1,0× | 0,8–2,5× ohne Tonhöhenänderung |
-| Extras | Shuffle, Playlists, lückenlose Wiedergabe | Sleep-Timer, Lesezeichen, Fortschritt, „Weiterhören“ |
+| Tempo | 1,0× | 0,5–3,0× in 0,25-Schritten, ohne Tonhöhenänderung |
+| Extras | Shuffle, Playlists, lückenlose Wiedergabe | Lesezeichen, Fortschritt, „Weiterhören“ |
 
 ## Offene Fragen
 
-- Woher kommen die Dateien aufs iPhone? (Dateien-App/iCloud Drive, Freigabe vom Mac, Import in
-  die App, …)
-- Hörbuch-Regel: ein Unterordner = ein Buch, oder eine `.m4b`-Datei mit Kapitelmarken? Beides?
-- Welche Formate müssen laufen (MP3, M4A/M4B, FLAC, …)?
 - Name der App
 
 Tickets: GitHub Issues in `zacdet/audio-player`.
