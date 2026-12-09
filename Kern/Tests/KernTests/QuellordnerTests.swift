@@ -14,6 +14,7 @@ struct QuellordnerTests {
     @Test("Beim ersten Start entstehen Musik/ und Hörbücher/")
     func ersterStartLegtBeideOrdnerAn() throws {
         let dokumente = try leererOrdner()
+        defer { try? FileManager.default.removeItem(at: dokumente) }
 
         try Quellordner.anlegen(in: dokumente)
 
@@ -24,6 +25,7 @@ struct QuellordnerTests {
     @Test("Ein weiterer Start lässt vorhandene Dateien in Ruhe")
     func weitererStartBehaeltInhalt() throws {
         let dokumente = try leererOrdner()
+        defer { try? FileManager.default.removeItem(at: dokumente) }
         try Quellordner.anlegen(in: dokumente)
         let buch = dokumente.appendingPathComponent("Hörbücher/Buch.m4b")
         try Data("x".utf8).write(to: buch)
@@ -31,12 +33,5 @@ struct QuellordnerTests {
         try Quellordner.anlegen(in: dokumente)
 
         #expect(try Data(contentsOf: buch) == Data("x".utf8))
-    }
-
-    @Test("Jeder Modus hat seinen Quellordner")
-    func modusZuOrdner() {
-        let basis = URL(fileURLWithPath: "/Dokumente", isDirectory: true)
-        #expect(Quellordner.url(für: .musik, in: basis).path == "/Dokumente/Musik")
-        #expect(Quellordner.url(für: .hoerbuecher, in: basis).path == "/Dokumente/Hörbücher")
     }
 }

@@ -10,9 +10,6 @@ Aufruf: python3 -I freeform.py <datei> <mean> NAME=WERT [NAME=WERT ...]
 import struct
 import sys
 
-CONTAINER = {b"moov", b"udta", b"ilst"}
-
-
 def atome(daten, start, ende):
     pos = start
     while pos < ende:
@@ -76,4 +73,5 @@ def main():
         f.write(daten)
 
 
-main()
+if __name__ == "__main__":
+    main()

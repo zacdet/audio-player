@@ -4,6 +4,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+if command -v xcodegen >/dev/null; then
+  echo "== xcodegen: Xcode-Projekt passt zu project.yml"
+  vorher="$(mktemp)"
+  cp AudioPlayer.xcodeproj/project.pbxproj "$vorher"
+  xcodegen generate --quiet
+  if ! diff -q "$vorher" AudioPlayer.xcodeproj/project.pbxproj >/dev/null; then
+    rm -f "$vorher"
+    echo "AudioPlayer.xcodeproj war nicht aus project.yml erzeugt; jetzt neu erzeugt. Änderung mitcommitten." >&2
+    exit 1
+  fi
+  rm -f "$vorher"
+fi
+
 echo "== swift test (Kern)"
 (cd Kern && swift test)
 

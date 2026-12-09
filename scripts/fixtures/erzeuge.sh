@@ -20,7 +20,9 @@ mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/
 # Cover: einfarbiges PNG, 64×64.
 ff -f lavfi -i color=c=0xD9531E:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact "$tmp/cover.png"
 
-# --- Hörbuch: M4B mit drei Kapiteln, Titel, Autor und Serien-Tags (SERIES/PART als Freiform-Tags wie bei tone/Audible).
+# --- Hörbuch im Serienordner „Die Testreihe“: M4B mit drei Kapiteln, Titel, Autor und Serien-Tags
+# (SERIES/PART als Freiform-Tags wie bei tone/Audible). Der Tag nennt bewusst eine andere Serie als
+# der Ordner, damit Tests den Vorrang „Tag vor Ordner“ sehen.
 cat > "$tmp/kapitel.txt" <<'META'
 ;FFMETADATA1
 title=Der zweite Band
@@ -49,7 +51,14 @@ buch="$ziel/Hörbücher/Die Testreihe/Band 2 [dQw4w9WgXcQ].m4b"
 # shellcheck disable=SC2046
 ff $(still 3) -i "$tmp/kapitel.txt" -map 0:a -map_metadata 1 -map_chapters 1 \
   -c:a aac -b:a 24k "${genau[@]}" -f ipod "$buch"
-python3 -I "$hier/freeform.py" "$buch" com.pilabor.tone SERIES="Die Testreihe" PART=2
+python3 -I "$hier/freeform.py" "$buch" com.pilabor.tone SERIES="Die Tagreihe" PART=2
+
+# --- Hörbuch ohne Ordner und ohne Kapitel: Serie nur aus den Tags.
+lose="$ziel/Hörbücher/Lose Folge.m4b"
+# shellcheck disable=SC2046
+ff $(still 2) -c:a aac -b:a 24k -metadata title="Die lose Folge" -metadata artist="Erika Muster" \
+  "${genau[@]}" -f ipod "$lose"
+python3 -I "$hier/freeform.py" "$lose" com.pilabor.tone SERIES="Die Tagreihe" PART=1
 
 # --- Musik: MP3 mit Album-Tags und eingebettetem Cover.
 # shellcheck disable=SC2046
@@ -67,7 +76,7 @@ ff $(still 2) -map_metadata -1 -c:a libmp3lame -b:a 32k \
 
 # --- OGG (Opus): spielt iOS nicht ab, muss als „nicht abspielbar“ erscheinen.
 # shellcheck disable=SC2046
-ff $(still 2) -c:a libopus -b:a 16k -metadata title="Ogg-Titel" "${genau[@]}" \
+ff $(still 2) -ar 48000 -c:a libopus -b:a 16k -metadata title="Ogg-Titel" "${genau[@]}" \
   "$ziel/Musik/Lose Dateien/stueck.ogg"
 
 echo "Fixtures erzeugt in Kern/Tests/KernTests/Fixtures/Quellordner:"
