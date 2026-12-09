@@ -1,9 +1,11 @@
 import Foundation
 import Observation
 
-/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück) und liefert den
-/// Zustand der Wiedergabe. Geladen ist ein Buch oder ein Titel, nie beides. Merkt Position, Tempo und
-/// den Zeitpunkt der letzten Wiedergabe je Buch in den Bibliotheksdaten; Musik merkt nichts.
+/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Moduswechsel) und
+/// liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt. Geladen ist ein Buch oder ein Titel, nie
+/// beides; das zuletzt Gespielte des anderen Modus bleibt für den Mini-Player gemerkt. Merkt Position,
+/// Tempo und den Zeitpunkt der letzten Wiedergabe je Buch und den letzten Modus in den
+/// Bibliotheksdaten; Musik merkt sich ihre Stelle nur, solange die App läuft.
 @MainActor
 @Observable
 public final class Abspielsteuerung {
@@ -32,6 +34,13 @@ public final class Abspielsteuerung {
     public private(set) var spielt = false
     /// Tempo des aktuellen Buchs, 1 = normal.
     public private(set) var tempo: Double = 1
+    /// Der Modus, den die App gerade zeigt; unabhängig davon, was geladen ist.
+    public private(set) var aktiverModus: Modus = .musik
+    /// Das zuletzt gespielte Buch, solange Musik geladen ist; seine Position steht in `daten`.
+    private var geparktesBuch: Buch?
+    /// Die zuletzt gespielte Musik, solange ein Buch geladen ist. Musik merkt sich nichts in den
+    /// Bibliotheksdaten, daher steht ihre Stelle hier.
+    private var geparkteMusik: GeparkteMusik?
 
     @ObservationIgnored private let engine: AudioEngine
     /// Fortschritt, Status und Lesezeichen aller Bücher; selbst beobachtbar.
@@ -45,16 +54,48 @@ public final class Abspielsteuerung {
         self.engine = engine
         self.daten = daten
         self.uhr = uhr
+        aktiverModus = daten.letzterModus ?? .musik
         engine.beiFortschritt = { [weak self] position in self?.fortschritt(position) }
         engine.beiEnde = { [weak self] in self?.zuEnde() }
         engine.beiAnhalten = { [weak self] in self?.angehalten() }
         engine.beiWechsel = { [weak self] in self?.gewechselt() }
     }
 
+    /// Das geladene Buch bzw. der geladene Titel.
+    public var geladen: Abspielinhalt? {
+        if let buch { return .buch(buch) }
+        return titel.map(Abspielinhalt.titel)
+    }
+
     /// Zu welchem Modus das Geladene gehört; nil, solange nichts geladen ist.
-    public var modus: Modus? {
-        if buch != nil { return .hoerbuecher }
-        return titel != nil ? .musik : nil
+    public var modus: Modus? { geladen?.modus }
+
+    // MARK: - Modus und Mini-Player
+
+    /// Wechselt den aktiven Modus und merkt ihn für den nächsten Start. Die Wiedergabe bleibt, wie
+    /// sie ist.
+    public func wechsleModus(zu neu: Modus) {
+        aktiverModus = neu
+        daten.merke(letzterModus: neu)
+    }
+
+    /// Was der Mini-Player zeigt: was läuft, auch aus dem anderen Modus; läuft nichts, das zuletzt
+    /// Gespielte des aktiven Modus. Hat der aktive Modus noch nichts gespielt, bleibt das Pausierte
+    /// aus dem anderen Modus stehen; nil, solange nie etwas lief.
+    public var miniPlayer: MiniPlayer? {
+        let jetzt = geladen.map { MiniPlayer(inhalt: $0, position: position, spielt: spielt) }
+        if spielt || jetzt?.inhalt.modus == aktiverModus { return jetzt }
+        return geparkt(im: aktiverModus) ?? jetzt
+    }
+
+    /// Das zuletzt Gespielte von `modus`, wenn es gerade nicht geladen ist.
+    private func geparkt(im modus: Modus) -> MiniPlayer? {
+        switch modus {
+        case .hoerbuecher:
+            geparktesBuch.map { MiniPlayer(inhalt: .buch($0), position: daten.position(für: $0) ?? 0, spielt: false) }
+        case .musik:
+            geparkteMusik.map { MiniPlayer(inhalt: .titel($0.titel), position: $0.position, spielt: false) }
+        }
     }
 
     /// Das Kapitel an der aktuellen Position.
@@ -88,8 +129,44 @@ public final class Abspielsteuerung {
     /// Spielt `buch` ab der gemerkten Position. Läuft es schon, spielt es einfach weiter.
     public func abspielen(_ buch: Buch) {
         guard buch.abspielbar else { return }
+        buchLaden(buch)
+        fortsetzen()
+    }
+
+    /// Lädt den Inhalt pausiert an seiner Stelle, ohne etwas zu starten; das bisher Geladene hält an
+    /// und merkt seine Stelle. Musik setzt beim gemerkten Titel und an der gemerkten Stelle fort. Ist
+    /// der Inhalt schon geladen (Buch: gleiche Kennung, Titel: gleicher Pfad), bleibt alles, wie es ist.
+    public func laden(_ inhalt: Abspielinhalt) {
+        switch inhalt {
+        case let .buch(buch):
+            guard buch.abspielbar else { return }
+            buchLaden(buch)
+        case let .titel(titel):
+            guard titel.abspielbar, self.titel?.id != titel.id else { return }
+            if let musik = geparkteMusik, musik.titel.id == titel.id {
+                titelLaden(musik.folge, stelle: musik.stelle, ab: musik.position)
+            } else {
+                titelLaden([titel], stelle: 0)
+            }
+        }
+    }
+
+    /// Nach einem Neustart: Das zuletzt gehörte Buch erscheint im Mini-Player, ohne geladen zu werden.
+    /// Kennt die Steuerung schon ein Buch aus dieser Sitzung, bleibt es dabei.
+    public func zuletztGespielt(_ buch: Buch) {
+        guard self.buch == nil, geparktesBuch == nil else { return }
+        geparktesBuch = buch
+    }
+
+    /// Lädt `buch` pausiert an seiner gemerkten Position; ist es schon geladen, bleibt es, wie es ist.
+    /// Lief Musik, merkt sie sich Titel, Folge und Stelle für den Mini-Player.
+    private func buchLaden(_ buch: Buch) {
         if self.buch?.kennung != buch.kennung {
             merken(gehoert: spielt)
+            if titel != nil {
+                geparkteMusik = GeparkteMusik(folge: folge, stelle: stelle, position: position)
+            }
+            geparktesBuch = nil
             // `laden` hält die Engine an; das neue Buch läuft noch nicht.
             spielt = false
             titel = nil
@@ -105,7 +182,6 @@ public final class Abspielsteuerung {
             self.buch = buch
             engine.laden(buch.url, ab: position)
         }
-        fortsetzen()
     }
 
     /// Spielt weiter. Lief das Buch länger als `langePause` nicht, setzt es `wiedereinstieg` früher ein.
@@ -277,21 +353,24 @@ public final class Abspielsteuerung {
         if lief { fortsetzen() }
     }
 
-    /// Lädt `folge[stelle]` pausiert ab 0 und merkt den nächsten Titel für lückenloses Weiterspielen
-    /// vor. Kommt die Steuerung von einem Buch, merkt sie dessen Position und spielt Musik mit 1,0×.
-    private func titelLaden(_ folge: [Titel], stelle: Int) {
-        if buch != nil {
+    /// Lädt `folge[stelle]` pausiert ab `start` und merkt den nächsten Titel für lückenloses
+    /// Weiterspielen vor. Kommt die Steuerung von einem Buch, merkt sie dessen Position und spielt
+    /// Musik mit 1,0×.
+    private func titelLaden(_ folge: [Titel], stelle: Int, ab start: TimeInterval = 0) {
+        if let buch {
             merken(gehoert: spielt)
-            buch = nil
+            geparktesBuch = buch
+            self.buch = nil
         }
+        geparkteMusik = nil
         spielt = false
         tempo = 1
         engine.setzeTempo(1)
         self.folge = folge
         self.stelle = stelle
         titel = folge[stelle]
-        position = 0
-        engine.laden(folge[stelle].url, ab: 0)
+        position = start
+        engine.laden(folge[stelle].url, ab: start)
         engine.vormerken(naechsterInFolge?.url)
     }
 
@@ -341,6 +420,15 @@ public final class Abspielsteuerung {
         daten.merke(position: position, zuletztGehoert: gehoert ? uhr.jetzt : nil, für: buch)
         gemerkt = position
     }
+}
+
+/// Wo die Musik stand, als ein Buch sie abgelöst hat.
+private struct GeparkteMusik: Hashable {
+    let folge: [Titel]
+    let stelle: Int
+    let position: TimeInterval
+
+    var titel: Titel { folge[stelle] }
 }
 
 extension Comparable {

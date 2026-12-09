@@ -52,13 +52,7 @@ struct Musikansicht: View {
                 Albumansicht(album: album, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
             }
             .navigationDestination(for: Kuenstler.self) { kuenstler in
-                ScrollView {
-                    Albenraster(alben: kuenstler.alben)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 8)
-                }
-                .navigationTitle(kuenstler.name)
-                .navigationBarTitleDisplayMode(.inline)
+                Kuenstleransicht(kuenstler: kuenstler)
             }
         }
     }
@@ -86,6 +80,21 @@ private struct Chips: View {
                 .accessibilityAddTraits(gewaehlt ? .isSelected : [])
             }
         }
+    }
+}
+
+/// Die Alben eines Künstlers im Raster.
+struct Kuenstleransicht: View {
+    let kuenstler: Kuenstler
+
+    var body: some View {
+        ScrollView {
+            Albenraster(alben: kuenstler.alben)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+        }
+        .navigationTitle(kuenstler.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

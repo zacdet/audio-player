@@ -215,7 +215,7 @@ private struct Weiterhoeren: View {
     }
 }
 
-private struct Buchzeile: View {
+struct Buchzeile: View {
     let buch: Buch
     let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void

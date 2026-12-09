@@ -11,7 +11,8 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     public init(ablage: URL? = nil) throws {
         let konfiguration = ablage.map { ModelConfiguration(url: $0) } ?? ModelConfiguration()
         let container = try ModelContainer(
-            for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, configurations: konfiguration)
+            for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, GespeicherteEinstellungen.self,
+            configurations: konfiguration)
         kontext = ModelContext(container)
     }
 
@@ -33,6 +34,29 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         } catch {
             print("Buchdaten konnten nicht gespeichert werden: \(error)")
         }
+    }
+
+    public func letzterModus() -> Modus? {
+        einstellungen()?.letzterModus.flatMap(Modus.init(rawValue:))
+    }
+
+    public func speichere(letzterModus: Modus) {
+        let eintrag = einstellungen() ?? {
+            let neu = GespeicherteEinstellungen()
+            kontext.insert(neu)
+            return neu
+        }()
+        eintrag.letzterModus = letzterModus.rawValue
+        do {
+            try kontext.save()
+        } catch {
+            print("Letzter Modus konnte nicht gespeichert werden: \(error)")
+        }
+    }
+
+    /// Der eine Eintrag für Einstellungen; ohne Eindeutigkeits-Regel gilt der erste.
+    private func einstellungen() -> GespeicherteEinstellungen? {
+        (try? kontext.fetch(FetchDescriptor<GespeicherteEinstellungen>()))?.first
     }
 
     /// Gleicht die Lesezeichen des Eintrags mit `lesezeichen` ab: entfernte löschen, geänderte
@@ -117,4 +141,13 @@ final class GespeichertesLesezeichen {
         notiz = lesezeichen.notiz
         erstellt = lesezeichen.erstellt
     }
+}
+
+/// Was die App über Bücher hinaus merkt. Es gibt einen Eintrag; Felder optional für CloudKit.
+@Model
+final class GespeicherteEinstellungen {
+    /// `Modus.rawValue`.
+    var letzterModus: String?
+
+    init() {}
 }

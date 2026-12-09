@@ -27,16 +27,20 @@ public struct Buchdaten: Sendable, Hashable {
     }
 }
 
-/// Speicher für Buchdaten ohne eigene Logik. Welcher Eintrag zu welchem Buch gehört, entscheidet
-/// `Bibliotheksdaten`.
+/// Speicher für Buchdaten und den letzten Modus, ohne eigene Logik. Welcher Eintrag zu welchem Buch
+/// gehört, entscheidet `Bibliotheksdaten`.
 @MainActor
 public protocol BuchdatenSpeicher: AnyObject {
     func alleBuchdaten() -> [Buchdaten]
     /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
     func speichere(_ daten: Buchdaten, statt alt: Buchkennung?)
+    /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
+    func letzterModus() -> Modus?
+    func speichere(letzterModus: Modus)
 }
 
-/// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung.
+/// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
+/// dazu der zuletzt benutzte Modus.
 ///
 /// Beobachtbar: Ansichten, die hier lesen, erneuern sich nach jeder Änderung.
 @MainActor
@@ -67,6 +71,20 @@ public final class Bibliotheksdaten {
                 daten.status = .angefangen
             }
         }
+    }
+
+    // MARK: - Modus
+
+    /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
+    public var letzterModus: Modus? {
+        _ = stand
+        return speicher.letzterModus()
+    }
+
+    public func merke(letzterModus modus: Modus) {
+        guard speicher.letzterModus() != modus else { return }
+        speicher.speichere(letzterModus: modus)
+        stand += 1
     }
 
     // MARK: - Status
@@ -181,8 +199,12 @@ public final class Bibliotheksdaten {
 @MainActor
 public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     private var eintraege: [Buchdaten] = []
+    private var modus: Modus?
 
     public init() {}
+
+    public func letzterModus() -> Modus? { modus }
+    public func speichere(letzterModus: Modus) { modus = letzterModus }
 
     public func alleBuchdaten() -> [Buchdaten] { eintraege }
 
