@@ -244,20 +244,33 @@ struct AbspielsteuerungTests {
         steuerung.abspielen(buch)
         engine.laeuftBis(40)
 
-        steuerung.springe(zu: buch.kapitel[2])
+        steuerung.springen(zu: buch.kapitel[2])
 
         #expect(steuerung.position == 300)
         #expect(engine.position == 300)
         #expect(steuerung.kapitelnummer == 3)
     }
 
-    @Test("Der Buchbalken füllt gehörte Kapitel ganz, das aktuelle anteilig, spätere nicht")
-    func buchbalken() {
-        let kapitel = dreiKapitel.kapitel
+    @Test("Ein Kapitel ohne Länge fängt Kapitel zurück nicht ein")
+    func kapitelOhneLaenge() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let buch = Buch(
+            url: URL(fileURLWithPath: "/tmp/leer.m4b"), pfad: "leer.m4b", originalname: "Leer", dauer: 200,
+            kapitel: [
+                Kapitel(name: "A", beginn: 0, ende: 100),
+                Kapitel(name: "Leer", beginn: 100, ende: 100),
+                Kapitel(name: "C", beginn: 100, ende: 200),
+            ]
+        )
+        steuerung.abspielen(buch)
+        engine.laeuftBis(101)
 
-        #expect(kapitel.map { $0.anteilGehoert(bei: 150) } == [1, 0.25, 0])
-        #expect(kapitel.map { $0.anteilGehoert(bei: 0) } == [0, 0, 0])
-        #expect(kapitel.map { $0.anteilGehoert(bei: 400) } == [1, 1, 1])
+        steuerung.kapitelZurueck()
+
+        #expect(steuerung.position == 0)
+        #expect(steuerung.kapitel?.name == "A")
+        #expect(steuerung.kapitelnummer == 1)
+        #expect(buch.kapitel.map(\.name) == ["A", "C"])
     }
 
     @Test("Ohne Kapitelmarken springt Kapitel zurück an den Anfang, Kapitel vor bleibt stehen")

@@ -27,7 +27,14 @@ public struct Buch: Sendable, Hashable, Identifiable {
         self.dauer = dauer
         self.hatCover = hatCover
         self.abspielbar = abspielbar
-        self.kapitel = kapitel ?? (abspielbar ? [Kapitel(name: originalname, beginn: 0, ende: dauer)] : [])
+        // Marken ohne Länge (gleicher Start wie die nächste) wären nie das aktuelle Kapitel und
+        // würden „Kapitel zurück“ festhalten.
+        let mitLaenge = (kapitel ?? []).filter { $0.dauer > 0 }
+        if !mitLaenge.isEmpty {
+            self.kapitel = mitLaenge
+        } else {
+            self.kapitel = abspielbar ? [Kapitel(name: originalname, beginn: 0, ende: dauer)] : []
+        }
     }
 
     public var id: String { pfad }
@@ -43,8 +50,28 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
     /// Das Kapitel, in dem `position` liegt.
     public func kapitel(bei position: TimeInterval) -> Kapitel? {
-        kapitel.last { $0.beginn <= position } ?? kapitel.first
+        kapitelindex(bei: position).map { kapitel[$0] }
     }
+
+    /// Wie jedes Kapitel in der Kapitelliste erscheint, wenn die Wiedergabe bei `position` steht.
+    public func kapitelstaende(bei position: TimeInterval) -> [Kapitelstand] {
+        let aktuell = kapitelindex(bei: position)
+        return kapitel.indices.map { index in
+            guard let aktuell else { return .spaeter }
+            if index < aktuell { return .gehoert }
+            return index == aktuell ? .aktuell : .spaeter
+        }
+    }
+
+    /// Index des Kapitels, in dem `position` liegt.
+    func kapitelindex(bei position: TimeInterval) -> Int? {
+        kapitel.lastIndex { $0.beginn <= position } ?? (kapitel.isEmpty ? nil : 0)
+    }
+}
+
+/// Wo ein Kapitel relativ zur Position steht: davor, darin oder danach.
+public enum Kapitelstand: Sendable, Hashable {
+    case gehoert, aktuell, spaeter
 }
 
 /// Ein Abschnitt eines Buchs, aus den Kapitelmarken der Datei.

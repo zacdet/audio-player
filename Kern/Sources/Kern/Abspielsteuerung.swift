@@ -14,7 +14,7 @@ public final class Abspielsteuerung {
     static let speicherabstand: TimeInterval = 5
     /// So lange nach dem Kapitelanfang führt „Kapitel zurück“ ins vorige Kapitel statt an den
     /// Anfang des aktuellen, wie bei „Zurück“ in Musik-Playern.
-    static let kapitelanfang: TimeInterval = 3
+    static let kapitelZurueckSchwelle: TimeInterval = 3
 
     public private(set) var buch: Buch?
     public private(set) var position: TimeInterval = 0
@@ -49,8 +49,7 @@ public final class Abspielsteuerung {
 
     /// Nummer des aktuellen Kapitels, ab 1.
     public var kapitelnummer: Int? {
-        guard let buch, let kapitel else { return nil }
-        return buch.kapitel.firstIndex(of: kapitel).map { $0 + 1 }
+        buch?.kapitelindex(bei: position).map { $0 + 1 }
     }
 
     /// Ob „Kapitel vor“ etwas tut.
@@ -110,7 +109,7 @@ public final class Abspielsteuerung {
     /// Anfang des vorigen.
     public func kapitelZurueck() {
         guard let buch, let kapitel, let nummer = kapitelnummer else { return }
-        if positionImKapitel > Self.kapitelanfang || nummer == 1 {
+        if positionImKapitel > Self.kapitelZurueckSchwelle || nummer == 1 {
             spulen(zu: kapitel.beginn)
         } else {
             spulen(zu: buch.kapitel[nummer - 2].beginn)
@@ -118,7 +117,7 @@ public final class Abspielsteuerung {
     }
 
     /// Springt an den Anfang von `kapitel`.
-    public func springe(zu kapitel: Kapitel) {
+    public func springen(zu kapitel: Kapitel) {
         spulen(zu: kapitel.beginn)
     }
 

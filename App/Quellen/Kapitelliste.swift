@@ -10,24 +10,24 @@ struct Kapitelliste: View {
 
     var body: some View {
         if let buch = steuerung.buch {
-            let aktuell = steuerung.kapitelnummer
+            let staende = buch.kapitelstaende(bei: steuerung.position)
             NavigationStack {
                 ScrollViewReader { leser in
                     List {
                         ForEach(Array(buch.kapitel.enumerated()), id: \.offset) { index, kapitel in
                             let nummer = index + 1
                             Button {
-                                steuerung.springe(zu: kapitel)
+                                steuerung.springen(zu: kapitel)
                                 schliessen()
                             } label: {
-                                Zeile(nummer: nummer, kapitel: kapitel, stand: stand(nummer, aktuell))
+                                Zeile(nummer: nummer, kapitel: kapitel, stand: staende[index])
                             }
                             .id(nummer)
                         }
                     }
                     .listStyle(.plain)
                     .onAppear {
-                        if let aktuell { leser.scrollTo(aktuell, anchor: .center) }
+                        if let aktuell = steuerung.kapitelnummer { leser.scrollTo(aktuell, anchor: .center) }
                     }
                 }
                 .navigationTitle("Kapitel")
@@ -36,18 +36,10 @@ struct Kapitelliste: View {
         }
     }
 
-    private func stand(_ nummer: Int, _ aktuell: Int?) -> Zeile.Stand {
-        guard let aktuell else { return .spaeter }
-        if nummer < aktuell { return .gehoert }
-        return nummer == aktuell ? .aktuell : .spaeter
-    }
-
     private struct Zeile: View {
-        enum Stand { case gehoert, aktuell, spaeter }
-
         let nummer: Int
         let kapitel: Kapitel
-        let stand: Stand
+        let stand: Kapitelstand
 
         var body: some View {
             HStack(spacing: 12) {

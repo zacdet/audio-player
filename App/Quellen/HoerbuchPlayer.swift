@@ -8,6 +8,9 @@ struct HoerbuchPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
     @State private var kapitellisteOffen = false
+    /// Wie weit der Player nach unten gezogen ist; ab `schliessweg` schließt er beim Loslassen.
+    @State private var zug: CGFloat = 0
+    private static let schliessweg: CGFloat = 120
 
     var body: some View {
         if let buch = steuerung.buch {
@@ -22,12 +25,12 @@ struct HoerbuchPlayer: View {
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                if buch.hatKapitelmarken, let nummer = steuerung.kapitelnummer {
+                if let kapitelangabe = steuerung.kapitelangabe {
                     Button {
                         kapitellisteOffen = true
                     } label: {
                         HStack(spacing: 4) {
-                            Text("Kapitel \(nummer) von \(buch.kapitel.count)")
+                            Text(kapitelangabe)
                             Image(systemName: "chevron.down")
                                 .font(.caption.weight(.semibold))
                         }
@@ -35,11 +38,11 @@ struct HoerbuchPlayer: View {
                         .foregroundStyle(Color.secondary)
                         .frame(minHeight: 32)
                     }
-                    .accessibilityLabel("Kapitel \(nummer) von \(buch.kapitel.count)")
+                    .accessibilityLabel(kapitelangabe)
                     .accessibilityHint("Öffnet die Kapitelliste")
                     .padding(.top, 2)
                 }
-                Buchbalken(buch: buch, position: steuerung.position, kapitelnummer: steuerung.kapitelnummer)
+                Buchbalken(steuerung: steuerung)
                     .padding(.top, 18)
                 Kapitelbalken(steuerung: steuerung)
                     .padding(.top, 2)
@@ -53,10 +56,29 @@ struct HoerbuchPlayer: View {
             }
             .padding(.horizontal, 28)
             .padding(.top, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+            .offset(y: zug)
+            // Ganze Seite statt Karte: Herunterziehen schließt wie bei einem Sheet.
+            .gesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { wert in
+                        guard wert.translation.height > abs(wert.translation.width) else { return }
+                        zug = max(wert.translation.height, 0)
+                    }
+                    .onEnded { _ in
+                        if zug > Self.schliessweg {
+                            schliessen()
+                        } else {
+                            withAnimation(.spring) { zug = 0 }
+                        }
+                    }
+            )
+            // Volle Höhe: kommt von unten, nur oben abgerundet (Mockup „Kapitel und Lesezeichen“).
             .sheet(isPresented: $kapitellisteOffen) {
                 Kapitelliste(steuerung: steuerung)
-                    .presentationDetents([.medium, .large])
-                    // Fest statt Glas: sonst scheinen Play-Knopf und Balken bunt durch die Liste.
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
                     .presentationBackground(.background)
             }
         }
@@ -85,20 +107,32 @@ struct HoerbuchPlayer: View {
     }
 
     private func buchrest(_ buch: Buch) -> String {
-        let prozent = Int((steuerung.anteilGehoert * 100).rounded(.down))
-        return "Buch: noch \(Zeitangabe.dauer(buch.dauer - steuerung.position)) · \(prozent) %"
+        "Buch: noch \(Zeitangabe.dauer(buch.dauer - steuerung.position)) · \(steuerung.prozentGehoert) %"
+    }
+
+    /// Kapitel vor/zurück; ohne Kapitelmarken bleibt nur der Platz, damit die Mitte nicht springt.
+    @ViewBuilder
+    private func kapitelknopf(
+        _ symbol: String, _ bezeichnung: String, aktiv: Bool, aktion: @escaping () -> Void
+    ) -> some View {
+        if steuerung.buch?.hatKapitelmarken == true {
+            Button(action: aktion) {
+                Image(systemName: symbol).font(.system(size: 22))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(bezeichnung)
+            .disabled(!aktiv)
+        } else {
+            Color.clear.frame(width: 44, height: 44)
+        }
     }
 
     private var knoepfe: some View {
         HStack {
-            Button {
+            kapitelknopf("backward.end.fill", "Vorheriges Kapitel", aktiv: true) {
                 steuerung.kapitelZurueck()
-            } label: {
-                Image(systemName: "backward.end.fill").font(.system(size: 22))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Vorheriges Kapitel")
 
             Spacer(minLength: 0)
             Button {
@@ -131,15 +165,9 @@ struct HoerbuchPlayer: View {
             .accessibilityLabel("30 Sekunden vor")
             Spacer(minLength: 0)
 
-            Button {
+            kapitelknopf("forward.end.fill", "Nächstes Kapitel", aktiv: steuerung.hatNaechstesKapitel) {
                 steuerung.kapitelVor()
-            } label: {
-                Image(systemName: "forward.end.fill").font(.system(size: 22))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Nächstes Kapitel")
-            .disabled(!steuerung.hatNaechstesKapitel)
         }
         .foregroundStyle(.primary)
     }
@@ -199,5 +227,16 @@ private struct Kapitelbalken: View {
                 }
             }
         }
+    }
+}
+
+extension Abspielsteuerung {
+    /// Gehörter Anteil des Buchs in ganzen Prozent, abgerundet.
+    var prozentGehoert: Int { Int((anteilGehoert * 100).rounded(.down)) }
+
+    /// „Kapitel 12 von 38“; ohne Kapitelmarken nichts.
+    var kapitelangabe: String? {
+        guard let buch, buch.hatKapitelmarken, let kapitelnummer else { return nil }
+        return "Kapitel \(kapitelnummer) von \(buch.kapitel.count)"
     }
 }
