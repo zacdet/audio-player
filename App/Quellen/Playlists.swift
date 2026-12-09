@@ -2,12 +2,53 @@ import Kern
 import SwiftUI
 
 /// Der Chip „Playlists“ nach Mockup: oben die automatischen Playlists „Gefällt mir“ und „Gefällt mir
-/// nicht“. Eigene Playlists kommen mit einem späteren Ticket darunter.
+/// nicht“, darunter unter „Eigene“ die eigenen Playlists nach Name und „Neue Playlist“.
 struct Playlistliste: View {
     let musik: Musikbibliothek
     let daten: Bibliotheksdaten
+    @State private var neuAnlegen = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            automatische
+            Text("Eigene")
+                .font(.caption2.weight(.semibold))
+                .textCase(.uppercase)
+                .tracking(0.6)
+                .foregroundStyle(.secondary)
+                .padding(.top, 22)
+                .padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            LazyVStack(spacing: 0) {
+                ForEach(daten.playlists) { playlist in
+                    EigenePlaylistzeile(playlist: playlist, musik: musik, daten: daten)
+                    Divider()
+                }
+            }
+            Button {
+                neuAnlegen = true
+            } label: {
+                HStack(spacing: 14) {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .frame(width: 52, height: 52)
+                        .overlay { Image(systemName: "plus").font(.title3.weight(.semibold)) }
+                    Text("Neue Playlist")
+                        .font(.body.weight(.semibold))
+                }
+                .foregroundStyle(.tint)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .namensabfrage("Neue Playlist", isPresented: $neuAnlegen, vorschlag: "") { name in
+            daten.legePlaylistAn(name: name)
+        }
+    }
+
+    private var automatische: some View {
         LazyVStack(spacing: 0) {
             ForEach(Bewertung.allCases, id: \.self) { bewertung in
                 let anzahl = daten.titel(mit: bewertung, aus: musik.titel).count
