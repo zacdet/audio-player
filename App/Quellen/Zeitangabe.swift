@@ -1,4 +1,5 @@
 import Foundation
+import Kern
 
 /// Zeiten und Tempo so, wie der Player sie zeigt.
 enum Zeitangabe {
@@ -21,5 +22,23 @@ enum Zeitangabe {
     /// Tempo wie `1×`, `1,25×`, `0,5×`.
     static func tempo(_ tempo: Double) -> String {
         tempo.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "de_DE"))) + "×"
+    }
+
+    /// Eine Stelle im Buch: `Kapitel 9 · 12:40` (Zeit im Kapitel), ohne Kapitelmarken `1:12:40`.
+    static func stelle(_ position: TimeInterval, in buch: Buch) -> String {
+        guard buch.hatKapitelmarken, let kapitel = buch.kapitel(bei: position),
+              let index = buch.kapitel.firstIndex(of: kapitel) else { return uhr(position) }
+        return "Kapitel \(index + 1) · \(uhr(position - kapitel.beginn))"
+    }
+
+    /// `heute`, `gestern`, `3. Dez.`; aus einem anderen Jahr mit Jahr.
+    static func tag(_ datum: Date, jetzt: Date = .now) -> String {
+        let kalender = Calendar.current
+        if kalender.isDate(datum, inSameDayAs: jetzt) { return "heute" }
+        if let gestern = kalender.date(byAdding: .day, value: -1, to: jetzt),
+           kalender.isDate(datum, inSameDayAs: gestern) { return "gestern" }
+        var format = Date.FormatStyle(locale: Locale(identifier: "de_DE")).day().month(.abbreviated)
+        if !kalender.isDate(datum, equalTo: jetzt, toGranularity: .year) { format = format.year() }
+        return datum.formatted(format)
     }
 }

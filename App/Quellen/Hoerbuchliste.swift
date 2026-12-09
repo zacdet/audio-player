@@ -1,10 +1,12 @@
 import Kern
 import SwiftUI
 
-/// Die Bücher im Quellordner `Hörbücher/`: Serien und Bücher ohne Serie, nach Name. Ein Tipp auf
-/// ein Buch öffnet den Hörbuch-Player, ein Tipp auf eine Serie die Serienansicht.
+/// Die Bücher im Quellordner `Hörbücher/`: oben „Weiterhören“, darunter Serien und Bücher ohne
+/// Serie, nach Name. Ein Tipp auf ein Buch öffnet den Hörbuch-Player, ein Tipp auf eine Serie die
+/// Serienansicht; langes Drücken auf ein Buch öffnet sein „…“-Menü.
 struct Hoerbuchliste: View {
     let buecher: [Buch]
+    let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void
 
     var body: some View {
@@ -16,6 +18,15 @@ struct Hoerbuchliste: View {
             )
         } else {
             List {
+                if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
+                    Section {
+                        Weiterhoeren(buch: weiter, daten: steuerung.daten) { abspielen(weiter) }
+                            .listRowSeparator(.hidden)
+                            .contextMenu { Buchmenue(buch: weiter, steuerung: steuerung) }
+                    } header: {
+                        Listenkopf(text: "Weiterhören")
+                    }
+                }
                 Section {
                     ForEach(Bibliothek.eintraege(aus: buecher)) { eintrag in
                         switch eintrag {
@@ -24,7 +35,7 @@ struct Hoerbuchliste: View {
                                 Serienzeile(serie: serie)
                             }
                         case let .buch(buch):
-                            Buchzeile(buch: buch, abspielen: abspielen)
+                            Buchzeile(buch: buch, steuerung: steuerung, abspielen: abspielen)
                         }
                     }
                 } header: {
@@ -33,7 +44,7 @@ struct Hoerbuchliste: View {
             }
             .listStyle(.plain)
             .navigationDestination(for: Serie.self) { serie in
-                Serienansicht(serie: serie, abspielen: abspielen)
+                Serienansicht(serie: serie, steuerung: steuerung, abspielen: abspielen)
             }
         }
     }
@@ -42,6 +53,7 @@ struct Hoerbuchliste: View {
 /// Die Bände einer Serie in Lesereihenfolge.
 struct Serienansicht: View {
     let serie: Serie
+    let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void
 
     var body: some View {
@@ -65,7 +77,7 @@ struct Serienansicht: View {
             }
             Section {
                 ForEach(serie.buecher) { buch in
-                    Buchzeile(buch: buch, abspielen: abspielen)
+                    Buchzeile(buch: buch, steuerung: steuerung, abspielen: abspielen)
                 }
             } header: {
                 Listenkopf(text: "Bände")
@@ -148,8 +160,69 @@ private struct Coverstapel: View {
     }
 }
 
+/// Oben in der Hörbuchliste: das zuletzt gehörte, nicht fertige Buch mit Kapitel, Fortschritt und
+/// Restzeit (Mockup „Navigation“, Hörbücher).
+private struct Weiterhoeren: View {
+    let buch: Buch
+    let daten: Bibliotheksdaten
+    let abspielen: () -> Void
+
+    var body: some View {
+        let position = daten.position(für: buch) ?? 0
+        let anteil = daten.anteilGehoert(buch)
+        Button(action: abspielen) {
+            HStack(alignment: .top, spacing: 14) {
+                Cover(buch: buch)
+                    .frame(width: 72, height: 72)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(buch.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                    Text(unterzeile(bei: position))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    GeometryReader { platz in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.secondary.opacity(0.25))
+                            Capsule().fill(.tint).frame(width: platz.size.width * anteil)
+                        }
+                    }
+                    .frame(height: 4)
+                    .padding(.top, 10)
+                    Text("noch \(Zeitangabe.dauer(buch.dauer - position))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weiterhören: \(buch.name)")
+        .accessibilityValue("\(unterzeile(bei: position)), \(Int((anteil * 100).rounded(.down))) Prozent, noch \(Zeitangabe.dauer(buch.dauer - position))")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// „Theodor Fontane · Kapitel 14 von 36“; ohne Autor oder Kapitelmarken entfällt der Teil.
+    private func unterzeile(bei position: TimeInterval) -> String {
+        var kapitel: String?
+        if buch.hatKapitelmarken, let aktuell = buch.kapitel(bei: position),
+           let index = buch.kapitel.firstIndex(of: aktuell) {
+            kapitel = "Kapitel \(index + 1) von \(buch.kapitel.count)"
+        }
+        return [buch.autor, kapitel].compactMap(\.self).joined(separator: " · ")
+    }
+}
+
 private struct Buchzeile: View {
     let buch: Buch
+    let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void
 
     var body: some View {
@@ -171,11 +244,19 @@ private struct Buchzeile: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if buch.abspielbar {
+                    Text(steuerung.daten.statusangabe(buch))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(.vertical, 4)
             .contentShape(.rect)
         }
         .disabled(!buch.abspielbar)
+        .contextMenu {
+            if buch.abspielbar { Buchmenue(buch: buch, steuerung: steuerung) }
+        }
     }
 
     private var unterzeile: String {
