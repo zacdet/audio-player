@@ -6,6 +6,7 @@ import Kern
 final class AVEngine: AudioEngine {
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
+    var beiAnhalten: (() -> Void)?
 
     private let player = AVPlayer()
     private var zeitBeobachter: Any?
@@ -13,6 +14,7 @@ final class AVEngine: AudioEngine {
     /// Solange ein Sprung läuft, meldet der Player noch die alte Zeit; die wird nicht weitergegeben,
     /// sonst überschreibt sie die gemerkte Position.
     private var offeneSpruenge = 0
+    private var sitzungsBeobachter: [NSObjectProtocol] = []
 
     init() {
         zeitBeobachter = player.addPeriodicTimeObserver(
@@ -23,6 +25,32 @@ final class AVEngine: AudioEngine {
                 self.beiFortschritt?(zeit.seconds)
             }
         }
+        systemPausenBeobachten()
+    }
+
+    /// Anruf, Siri oder abgezogene Kopfhörer: Das System hält den Player an, die Steuerung soll es
+    /// erfahren, sonst zeigt sie weiter „spielt“.
+    private func systemPausenBeobachten() {
+        let zentrale = NotificationCenter.default
+        sitzungsBeobachter = [
+            zentrale.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] meldung in
+                let art = (meldung.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+                    .flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+                guard art == .began else { return }
+                MainActor.assumeIsolated { self?.vomSystemAngehalten() }
+            },
+            zentrale.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] meldung in
+                let grund = (meldung.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
+                    .flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
+                guard grund == .oldDeviceUnavailable else { return }
+                MainActor.assumeIsolated { self?.vomSystemAngehalten() }
+            },
+        ]
+    }
+
+    private func vomSystemAngehalten() {
+        player.pause()
+        beiAnhalten?()
     }
 
     func laden(_ url: URL, ab position: TimeInterval) {

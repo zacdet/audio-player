@@ -32,6 +32,7 @@ struct BibliothekTests {
 
         let lose = try buch("Die lose Folge", in: buecher)
         #expect(abs(lose.dauer - 2) < 0.2)
+        #expect(lose.hatCover == false)
 
         let ohneTitel = try buch("Ohne Titel", in: buecher)
         #expect(abs(ohneTitel.dauer - 2) < 0.2)
@@ -60,7 +61,7 @@ struct BibliothekTests {
         let buecher = try await Bibliothek.buecher(in: hoerbuecher)
 
         let band = try buch("Der zweite Band", in: buecher)
-        #expect(band.kapitel.map(\.titel) == ["Erstes Kapitel", "Zweites Kapitel", "Drittes Kapitel"])
+        #expect(band.kapitel.map(\.name) == ["Erstes Kapitel", "Zweites Kapitel", "Drittes Kapitel"])
         #expect(band.kapitel.map(\.beginn) == [0, 1, 2])
 
         let lose = try buch("Die lose Folge", in: buecher)

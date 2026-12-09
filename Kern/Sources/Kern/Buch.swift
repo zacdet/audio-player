@@ -27,7 +27,7 @@ public struct Buch: Sendable, Hashable, Identifiable {
         self.dauer = dauer
         self.hatCover = hatCover
         self.abspielbar = abspielbar
-        self.kapitel = kapitel ?? (abspielbar ? [Kapitel(titel: originalname, beginn: 0, ende: dauer)] : [])
+        self.kapitel = kapitel ?? (abspielbar ? [Kapitel(name: originalname, beginn: 0, ende: dauer)] : [])
     }
 
     public var id: String { pfad }
@@ -38,6 +38,9 @@ public struct Buch: Sendable, Hashable, Identifiable {
     /// Woran das Buch wiedererkannt wird, auch nach Umbenennen oder Verschieben.
     public var kennung: Buchkennung { Buchkennung(originalname: originalname, dauer: dauer) }
 
+    /// Ob die Datei Kapitelmarken hat; ohne sie ist das ganze Buch ein Kapitel.
+    public var hatKapitelmarken: Bool { kapitel.count > 1 }
+
     /// Das Kapitel, in dem `position` liegt.
     public func kapitel(bei position: TimeInterval) -> Kapitel? {
         kapitel.last { $0.beginn <= position } ?? kapitel.first
@@ -46,12 +49,13 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
 /// Ein Abschnitt eines Buchs, aus den Kapitelmarken der Datei.
 public struct Kapitel: Sendable, Hashable {
-    public let titel: String
+    /// Aus dem Titel der Kapitelmarke, sonst „Kapitel <n>“.
+    public let name: String
     public let beginn: TimeInterval
     public let ende: TimeInterval
 
-    public init(titel: String, beginn: TimeInterval, ende: TimeInterval) {
-        self.titel = titel
+    public init(name: String, beginn: TimeInterval, ende: TimeInterval) {
+        self.name = name
         self.beginn = beginn
         self.ende = ende
     }

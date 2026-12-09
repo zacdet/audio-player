@@ -28,15 +28,15 @@ final class Sperrbildschirm {
             return .success
         }
         tasten.togglePlayPauseCommand.addTarget { [weak self] _ in
-            self?.steuerung.umschalten()
+            self?.steuerung.abspielenOderPausieren()
             return .success
         }
-        tasten.skipBackwardCommand.preferredIntervals = [NSNumber(value: Abspielsteuerung.zurueck)]
+        tasten.skipBackwardCommand.preferredIntervals = [NSNumber(value: Abspielsteuerung.sprungZurueck)]
         tasten.skipBackwardCommand.addTarget { [weak self] _ in
             self?.steuerung.zurueckspringen()
             return .success
         }
-        tasten.skipForwardCommand.preferredIntervals = [NSNumber(value: Abspielsteuerung.vor)]
+        tasten.skipForwardCommand.preferredIntervals = [NSNumber(value: Abspielsteuerung.sprungVor)]
         tasten.skipForwardCommand.addTarget { [weak self] _ in
             self?.steuerung.vorspringen()
             return .success
@@ -72,9 +72,6 @@ final class Sperrbildschirm {
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if let autor = buch.autor { info[MPMediaItemPropertyArtist] = autor }
-        if let kapitel = steuerung.kapitel, buch.kapitel.count > 1 {
-            info[MPMediaItemPropertyAlbumTitle] = kapitel.titel
-        }
         if coverFuer == buch.id, let cover { info[MPMediaItemPropertyArtwork] = cover }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = steuerung.spielt ? .playing : .paused

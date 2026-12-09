@@ -60,11 +60,11 @@ struct AbspielsteuerungTests {
         let steuerung = Abspielsteuerung(engine: engine, daten: daten)
         steuerung.abspielen(buch("Effi Briest"))
 
-        steuerung.umschalten()
+        steuerung.abspielenOderPausieren()
         #expect(steuerung.spielt == false)
         #expect(engine.spielt == false)
 
-        steuerung.umschalten()
+        steuerung.abspielenOderPausieren()
         #expect(steuerung.spielt)
         #expect(engine.spielt)
     }
@@ -105,7 +105,7 @@ struct AbspielsteuerungTests {
         let vorher = Abspielsteuerung(engine: engine, daten: daten)
         vorher.abspielen(effi)
         engine.laeuftBis(200)
-        vorher.umschalten()
+        vorher.abspielenOderPausieren()
 
         let nachher = Abspielsteuerung(engine: FakeEngine(), daten: daten)
         nachher.abspielen(effi)
@@ -123,9 +123,22 @@ struct AbspielsteuerungTests {
         #expect(steuerung.spielt == false)
         #expect(steuerung.position == 600)
 
-        steuerung.umschalten()
+        steuerung.abspielenOderPausieren()
         #expect(steuerung.position == 0)
         #expect(steuerung.spielt)
+    }
+
+    @Test("Hält das System die Wiedergabe an (Anruf, Kopfhörer ab), zeigt die Steuerung Pause")
+    func systemHaeltAn() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let effi = buch("Effi Briest")
+        steuerung.abspielen(effi)
+        engine.laeuftBis(42)
+
+        engine.wirdAngehalten()
+
+        #expect(steuerung.spielt == false)
+        #expect(daten.position(für: effi) == 42)
     }
 
     @Test("Das aktuelle Kapitel folgt der Position")
@@ -134,15 +147,15 @@ struct AbspielsteuerungTests {
         let mitKapiteln = Buch(
             url: URL(fileURLWithPath: "/tmp/k.m4b"), pfad: "k.m4b", originalname: "K", dauer: 300,
             kapitel: [
-                Kapitel(titel: "Eins", beginn: 0, ende: 100),
-                Kapitel(titel: "Zwei", beginn: 100, ende: 300),
+                Kapitel(name: "Eins", beginn: 0, ende: 100),
+                Kapitel(name: "Zwei", beginn: 100, ende: 300),
             ]
         )
         steuerung.abspielen(mitKapiteln)
 
         engine.laeuftBis(150)
 
-        #expect(steuerung.kapitel?.titel == "Zwei")
+        #expect(steuerung.kapitel?.name == "Zwei")
         #expect(steuerung.kapitelnummer == 2)
     }
 }
@@ -155,6 +168,7 @@ final class FakeEngine: AudioEngine {
     private(set) var position: TimeInterval = 0
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
+    var beiAnhalten: (() -> Void)?
 
     func laden(_ url: URL, ab position: TimeInterval) {
         geladen = url
@@ -170,6 +184,12 @@ final class FakeEngine: AudioEngine {
     func laeuftBis(_ position: TimeInterval) {
         self.position = position
         beiFortschritt?(position)
+    }
+
+    /// Das System hat die Wiedergabe angehalten.
+    func wirdAngehalten() {
+        spielt = false
+        beiAnhalten?()
     }
 
     /// Die Datei ist zu Ende.

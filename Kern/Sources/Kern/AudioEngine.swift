@@ -12,4 +12,6 @@ public protocol AudioEngine: AnyObject {
     var beiFortschritt: ((TimeInterval) -> Void)? { get set }
     /// Meldet, dass die Datei zu Ende gespielt ist.
     var beiEnde: (() -> Void)? { get set }
+    /// Meldet, dass das System die Wiedergabe angehalten hat (Anruf, Kopfhörer abgezogen).
+    var beiAnhalten: (() -> Void)? { get set }
 }

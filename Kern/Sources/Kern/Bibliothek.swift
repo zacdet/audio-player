@@ -53,13 +53,12 @@ public enum Bibliothek {
 
     private static func buch(aus datei: URL, pfad: String) async -> Buch {
         let ausDateiname = Buchname.ausDateiname(datei.deletingPathExtension().lastPathComponent)
-        guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else {
-            return Buch(url: datei, pfad: pfad, originalname: ausDateiname, dauer: 0, abspielbar: false)
-        }
+        let nichtAbspielbar = Buch(url: datei, pfad: pfad, originalname: ausDateiname, dauer: 0, abspielbar: false)
+        guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else { return nichtAbspielbar }
 
         let asset = AVURLAsset(url: datei)
         guard let dauer = try? await asset.load(.duration).seconds, dauer.isFinite, dauer > 0 else {
-            return Buch(url: datei, pfad: pfad, originalname: ausDateiname, dauer: 0, abspielbar: false)
+            return nichtAbspielbar
         }
         let metadaten = (try? await asset.load(.commonMetadata)) ?? []
         let titel = await text(.commonIdentifierTitle, in: metadaten)
@@ -112,7 +111,7 @@ public enum Bibliothek {
             let beginn = gruppe.timeRange.start.seconds
             let ende = min(gruppe.timeRange.end.seconds, dauer)
             let titel = await text(.commonIdentifierTitle, in: gruppe.items) ?? "Kapitel \(nummer + 1)"
-            ergebnis.append(Kapitel(titel: titel, beginn: beginn, ende: ende))
+            ergebnis.append(Kapitel(name: titel, beginn: beginn, ende: ende))
         }
         return ergebnis
     }

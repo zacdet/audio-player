@@ -21,7 +21,7 @@ struct HoerbuchPlayer: View {
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                if buch.kapitel.count > 1, let nummer = steuerung.kapitelnummer {
+                if buch.hatKapitelmarken, let nummer = steuerung.kapitelnummer {
                     Text("Kapitel \(nummer) von \(buch.kapitel.count)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -65,8 +65,8 @@ struct HoerbuchPlayer: View {
     }
 
     private func buchrest(_ buch: Buch) -> String {
-        let anteil = buch.dauer > 0 ? Int((steuerung.position / buch.dauer * 100).rounded(.down)) : 0
-        return "Buch: noch \(Zeitangabe.dauer(buch.dauer - steuerung.position)) · \(anteil) %"
+        let prozent = Int((steuerung.anteilGehoert * 100).rounded(.down))
+        return "Buch: noch \(Zeitangabe.dauer(buch.dauer - steuerung.position)) · \(prozent) %"
     }
 
     private var knoepfe: some View {
@@ -80,7 +80,7 @@ struct HoerbuchPlayer: View {
             .accessibilityLabel("15 Sekunden zurück")
 
             Button {
-                steuerung.umschalten()
+                steuerung.abspielenOderPausieren()
             } label: {
                 Image(systemName: steuerung.spielt ? "pause.fill" : "play.fill")
                     .font(.system(size: 28))
@@ -110,7 +110,7 @@ private struct Kapitelbalken: View {
 
     var body: some View {
         if let kapitel = steuerung.kapitel, kapitel.dauer > 0 {
-            let imKapitel = gezogen ?? min(max(steuerung.position - kapitel.beginn, 0), kapitel.dauer)
+            let imKapitel = gezogen ?? steuerung.positionImKapitel
             VStack(spacing: 8) {
                 GeometryReader { geometrie in
                     let breite = geometrie.size.width
@@ -127,6 +127,7 @@ private struct Kapitelbalken: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { wert in
+                                guard breite > 0 else { return }
                                 gezogen = min(max(wert.location.x / breite, 0), 1) * kapitel.dauer
                             }
                             .onEnded { _ in

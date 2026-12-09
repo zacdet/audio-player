@@ -39,7 +39,6 @@ struct Hauptansicht: View {
                 steuerung.abspielen(buch)
                 playerOffen = true
             }
-            .refreshable { await einlesen() }
         case .musik:
             ContentUnavailableView(
                 "Noch nichts da",
@@ -85,18 +84,25 @@ struct ModusUmschalter: View {
 }
 
 #Preview("Hell") {
-    Hauptansicht(steuerung: Abspielsteuerung(engine: VorschauEngine(), daten: Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())))
+    Hauptansicht(steuerung: .vorschau())
 }
 
 #Preview("Dunkel") {
-    Hauptansicht(steuerung: Abspielsteuerung(engine: VorschauEngine(), daten: Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())))
+    Hauptansicht(steuerung: .vorschau())
         .preferredColorScheme(.dark)
 }
 
-/// Spielt nichts; nur für Vorschauen.
+extension Abspielsteuerung {
+    /// Spielt nichts und merkt nichts; nur für Vorschauen.
+    static func vorschau() -> Abspielsteuerung {
+        Abspielsteuerung(engine: VorschauEngine(), daten: Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher()))
+    }
+}
+
 private final class VorschauEngine: AudioEngine {
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
+    var beiAnhalten: (() -> Void)?
     func laden(_ url: URL, ab position: TimeInterval) {}
     func abspielen() {}
     func pausieren() {}

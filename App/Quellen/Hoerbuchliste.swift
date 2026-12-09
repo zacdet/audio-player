@@ -65,22 +65,3 @@ struct Hoerbuchliste: View {
         }
     }
 }
-
-/// Zeiten so, wie der Player sie zeigt.
-enum Zeitangabe {
-    /// `7:21` bzw. `1:07:21`.
-    static func uhr(_ sekunden: TimeInterval) -> String {
-        let s = Int(max(sekunden, 0).rounded(.down))
-        let (h, m, r) = (s / 3600, s / 60 % 60, s % 60)
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
-    }
-
-    /// `8 h 40 min`, `12 min` oder `45 s`.
-    static func dauer(_ sekunden: TimeInterval) -> String {
-        let s = Int(max(sekunden, 0).rounded())
-        let (h, m) = (s / 3600, s / 60 % 60)
-        if h > 0 { return "\(h) h \(String(format: "%02d", m)) min" }
-        if m > 0 { return "\(m) min" }
-        return "\(s) s"
-    }
-}
