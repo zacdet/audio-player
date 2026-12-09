@@ -1,7 +1,7 @@
 import Kern
 import SwiftUI
 
-/// Oben steht der aktive Modus als Titel („Musik ⌄“); ein Tipp darauf wechselt zum anderen Modus.
+/// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus.
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
 
@@ -73,7 +73,8 @@ struct ModusUmschalter: View {
             HStack(spacing: 4) {
                 Text(modus.bezeichnung)
                     .font(.headline)
-                Image(systemName: "chevron.down")
+                // Wechsel, kein Menü: Doppelpfeil statt Dropdown-Pfeil.
+                Image(systemName: "arrow.left.arrow.right")
                     .font(.caption.weight(.semibold))
             }
             .foregroundStyle(.primary)
