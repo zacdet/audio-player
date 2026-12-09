@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Nimmt Befehle (abspielen, Pause, springen, spulen) und liefert den Zustand der Wiedergabe.
-/// Merkt die Position je Buch in den Bibliotheksdaten.
+/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo) und liefert den Zustand der Wiedergabe.
+/// Merkt Position, Tempo und den Zeitpunkt der letzten Wiedergabe je Buch in den Bibliotheksdaten.
 @MainActor
 @Observable
 public final class Abspielsteuerung {
@@ -16,8 +16,11 @@ public final class Abspielsteuerung {
     /// Anfang des aktuellen, wie bei „Zurück“ in Musik-Playern.
     static let kapitelZurueckSchwelle: TimeInterval = 3
     /// Lief ein Buch länger nicht, setzt es beim Fortsetzen um `wiedereinstieg` früher ein.
-    public static let langePause: TimeInterval = 60 * 60
-    public static let wiedereinstieg: TimeInterval = 10
+    static let langePause: TimeInterval = 60 * 60
+    static let wiedereinstieg: TimeInterval = 10
+    /// Tempo in Schritten von `tempoSchritt` innerhalb von `tempoBereich`.
+    public static let tempoBereich: ClosedRange<Double> = 0.5...3.0
+    public static let tempoSchritt: Double = 0.25
 
     public private(set) var buch: Buch?
     public private(set) var position: TimeInterval = 0
@@ -72,6 +75,8 @@ public final class Abspielsteuerung {
         guard buch.abspielbar else { return }
         if self.buch?.kennung != buch.kennung {
             merken(gehoert: spielt)
+            // `laden` hält die Engine an; das neue Buch läuft noch nicht.
+            spielt = false
             self.buch = buch
             position = daten.position(für: buch) ?? 0
             gemerkt = position
@@ -136,19 +141,16 @@ public final class Abspielsteuerung {
         spulen(zu: kapitel.beginn)
     }
 
-    /// Springt an `ziel`, begrenzt auf das Buch.
+    /// Springt an `ziel`, begrenzt auf das Buch. Eine in der Pause gewählte Stelle gilt als frisch
+    /// gehört: Beim Fortsetzen geht es dort weiter, ohne Wiedereinstieg.
     public func spulen(zu ziel: TimeInterval) {
         guard let buch else { return }
         position = ziel.begrenzt(auf: 0...buch.dauer)
         engine.spulen(zu: position)
-        merken(gehoert: spielt)
+        merken(gehoert: true)
     }
 
     // MARK: - Tempo
-
-    /// Tempo in Schritten von `tempoSchritt` von `tempoBereich.lowerBound` bis `upperBound`.
-    public static let tempoBereich: ClosedRange<Double> = 0.5...3.0
-    public static let tempoSchritt: Double = 0.25
 
     /// Wie lange das Buch ab der Position beim aktuellen Tempo noch dauert.
     public var restzeitBeiTempo: TimeInterval {
@@ -191,7 +193,7 @@ public final class Abspielsteuerung {
     /// Speichert die Position; `gehoert`: Das Buch lief bis eben, der Zeitpunkt wird mit gemerkt.
     private func merken(gehoert: Bool) {
         guard let buch else { return }
-        daten.merke(position: position, gehoertAm: gehoert ? uhr.jetzt : nil, für: buch)
+        daten.merke(position: position, zuletztGehoert: gehoert ? uhr.jetzt : nil, für: buch)
         gemerkt = position
     }
 }

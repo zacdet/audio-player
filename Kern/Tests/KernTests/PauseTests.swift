@@ -78,6 +78,32 @@ struct PauseTests {
 
         #expect(steuerung.position == 0)
     }
+
+    @Test("Wechsel aus einem laufenden Buch: das andere Buch springt nach langer Pause zurück")
+    func wechselAusLaufendemBuch() {
+        _ = gehoertBis300()
+        uhr.vergeht(2 * 60 * 60)
+        let process = Buch(url: URL(fileURLWithPath: "/tmp/p.m4b"), pfad: "p.m4b", originalname: "Der Process", dauer: 600)
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten, uhr: uhr)
+        steuerung.abspielen(process)
+        #expect(steuerung.spielt)
+
+        steuerung.abspielen(effi)
+
+        #expect(steuerung.position == 290)
+        #expect(engine.position == 290)
+    }
+
+    @Test("Wer in der Pause eine Stelle wählt, hört genau dort weiter")
+    func spulenInDerPause() {
+        let steuerung = gehoertBis300()
+        uhr.vergeht(2 * 60 * 60)
+
+        steuerung.spulen(zu: 100)
+        steuerung.fortsetzen()
+
+        #expect(steuerung.position == 100)
+    }
 }
 
 /// Eine Uhr, die nur auf Zuruf weitergeht.

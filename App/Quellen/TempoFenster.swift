@@ -7,6 +7,14 @@ struct TempoFenster: View {
     let steuerung: Abspielsteuerung
     static let hoehe: CGFloat = 310
     private static let vorschlaege: [Double] = [1, 2, 3]
+    /// „in Schritten von 0,25 · 0,5× bis 3,0×“
+    private static let hinweis: String = {
+        let zahl = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1...2))
+            .locale(Locale(identifier: "de_DE"))
+        let bereich = Abspielsteuerung.tempoBereich
+        return "in Schritten von \(Abspielsteuerung.tempoSchritt.formatted(zahl)) · "
+            + "\(bereich.lowerBound.formatted(zahl))× bis \(bereich.upperBound.formatted(zahl))×"
+    }()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,11 +31,11 @@ struct TempoFenster: View {
                     steuerung.langsamer()
                 }
                 Spacer()
-                Text(Self.text(steuerung.tempo))
+                Text(Zeitangabe.tempo(steuerung.tempo))
                     .font(.system(size: 48, weight: .bold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .accessibilityLabel("Tempo \(Self.text(steuerung.tempo))")
+                    .accessibilityLabel("Tempo \(Zeitangabe.tempo(steuerung.tempo))")
                 Spacer()
                 rundknopf("plus", "Schneller", aktiv: steuerung.tempo < Abspielsteuerung.tempoBereich.upperBound) {
                     steuerung.schneller()
@@ -36,7 +44,7 @@ struct TempoFenster: View {
             .padding(.top, 26)
             .padding(.bottom, 6)
 
-            Text("in Schritten von 0,25 · 0,5× bis 3,0×")
+            Text(Self.hinweis)
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -46,7 +54,7 @@ struct TempoFenster: View {
                     Button {
                         withAnimation { steuerung.setzeTempo(vorschlag) }
                     } label: {
-                        Text(Self.text(vorschlag))
+                        Text(Zeitangabe.tempo(vorschlag))
                             .font(.body.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .foregroundStyle(gewaehlt ? Color(uiColor: .systemBackground) : .primary)
@@ -86,10 +94,5 @@ struct TempoFenster: View {
         .opacity(aktiv ? 1 : 0.35)
         .accessibilityLabel(bezeichnung)
         .disabled(!aktiv)
-    }
-
-    /// `1×`, `1,25×`, `0,5×`.
-    static func text(_ tempo: Double) -> String {
-        tempo.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "de_DE"))) + "×"
     }
 }

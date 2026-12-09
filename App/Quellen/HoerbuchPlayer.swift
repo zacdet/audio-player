@@ -85,18 +85,18 @@ struct HoerbuchPlayer: View {
             // Kapitelliste in voller Höhe von unten, nur oben abgerundet (Mockup „Kapitel und
             // Lesezeichen“); Tempo als niedriges Fenster (Mockup „Tempo wählen“).
             .sheet(item: $fenster) { fenster in
-                switch fenster {
-                case .kapitel:
-                    Kapitelliste(steuerung: steuerung)
-                        .presentationDetents([.large])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackground(.background)
-                case .tempo:
-                    TempoFenster(steuerung: steuerung)
-                        .presentationDetents([.height(TempoFenster.hoehe)])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackground(.background)
+                Group {
+                    switch fenster {
+                    case .kapitel:
+                        Kapitelliste(steuerung: steuerung)
+                            .presentationDetents([.large])
+                    case .tempo:
+                        TempoFenster(steuerung: steuerung)
+                            .presentationDetents([.height(TempoFenster.hoehe)])
+                    }
                 }
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.background)
             }
         }
     }
@@ -109,7 +109,7 @@ struct HoerbuchPlayer: View {
                 fenster = .tempo
             } label: {
                 VStack(spacing: 4) {
-                    Text(TempoFenster.text(steuerung.tempo))
+                    Text(Zeitangabe.tempo(steuerung.tempo))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Text("Tempo")
@@ -120,7 +120,7 @@ struct HoerbuchPlayer: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Tempo \(TempoFenster.text(steuerung.tempo))")
+            .accessibilityLabel("Tempo \(Zeitangabe.tempo(steuerung.tempo))")
             .accessibilityHint("Öffnet die Tempo-Wahl")
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)

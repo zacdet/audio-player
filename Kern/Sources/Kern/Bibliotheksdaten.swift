@@ -40,11 +40,11 @@ public final class Bibliotheksdaten {
         eintrag(für: buch.kennung)?.position
     }
 
-    /// `gehoertAm`: Das Buch lief bis zu diesem Zeitpunkt; ohne Angabe bleibt der alte Wert.
-    public func merke(position: TimeInterval, gehoertAm: Date? = nil, für buch: Buch) {
+    /// `zuletztGehoert`: Das Buch lief bis zu diesem Zeitpunkt; ohne Angabe bleibt der alte Wert.
+    public func merke(position: TimeInterval, zuletztGehoert: Date? = nil, für buch: Buch) {
         aendere(buch) { daten in
             daten.position = position
-            if let gehoertAm { daten.zuletztGehoert = gehoertAm }
+            if let zuletztGehoert { daten.zuletztGehoert = zuletztGehoert }
         }
     }
 
