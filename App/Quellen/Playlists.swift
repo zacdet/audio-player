@@ -97,7 +97,7 @@ struct AutomatischePlaylistansicht: View {
     private var leerText: String {
         switch bewertung {
         case .gefaelltMir: "Noch keine Titel. Tippe im Player neben dem Titel auf „Gefällt mir“."
-        case .gefaelltMirNicht: "Keine Titel. Abgelehnte Titel werden bei Zufallswiedergabe und beim Weiterspielen übersprungen."
+        case .gefaelltMirNicht: "Keine Titel. Abgelehnte Titel werden bei Shuffle und beim Weiterspielen übersprungen."
         }
     }
 

@@ -6,6 +6,8 @@ import SwiftData
 @MainActor
 public final class SwiftDataSpeicher: BuchdatenSpeicher {
     private let kontext: ModelContext
+    /// Titeldaten liest jede Titelzeile; daher einmal geholt und erst nach dem Speichern neu.
+    private var titelzwischenspeicher: [Titeldaten]?
 
     /// `ablage`: Datei der Datenbank; ohne Angabe der Standardort der App.
     public init(ablage: URL? = nil) throws {
@@ -56,7 +58,10 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func alleTiteldaten() -> [Titeldaten] {
-        titeleintraege().map(\.titeldaten)
+        if let titelzwischenspeicher { return titelzwischenspeicher }
+        let alle = titeleintraege().map(\.titeldaten)
+        titelzwischenspeicher = alle
+        return alle
     }
 
     public func speichere(_ daten: Titeldaten, statt alt: Titelkennung?) {
@@ -67,6 +72,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
                 return neu
             }()
         eintrag.uebernehmen(daten)
+        titelzwischenspeicher = nil
         do {
             try kontext.save()
         } catch {

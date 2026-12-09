@@ -185,4 +185,26 @@ struct BewertungAbspielenTests {
         #expect(daten.bewertung(für: album[1]) == .gefaelltMir, "die andere Bewertung ersetzt die alte")
         #expect(engine.vorgemerkt == album[1].url)
     }
+
+    @Test("Ob alle abgelehnt sind, gilt ab dem Start der Folge: Aufheben einer Ablehnung kürzt die Playlist nicht")
+    func nurAbgelehnteBleibt() {
+        ablehnen("Eins", "Zwei", "Drei", "Vier")
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(daten.titel(mit: .gefaelltMirNicht, aus: album))
+
+        steuerung.bewertungUmschalten(.gefaelltMirNicht, für: album[0])
+        #expect(daten.bewertung(für: album[0]) == nil)
+        #expect(spieleBisZumEnde(steuerung) == ["Eins", "Zwei", "Drei", "Vier"])
+    }
+
+    @Test("Wird im Album auch der letzte neutrale Titel abgelehnt, bleiben die abgelehnten übersprungen")
+    func letzterNeutralerAbgelehnt() {
+        ablehnen("Zwei", "Drei", "Vier")
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(album, ab: 0)
+
+        steuerung.bewertungUmschalten(.gefaelltMirNicht, für: album[0])
+        #expect(engine.vorgemerkt == nil)
+        #expect(spieleBisZumEnde(steuerung) == ["Eins"])
+    }
 }

@@ -176,11 +176,12 @@ public final class Bibliotheksdaten {
         Self.eintrag(für: titel.kennung, in: alleTiteleintraege())?.bewertung
     }
 
-    /// Die Bewertungen von `titel` in derselben Reihenfolge. Liest den Speicher einmal, nicht je Titel.
+    /// Die Bewertungen von `titel` in derselben Reihenfolge. Liest den Speicher einmal, nicht je Titel,
+    /// und sucht je Titel nur unter Einträgen mit gleichem Namen.
     public func bewertungen(für titel: [Titel]) -> [Bewertung?] {
-        let alle = alleTiteleintraege().filter { $0.bewertung != nil }
-        guard !alle.isEmpty else { return titel.map { _ in nil } }
-        return titel.map { Self.eintrag(für: $0.kennung, in: alle)?.bewertung }
+        let jeName = Dictionary(grouping: alleTiteleintraege().filter { $0.bewertung != nil }, by: \.kennung.name)
+        guard !jeName.isEmpty else { return titel.map { _ in nil } }
+        return titel.map { Self.eintrag(für: $0.kennung, in: jeName[$0.kennung.name] ?? [])?.bewertung }
     }
 
     /// Die automatische Playlist „Gefällt mir“ bzw. „Gefällt mir nicht“: die Titel aus `titel` mit
@@ -189,7 +190,8 @@ public final class Bibliotheksdaten {
         zip(titel, bewertungen(für: titel)).filter { $0.1 == bewertung }.map(\.0)
     }
 
-    /// Setzt die Bewertung eines Titels; nil hebt sie auf.
+    /// Setzt die Bewertung eines Titels; nil hebt sie auf. Während Musik läuft, geht das über
+    /// `Abspielsteuerung.bewertungUmschalten`, damit der vorgemerkte Titel der Bewertung folgt.
     public func setzeBewertung(_ bewertung: Bewertung?, für titel: Titel) {
         let alt = Self.eintrag(für: titel.kennung, in: alleTiteleintraege())
         var neu = alt ?? Titeldaten(kennung: titel.kennung)

@@ -64,6 +64,9 @@ public final class Abspielsteuerung {
     private var stelle = 0
     /// Ob `titel` aus der Warteschlange kam; dann ist `stelle` der Titel der Folge davor.
     private var ausWarteschlange = false
+    /// Ob die Folge abgelehnte Titel spielt, weil beim Start jeder ihrer Titel abgelehnt war (etwa die
+    /// Playlist „Gefällt mir nicht“). Gilt bis zur nächsten Folge, auch wenn sich Bewertungen ändern.
+    private var ueberspringtNichts = false
 
     public init(
         engine: AudioEngine, daten: Bibliotheksdaten, uhr: any Uhr = Systemuhr(),
@@ -167,12 +170,14 @@ public final class Abspielsteuerung {
                 reihenfolge = musik.reihenfolge
                 stelle = musik.stelle
                 ausWarteschlange = musik.ausWarteschlange
+                ueberspringtNichts = musik.ueberspringtNichts
                 titelLaden(musik.titel, ab: musik.position)
             } else {
                 quelle = [titel]
                 reihenfolge = [0]
                 stelle = 0
                 ausWarteschlange = false
+                ueberspringtNichts = false
                 titelLaden(titel)
             }
         }
@@ -193,7 +198,7 @@ public final class Abspielsteuerung {
             if let titel {
                 geparkteMusik = GeparkteMusik(
                     quelle: quelle, reihenfolge: reihenfolge, stelle: stelle, ausWarteschlange: ausWarteschlange,
-                    titel: titel, position: position
+                    ueberspringtNichts: ueberspringtNichts, titel: titel, position: position
                 )
             }
             geparktesBuch = nil
@@ -357,6 +362,8 @@ public final class Abspielsteuerung {
     public func abspielen(_ titel: [Titel], ab start: Int? = nil) {
         let abspielbar = titel.filter(\.abspielbar)
         guard !abspielbar.isEmpty else { return }
+        let abgelehnt = abgelehnt(abspielbar)
+        ueberspringtNichts = abgelehnt.allSatisfy(\.self)
         let erster: Int
         if let start {
             // Stelle über die Zahl der abspielbaren Titel davor, nicht über Gleichheit: Derselbe Titel
@@ -364,7 +371,7 @@ public final class Abspielsteuerung {
             let gewaehlt = titel.indices.contains(start) ? titel[start...].firstIndex(where: \.abspielbar) : nil
             erster = gewaehlt.map { titel[..<$0].filter(\.abspielbar).count } ?? 0
         } else {
-            erster = uebersprungen(abspielbar).firstIndex(of: false) ?? 0
+            erster = ueberspringtNichts ? 0 : abgelehnt.firstIndex(of: false) ?? 0
         }
         quelle = abspielbar
         if shuffle {
@@ -485,15 +492,23 @@ public final class Abspielsteuerung {
         return nil
     }
 
-    /// Je Titel von `quelle`, ob die Folge ihn überspringt.
-    private func uebersprungen() -> [Bool] { uebersprungen(quelle) }
+    /// Je Titel von `quelle`, ob die Folge ihn überspringt: abgelehnte, außer die Folge spielt sie
+    /// (`ueberspringtNichts`).
+    private func uebersprungen() -> [Bool] {
+        ueberspringtNichts ? quelle.map { _ in false } : abgelehnt(quelle)
+    }
 
-    /// Je Titel von `titel`, ob eine Folge daraus ihn überspringt: „Gefällt mir nicht“. Ist jeder
+    /// Je Titel von `titel`, ob eine neue Folge daraus ihn überspringt: „Gefällt mir nicht“. Ist jeder
     /// abspielbare Titel abgelehnt (etwa die Playlist „Gefällt mir nicht“), wird keiner übersprungen.
     private func uebersprungen(_ titel: [Titel]) -> [Bool] {
-        let abgelehnt = daten.bewertungen(für: titel).map { $0 == .gefaelltMirNicht }
+        let abgelehnt = abgelehnt(titel)
         let alleAbgelehnt = zip(titel, abgelehnt).allSatisfy { !$0.abspielbar || $1 }
         return alleAbgelehnt ? abgelehnt.map { _ in false } : abgelehnt
+    }
+
+    /// Je Titel von `titel`, ob er „Gefällt mir nicht“ hat.
+    private func abgelehnt(_ titel: [Titel]) -> [Bool] {
+        daten.bewertungen(für: titel).map { $0 == .gefaelltMirNicht }
     }
 
     private func titel(für naechster: Naechster) -> Titel? {
@@ -633,6 +648,7 @@ private struct GeparkteMusik: Hashable {
     let reihenfolge: [Int]
     let stelle: Int
     let ausWarteschlange: Bool
+    let ueberspringtNichts: Bool
     let titel: Titel
     let position: TimeInterval
 }
