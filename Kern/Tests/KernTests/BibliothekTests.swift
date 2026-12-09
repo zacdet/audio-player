@@ -69,6 +69,17 @@ struct BibliothekTests {
         #expect(lose.kapitel.first?.beginn == 0)
     }
 
+    @Test("Eine MP3 ohne Kapitelmarken ist ein Kapitel über das ganze Buch")
+    func mp3EinKapitel() async throws {
+        let buecher = try await Bibliothek.buecher(in: hoerbuecher)
+
+        let mp3 = try buch("Ohne Titel", in: buecher)
+        #expect(mp3.kapitel.count == 1)
+        #expect(mp3.hatKapitelmarken == false)
+        #expect(mp3.kapitel.first?.beginn == 0)
+        #expect(mp3.kapitel.first?.ende == mp3.dauer)
+    }
+
     @Test("Dateien, die keine Audiodateien sind, erscheinen nicht")
     func keineFremdenDateien() async throws {
         let ordner = FileManager.default.temporaryDirectory

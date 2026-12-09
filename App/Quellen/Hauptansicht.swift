@@ -20,7 +20,7 @@ struct Hauptansicht: View {
                     }
                 }
         }
-        .sheet(isPresented: $playerOffen) {
+        .fullScreenCover(isPresented: $playerOffen) {
             HoerbuchPlayer(steuerung: steuerung)
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue und
