@@ -61,4 +61,10 @@ public struct Kapitel: Sendable, Hashable {
     }
 
     public var dauer: TimeInterval { ende - beginn }
+
+    /// Wie viel des Kapitels bei `position` im Buch gehört ist, 0…1.
+    public func anteilGehoert(bei position: TimeInterval) -> Double {
+        guard dauer > 0 else { return position >= ende ? 1 : 0 }
+        return ((position - beginn) / dauer).begrenzt(auf: 0...1)
+    }
 }

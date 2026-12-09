@@ -1,12 +1,13 @@
 import Kern
 import SwiftUI
 
-/// Der Hörbuch-Player nach Mockup (Seite „Player“): Cover, Name, Balken zum Spulen im aktuellen
-/// Kapitel, ±15/30 s und Play/Pause. Kapitel-Sprünge, Kapitelliste, Buchbalken, Tempo, Lesezeichen
-/// und Ausgabe kommen mit späteren Tickets.
+/// Der Hörbuch-Player nach Mockup (Seite „Player“): Cover, Name, „Kapitel n von m“ öffnet die
+/// Kapitelliste, Buchbalken, Balken zum Spulen im aktuellen Kapitel, Kapitel vor/zurück, ±15/30 s
+/// und Play/Pause. Tempo, Lesezeichen und Ausgabe kommen mit späteren Tickets.
 struct HoerbuchPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
+    @State private var kapitellisteOffen = false
 
     var body: some View {
         if let buch = steuerung.buch {
@@ -22,13 +23,26 @@ struct HoerbuchPlayer: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 if buch.hatKapitelmarken, let nummer = steuerung.kapitelnummer {
-                    Text("Kapitel \(nummer) von \(buch.kapitel.count)")
+                    Button {
+                        kapitellisteOffen = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Kapitel \(nummer) von \(buch.kapitel.count)")
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                        }
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 4)
+                        .foregroundStyle(Color.secondary)
+                        .frame(minHeight: 32)
+                    }
+                    .accessibilityLabel("Kapitel \(nummer) von \(buch.kapitel.count)")
+                    .accessibilityHint("Öffnet die Kapitelliste")
+                    .padding(.top, 2)
                 }
+                Buchbalken(buch: buch, position: steuerung.position, kapitelnummer: steuerung.kapitelnummer)
+                    .padding(.top, 18)
                 Kapitelbalken(steuerung: steuerung)
-                    .padding(.top, 26)
+                    .padding(.top, 2)
                 Text(buchrest(buch))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -39,6 +53,12 @@ struct HoerbuchPlayer: View {
             }
             .padding(.horizontal, 28)
             .padding(.top, 8)
+            .sheet(isPresented: $kapitellisteOffen) {
+                Kapitelliste(steuerung: steuerung)
+                    .presentationDetents([.medium, .large])
+                    // Fest statt Glas: sonst scheinen Play-Knopf und Balken bunt durch die Liste.
+                    .presentationBackground(.background)
+            }
         }
     }
 
@@ -70,7 +90,17 @@ struct HoerbuchPlayer: View {
     }
 
     private var knoepfe: some View {
-        HStack(spacing: 36) {
+        HStack {
+            Button {
+                steuerung.kapitelZurueck()
+            } label: {
+                Image(systemName: "backward.end.fill").font(.system(size: 22))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Vorheriges Kapitel")
+
+            Spacer(minLength: 0)
             Button {
                 steuerung.zurueckspringen()
             } label: {
@@ -78,6 +108,7 @@ struct HoerbuchPlayer: View {
                     .frame(width: 56, height: 56)
             }
             .accessibilityLabel("15 Sekunden zurück")
+            Spacer(minLength: 0)
 
             Button {
                 steuerung.abspielenOderPausieren()
@@ -89,6 +120,7 @@ struct HoerbuchPlayer: View {
                     .background(Circle().fill(.tint))
             }
             .accessibilityLabel(steuerung.spielt ? "Pause" : "Abspielen")
+            Spacer(minLength: 0)
 
             Button {
                 steuerung.vorspringen()
@@ -97,6 +129,17 @@ struct HoerbuchPlayer: View {
                     .frame(width: 56, height: 56)
             }
             .accessibilityLabel("30 Sekunden vor")
+            Spacer(minLength: 0)
+
+            Button {
+                steuerung.kapitelVor()
+            } label: {
+                Image(systemName: "forward.end.fill").font(.system(size: 22))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Nächstes Kapitel")
+            .disabled(!steuerung.hatNaechstesKapitel)
         }
         .foregroundStyle(.primary)
     }

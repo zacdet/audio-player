@@ -158,6 +158,121 @@ struct AbspielsteuerungTests {
         #expect(steuerung.kapitel?.name == "Zwei")
         #expect(steuerung.kapitelnummer == 2)
     }
+
+    /// Drei Kapitel: 0–100, 100–300, 300–400.
+    private var dreiKapitel: Buch {
+        Buch(
+            url: URL(fileURLWithPath: "/tmp/drei.m4b"), pfad: "drei.m4b", originalname: "Drei", dauer: 400,
+            kapitel: [
+                Kapitel(name: "Eins", beginn: 0, ende: 100),
+                Kapitel(name: "Zwei", beginn: 100, ende: 300),
+                Kapitel(name: "Drei", beginn: 300, ende: 400),
+            ]
+        )
+    }
+
+    @Test("Kapitel vor springt an den Anfang des nächsten Kapitels")
+    func kapitelVor() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let buch = dreiKapitel
+        steuerung.abspielen(buch)
+        engine.laeuftBis(40)
+
+        steuerung.kapitelVor()
+
+        #expect(steuerung.position == 100)
+        #expect(engine.position == 100)
+        #expect(steuerung.kapitelnummer == 2)
+        #expect(steuerung.positionImKapitel == 0)
+        #expect(steuerung.anteilGehoert == 0.25)
+        #expect(daten.position(für: buch) == 100)
+    }
+
+    @Test("Kapitel zurück: mitten im Kapitel an dessen Anfang, kurz nach dem Anfang ins vorige Kapitel")
+    func kapitelZurueck() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(dreiKapitel)
+        engine.laeuftBis(250)
+
+        steuerung.kapitelZurueck()
+        #expect(steuerung.position == 100)
+        #expect(engine.position == 100)
+        #expect(steuerung.kapitelnummer == 2)
+
+        engine.laeuftBis(102)
+        steuerung.kapitelZurueck()
+        #expect(steuerung.position == 0)
+        #expect(steuerung.kapitelnummer == 1)
+    }
+
+    @Test("Kapitelsprünge bleiben im Buch")
+    func kapitelAmRand() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(dreiKapitel)
+        engine.laeuftBis(1)
+
+        steuerung.kapitelZurueck()
+        #expect(steuerung.position == 0)
+
+        #expect(steuerung.hatNaechstesKapitel)
+        engine.laeuftBis(350)
+        #expect(steuerung.hatNaechstesKapitel == false)
+        steuerung.kapitelVor()
+        #expect(steuerung.position == 350)
+        #expect(steuerung.kapitelnummer == 3)
+    }
+
+    @Test("Position im Kapitel und im Buch")
+    func positionImKapitelUndBuch() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(dreiKapitel)
+
+        engine.laeuftBis(150)
+        #expect(steuerung.positionImKapitel == 50)
+        #expect(steuerung.anteilGehoert == 0.375)
+
+        engine.laeuftBis(400)
+        #expect(steuerung.kapitelnummer == 3)
+        #expect(steuerung.positionImKapitel == 100)
+        #expect(steuerung.anteilGehoert == 1)
+    }
+
+    @Test("Ein Kapitel aus der Kapitelliste wählen")
+    func kapitelWaehlen() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let buch = dreiKapitel
+        steuerung.abspielen(buch)
+        engine.laeuftBis(40)
+
+        steuerung.springe(zu: buch.kapitel[2])
+
+        #expect(steuerung.position == 300)
+        #expect(engine.position == 300)
+        #expect(steuerung.kapitelnummer == 3)
+    }
+
+    @Test("Der Buchbalken füllt gehörte Kapitel ganz, das aktuelle anteilig, spätere nicht")
+    func buchbalken() {
+        let kapitel = dreiKapitel.kapitel
+
+        #expect(kapitel.map { $0.anteilGehoert(bei: 150) } == [1, 0.25, 0])
+        #expect(kapitel.map { $0.anteilGehoert(bei: 0) } == [0, 0, 0])
+        #expect(kapitel.map { $0.anteilGehoert(bei: 400) } == [1, 1, 1])
+    }
+
+    @Test("Ohne Kapitelmarken springt Kapitel zurück an den Anfang, Kapitel vor bleibt stehen")
+    func kapitelOhneMarken() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(buch("Effi Briest", dauer: 600))
+        engine.laeuftBis(200)
+
+        #expect(steuerung.hatNaechstesKapitel == false)
+        steuerung.kapitelVor()
+        #expect(steuerung.position == 200)
+
+        steuerung.kapitelZurueck()
+        #expect(steuerung.position == 0)
+    }
 }
 
 /// Merkt sich, was die Steuerung verlangt, und spielt Zeit auf Zuruf vor.
