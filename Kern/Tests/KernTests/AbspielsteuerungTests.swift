@@ -295,15 +295,23 @@ final class FakeEngine: AudioEngine {
     private(set) var spielt = false
     private(set) var position: TimeInterval = 0
     private(set) var tempo: Double = 1
+    private(set) var vorgemerkt: URL?
+    /// Wie oft `laden` aufgerufen wurde.
+    private(set) var ladevorgaenge = 0
     var beiFortschritt: ((TimeInterval) -> Void)?
     var beiEnde: (() -> Void)?
     var beiAnhalten: (() -> Void)?
+    var beiWechsel: (() -> Void)?
 
     func laden(_ url: URL, ab position: TimeInterval) {
         geladen = url
+        vorgemerkt = nil
+        ladevorgaenge += 1
         self.position = position
         spielt = false
     }
+
+    func vormerken(_ url: URL?) { vorgemerkt = url }
 
     func abspielen() { spielt = true }
     func pausieren() { spielt = false }
@@ -322,7 +330,16 @@ final class FakeEngine: AudioEngine {
         beiAnhalten?()
     }
 
-    /// Die Datei ist zu Ende.
+    /// Die Datei ist zu Ende, die vorgemerkte läuft ohne Lücke weiter.
+    func wechselt() {
+        guard let vorgemerkt else { return endet() }
+        geladen = vorgemerkt
+        self.vorgemerkt = nil
+        position = 0
+        beiWechsel?()
+    }
+
+    /// Die Datei ist zu Ende, und nichts war vorgemerkt.
     func endet() {
         spielt = false
         beiEnde?()

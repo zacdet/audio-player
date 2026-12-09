@@ -7,7 +7,7 @@ public enum Bibliothek {
     /// Formate, die iOS selbst abspielt (README, „Formate“). Andere Audiodateien erscheinen als
     /// „nicht abspielbar“. Bewusst eine Liste statt `AVAsset.isPlayable`: macOS meldet etwa OGG als
     /// abspielbar, iOS spielt es nicht.
-    private static let abspielbareEndungen: Set<String> = [
+    static let abspielbareEndungen: Set<String> = [
         "mp3", "m4a", "m4b", "aac", "mp4", "flac", "wav", "aif", "aiff", "aifc", "caf",
     ]
 
@@ -31,7 +31,7 @@ public enum Bibliothek {
 
     // MARK: - Einlesen
 
-    private static func audiodateien(in ordner: URL) -> [URL] {
+    static func audiodateien(in ordner: URL) -> [URL] {
         guard let aufzaehlung = FileManager.default.enumerator(
             at: ordner,
             includingPropertiesForKeys: [.isRegularFileKey, .contentTypeKey],
@@ -45,7 +45,7 @@ public enum Bibliothek {
         }
     }
 
-    private static func relativerPfad(von datei: URL, unter wurzel: URL) -> String {
+    static func relativerPfad(von datei: URL, unter wurzel: URL) -> String {
         let voll = datei.standardizedFileURL.resolvingSymlinksInPath().path
         let basis = wurzel.path.hasSuffix("/") ? wurzel.path : wurzel.path + "/"
         return voll.hasPrefix(basis) ? String(voll.dropFirst(basis.count)) : datei.lastPathComponent
@@ -81,7 +81,7 @@ public enum Bibliothek {
         )
     }
 
-    private static func text(_ kennung: AVMetadataIdentifier, in metadaten: [AVMetadataItem]) async -> String? {
+    static func text(_ kennung: AVMetadataIdentifier, in metadaten: [AVMetadataItem]) async -> String? {
         for eintrag in AVMetadataItem.metadataItems(from: metadaten, filteredByIdentifier: kennung) {
             if let wert = try? await eintrag.load(.stringValue)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !wert.isEmpty {
@@ -106,7 +106,7 @@ public enum Bibliothek {
         return nil
     }
 
-    private static func coverDaten(in metadaten: [AVMetadataItem]) async -> Data? {
+    static func coverDaten(in metadaten: [AVMetadataItem]) async -> Data? {
         for eintrag in AVMetadataItem.metadataItems(from: metadaten, filteredByIdentifier: .commonIdentifierArtwork) {
             if let daten = try? await eintrag.load(.dataValue), !daten.isEmpty {
                 return daten

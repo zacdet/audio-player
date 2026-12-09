@@ -15,7 +15,7 @@ still() { echo "-f lavfi -t $1 -i anullsrc=r=22050:cl=mono"; }
 genau=(-fflags +bitexact -flags:a +bitexact)
 
 rm -rf "$ziel"
-mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/Lose Dateien"
+mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/Lose Dateien" "$ziel/Musik/Doppelalbum"
 
 # Cover: einfarbiges PNG, 64×64.
 ff -f lavfi -i color=c=0xD9531E:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact "$tmp/cover.png"
@@ -80,6 +80,38 @@ ff $(still 2) -i "$tmp/cover.png" -map 0:a -map 1:v \
   -metadata album="Testalbum" -metadata track="1/2" -metadata date=2024 \
   -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" \
   -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$ziel/Musik/Testalbum/01 Erster Titel.mp3"
+
+# --- Musik: zweiter Titel desselben Albums, ohne Cover; der Künstler weicht vom Albumkünstler ab.
+# shellcheck disable=SC2046
+ff $(still 2) -map_metadata -1 -c:a libmp3lame -b:a 32k \
+  -metadata title="Zweiter Titel" -metadata artist="Gastsängerin" -metadata album_artist="Testband" \
+  -metadata album="Testalbum" -metadata track="2/2" -metadata disc="1/1" \
+  -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$ziel/Musik/Testalbum/02 Zweiter Titel.mp3"
+
+# --- Musik: M4A-Album über zwei CDs, Cover nur als cover.jpg im Ordner. Die Dateinamen sortieren
+# bewusst anders als CD- und Titelnummer, damit Tests sehen, dass die Tags die Reihenfolge bestimmen.
+doppel() { # <datei> <titel> <cd> <nummer>
+  # shellcheck disable=SC2046
+  ff $(still 1) -map_metadata -1 -c:a aac -b:a 24k \
+    -metadata title="$2" -metadata artist="Solistin" -metadata album_artist="Verschiedene" \
+    -metadata album="Doppelalbum" -metadata disc="$3/2" -metadata track="$4" \
+    "${genau[@]}" -f ipod "$ziel/Musik/Doppelalbum/$1"
+}
+doppel "a.m4a" "Drei" 2 1
+doppel "b.m4a" "Zwei" 1 2
+doppel "c.m4a" "Eins" 1 1
+# FLAC mit Vorbis-Kommentaren: Albumkünstler, CD- und Titelnummer stehen dort anders als in ID3 und MP4.
+# shellcheck disable=SC2046
+ff $(still 1) -map_metadata -1 -c:a flac \
+  -metadata title="Vier" -metadata artist="Solistin" -metadata album_artist="Verschiedene" \
+  -metadata album="Doppelalbum" -metadata disc="2/2" -metadata track="2" \
+  "${genau[@]}" "$ziel/Musik/Doppelalbum/d.flac"
+ff -f lavfi -i color=c=0x46607A:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact \
+  "$ziel/Musik/Doppelalbum/cover.jpg"
+
+# --- Musik: Ordnercover als folder.jpg für die Dateien ohne Tags.
+ff -f lavfi -i color=c=0x5B6B5A:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact \
+  "$ziel/Musik/Lose Dateien/folder.jpg"
 
 # --- Musik: MP3 ganz ohne Tags.
 # shellcheck disable=SC2046
