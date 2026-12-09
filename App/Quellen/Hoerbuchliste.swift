@@ -205,18 +205,13 @@ private struct Weiterhoeren: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Weiterhören: \(buch.name)")
-        .accessibilityValue("\(unterzeile(bei: position)), \(Int((anteil * 100).rounded(.down))) Prozent, noch \(Zeitangabe.dauer(buch.dauer - position))")
+        .accessibilityValue("\(unterzeile(bei: position)), \(Zeitangabe.prozent(anteil)) Prozent, noch \(Zeitangabe.dauer(buch.dauer - position))")
         .accessibilityAddTraits(.isButton)
     }
 
     /// „Theodor Fontane · Kapitel 14 von 36“; ohne Autor oder Kapitelmarken entfällt der Teil.
     private func unterzeile(bei position: TimeInterval) -> String {
-        var kapitel: String?
-        if buch.hatKapitelmarken, let aktuell = buch.kapitel(bei: position),
-           let index = buch.kapitel.firstIndex(of: aktuell) {
-            kapitel = "Kapitel \(index + 1) von \(buch.kapitel.count)"
-        }
-        return [buch.autor, kapitel].compactMap(\.self).joined(separator: " · ")
+        [buch.autor, Zeitangabe.kapitelangabe(position, in: buch)].compactMap(\.self).joined(separator: " · ")
     }
 }
 

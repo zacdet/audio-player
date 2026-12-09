@@ -60,7 +60,7 @@ public final class Abspielsteuerung {
 
     /// Nummer des aktuellen Kapitels, ab 1.
     public var kapitelnummer: Int? {
-        buch?.kapitelindex(bei: position).map { $0 + 1 }
+        buch?.kapitelnummer(bei: position)
     }
 
     /// Ob „Kapitel vor“ etwas tut.
@@ -153,10 +153,11 @@ public final class Abspielsteuerung {
 
     // MARK: - Lesezeichen
 
-    /// Setzt ein Lesezeichen an der aktuellen Stelle.
-    public func lesezeichenSetzen(notiz: String? = nil) {
+    /// Setzt ein Lesezeichen bei `stelle`, ohne Angabe an der aktuellen Stelle. Wer erst nach einer
+    /// Notiz fragt, merkt sich die Stelle vorher: Die Wiedergabe läuft beim Tippen weiter.
+    public func lesezeichenSetzen(bei stelle: TimeInterval? = nil, notiz: String? = nil) {
         guard let buch else { return }
-        daten.setzeLesezeichen(bei: position, notiz: notiz, erstellt: uhr.jetzt, für: buch)
+        daten.setzeLesezeichen(bei: stelle ?? position, notiz: notiz, erstellt: uhr.jetzt, für: buch)
     }
 
     /// Springt an die Stelle des Lesezeichens.

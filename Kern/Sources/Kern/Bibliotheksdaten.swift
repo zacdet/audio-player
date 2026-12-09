@@ -61,7 +61,7 @@ public final class Bibliotheksdaten {
         aendere(buch) { daten in
             daten.position = position
             if let zuletztGehoert { daten.zuletztGehoert = zuletztGehoert }
-            if buch.dauer > 0, position >= buch.dauer {
+            if buch.istAmEnde(bei: position) {
                 daten.status = .gehoert
             } else if zuletztGehoert != nil || position > 0 {
                 daten.status = .angefangen
@@ -73,9 +73,13 @@ public final class Bibliotheksdaten {
 
     /// Der Status eines Buchs; ohne Daten neu.
     public func status(für buch: Buch) -> Buchstatus {
-        guard let daten = eintrag(für: buch.kennung) else { return .neu }
+        eintrag(für: buch.kennung).map { Self.status(von: $0, buch: buch) } ?? .neu
+    }
+
+    /// Gespeicherter Status; Daten von vor dem Status leiten ihn aus der Position ab.
+    private static func status(von daten: Buchdaten, buch: Buch) -> Buchstatus {
         if let status = daten.status { return status }
-        if buch.dauer > 0, daten.position >= buch.dauer { return .gehoert }
+        if buch.istAmEnde(bei: daten.position) { return .gehoert }
         return daten.position > 0 || daten.zuletztGehoert != nil ? .angefangen : .neu
     }
 
@@ -91,7 +95,7 @@ public final class Bibliotheksdaten {
             case .gehoert:
                 daten.position = buch.dauer
             case .angefangen:
-                if daten.position >= buch.dauer { daten.position = 0 }
+                if buch.istAmEnde(bei: daten.position) { daten.position = 0 }
             }
         }
     }
@@ -113,9 +117,13 @@ public final class Bibliotheksdaten {
     // MARK: - Weiterhören
 
     /// Das Buch aus `buecher`, das zuletzt lief und angefangen ist; gehörte und neue zählen nicht.
+    /// Liest den Speicher einmal, nicht je Buch.
     public func weiterhoeren(aus buecher: [Buch]) -> Buch? {
+        let alle = alleEintraege()
         let kandidaten = buecher.compactMap { buch -> (Buch, Date)? in
-            guard status(für: buch) == .angefangen, let zuletzt = zuletztGehoert(buch) else { return nil }
+            guard let daten = Self.eintrag(für: buch.kennung, in: alle),
+                  Self.status(von: daten, buch: buch) == .angefangen,
+                  let zuletzt = daten.zuletztGehoert else { return nil }
             return (buch, zuletzt)
         }
         return kandidaten.max { $0.1 < $1.1 }?.0
@@ -153,8 +161,18 @@ public final class Bibliotheksdaten {
     }
 
     private func eintrag(für kennung: Buchkennung) -> Buchdaten? {
+        Self.eintrag(für: kennung, in: alleEintraege())
+    }
+
+    /// Alle Einträge; registriert die Ansicht, die hier liest, für spätere Änderungen.
+    private func alleEintraege() -> [Buchdaten] {
         _ = stand
-        let passende = speicher.alleBuchdaten().filter { $0.kennung.passt(zu: kennung) }
+        return speicher.alleBuchdaten()
+    }
+
+    /// Der Eintrag, dessen Kennung passt; bei mehreren der mit der nächsten Länge.
+    private static func eintrag(für kennung: Buchkennung, in eintraege: [Buchdaten]) -> Buchdaten? {
+        let passende = eintraege.filter { $0.kennung.passt(zu: kennung) }
         return passende.min { abs($0.kennung.dauer - kennung.dauer) < abs($1.kennung.dauer - kennung.dauer) }
     }
 }

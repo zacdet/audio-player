@@ -105,13 +105,8 @@ struct StatusTests {
 
     @Test("Status übersteht einen Neustart mit SwiftData")
     func neustart() throws {
-        let ablage = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KernTests-\(UUID().uuidString).store")
-        defer {
-            for endung in ["", "-shm", "-wal"] {
-                try? FileManager.default.removeItem(atPath: ablage.path + endung)
-            }
-        }
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
         let vorher = Abspielsteuerung(
             engine: engine, daten: Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage)), uhr: uhr
         )

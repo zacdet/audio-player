@@ -320,11 +320,10 @@ private struct Kapitelbalken: View {
 
 extension Abspielsteuerung {
     /// Gehörter Anteil des Buchs in ganzen Prozent, abgerundet.
-    var prozentGehoert: Int { Int((anteilGehoert * 100).rounded(.down)) }
+    var prozentGehoert: Int { Zeitangabe.prozent(anteilGehoert) }
 
     /// „Kapitel 12 von 38“; ohne Kapitelmarken nichts.
     var kapitelangabe: String? {
-        guard let buch, buch.hatKapitelmarken, let kapitelnummer else { return nil }
-        return "Kapitel \(kapitelnummer) von \(buch.kapitel.count)"
+        buch.flatMap { Zeitangabe.kapitelangabe(position, in: $0) }
     }
 }

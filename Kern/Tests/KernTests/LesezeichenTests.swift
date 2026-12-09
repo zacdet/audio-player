@@ -107,13 +107,8 @@ struct LesezeichenErkennungTests {
 
     @Test("Lesezeichen überstehen einen Neustart mit SwiftData, auch nach Löschen")
     func neustartMitSwiftData() throws {
-        let ablage = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KernTests-\(UUID().uuidString).store")
-        defer {
-            for endung in ["", "-shm", "-wal"] {
-                try? FileManager.default.removeItem(atPath: ablage.path + endung)
-            }
-        }
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
         let effi = Buch(url: URL(fileURLWithPath: "/tmp/e.m4b"), pfad: "e.m4b", originalname: "Effi Briest", dauer: 36_000)
         let am = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -130,5 +125,26 @@ struct LesezeichenErkennungTests {
         #expect(lesezeichen.map(\.notiz) == [nil, "Strand"])
         #expect(lesezeichen.map(\.erstellt) == [am, am])
         #expect(nachher.position(für: effi) == 900)
+    }
+}
+
+/// Testpunkt 2: Die Stelle zählt, an der man das Lesezeichen angefangen hat zu setzen.
+@MainActor
+@Suite("Lesezeichen: Stelle beim Öffnen")
+struct LesezeichenStelleTests {
+    @Test("Läuft die Wiedergabe beim Notiz-Tippen weiter, gilt die Stelle vom Öffnen")
+    func stelleVomOeffnen() {
+        let engine = FakeEngine()
+        let daten = Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let effi = Buch(url: URL(fileURLWithPath: "/tmp/e.m4b"), pfad: "e.m4b", originalname: "Effi Briest", dauer: 600)
+        steuerung.abspielen(effi)
+        engine.laeuftBis(120)
+        let stelle = steuerung.position
+        engine.laeuftBis(140)
+
+        steuerung.lesezeichenSetzen(bei: stelle, notiz: "Crampas")
+
+        #expect(daten.lesezeichen(für: effi).map(\.position) == [120])
     }
 }

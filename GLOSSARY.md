@@ -36,6 +36,18 @@ _Avoid_: Track, Titel
 Wie schnell ein Buch abgespielt wird, von 0,5× bis 3,0×; die Tonhöhe bleibt gleich. Jedes Buch merkt sein eigenes Tempo, Musik spielt immer mit 1,0×.
 _Avoid_: Geschwindigkeit, Rate
 
+**Lesezeichen**:
+Eine gemerkte Stelle in einem Buch, optional mit Notiz. Ein Tipp darauf springt dorthin.
+_Avoid_: Markierung, Bookmark
+
+**Status**:
+Wie weit ein Buch gehört ist: neu, angefangen oder gehört. Die App setzt ihn beim Hören selbst; du kannst ihn im „…“-Menü des Buchs ändern.
+_Avoid_: Fortschritt (das ist der gehörte Anteil)
+
+**Weiterhören**:
+Das Buch, das zuletzt lief und angefangen ist, oben in der Hörbuchliste.
+_Avoid_: Zuletzt gehört, Fortsetzen
+
 **Serie**:
 Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe. Jeder Unterordner in `Hörbücher/`, der Bücher enthält, ist eine Serie.
 _Avoid_: Reihe, Sammlung

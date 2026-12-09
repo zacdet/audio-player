@@ -43,7 +43,7 @@ extension Bibliotheksdaten {
     /// Wie der Status in Listen steht: „Neu“, „12 %“ oder „Gehört“.
     func statusangabe(_ buch: Buch) -> String {
         switch status(für: buch) {
-        case .angefangen: "\(Int((anteilGehoert(buch) * 100).rounded(.down))) %"
+        case .angefangen: "\(Zeitangabe.prozent(anteilGehoert(buch))) %"
         case let status: status.bezeichnung
         }
     }

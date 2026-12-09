@@ -27,8 +27,8 @@ enum Zeitangabe {
     /// Eine Stelle im Buch: `Kapitel 9 · 12:40` (Zeit im Kapitel), ohne Kapitelmarken `1:12:40`.
     static func stelle(_ position: TimeInterval, in buch: Buch) -> String {
         guard buch.hatKapitelmarken, let kapitel = buch.kapitel(bei: position),
-              let index = buch.kapitel.firstIndex(of: kapitel) else { return uhr(position) }
-        return "Kapitel \(index + 1) · \(uhr(position - kapitel.beginn))"
+              let nummer = buch.kapitelnummer(bei: position) else { return uhr(position) }
+        return "Kapitel \(nummer) · \(uhr(position - kapitel.beginn))"
     }
 
     /// `heute`, `gestern`, `3. Dez.`; aus einem anderen Jahr mit Jahr.
@@ -40,5 +40,16 @@ enum Zeitangabe {
         var format = Date.FormatStyle(locale: Locale(identifier: "de_DE")).day().month(.abbreviated)
         if !kalender.isDate(datum, equalTo: jetzt, toGranularity: .year) { format = format.year() }
         return datum.formatted(format)
+    }
+
+    /// „Kapitel 12 von 38“; ohne Kapitelmarken nichts.
+    static func kapitelangabe(_ position: TimeInterval, in buch: Buch) -> String? {
+        guard buch.hatKapitelmarken, let nummer = buch.kapitelnummer(bei: position) else { return nil }
+        return "Kapitel \(nummer) von \(buch.kapitel.count)"
+    }
+
+    /// Anteil 0…1 in ganzen Prozent, abgerundet.
+    static func prozent(_ anteil: Double) -> Int {
+        Int((anteil * 100).rounded(.down))
     }
 }
