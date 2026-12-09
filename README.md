@@ -81,4 +81,12 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 
 - Name der App
 
+## Entwickeln
+
+- `bash pruefe.sh`: Tests des Kern-Pakets (`swift test`) und Build der App für den iOS-Simulator.
+- Xcode-Projekt: Quelle ist `project.yml`; nach Änderungen `xcodegen generate`. Das erzeugte
+  `AudioPlayer.xcodeproj` liegt im Repo, damit Xcode allein reicht.
+- Test-Fixtures: `bash scripts/fixtures/erzeuge.sh` (braucht ffmpeg und python3) schreibt kleine
+  stille Audiodateien nach `Kern/Tests/KernTests/Fixtures/Quellordner/`.
+
 Tickets: GitHub Issues in `zacdet/audio-player`.
