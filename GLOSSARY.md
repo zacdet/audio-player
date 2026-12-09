@@ -1,0 +1,49 @@
+# Audio-Player
+
+Eine App zum Hören eigener Audiodateien: Musik und Hörbücher, je mit eigenen Regeln.
+
+## Language
+
+**Modus**:
+Musik oder Hörbücher. Immer ist genau ein Modus aktiv, und alles, was die App zeigt, gehört zu ihm.
+_Avoid_: Bereich, Tab, Medium
+
+**Quellordner**:
+Der Ordner, dessen Inhalt einem Modus gehört: `Musik/` oder `Hörbücher/`. Wo eine Datei liegt, entscheidet, ob sie Musik oder Hörbuch ist.
+_Avoid_: Bibliotheksordner, Library
+
+**Import**:
+Eine Datei aus einem anderen Ort in einen Quellordner kopieren.
+_Avoid_: Hinzufügen, Upload
+
+**Korrektur**:
+Eine Angabe, die du in der App änderst (Titel, Serie, …) und die über den Angaben der Datei steht. Die Datei selbst bleibt unverändert.
+_Avoid_: Override, Bearbeitung
+
+**Buch**:
+Ein Hörbuch als Ganzes. Jede einzelne Audiodatei im Quellordner `Hörbücher/` ist genau ein Buch.
+_Avoid_: Hörbuch-Datei, Album
+
+**Name**:
+Wie ein Buch heißt: aus dem Titel-Tag der Datei, sonst aus dem bereinigten Dateinamen, oder aus deiner Korrektur. Der **Originalname** ist der Name ohne Korrektur.
+_Avoid_: Buchtitel, Titel (für Bücher)
+
+**Kapitel**:
+Ein Abschnitt eines Buches, festgelegt durch die Kapitelmarken der Datei. Ein Buch ohne Kapitelmarken ist ein einziges Kapitel.
+_Avoid_: Track, Titel
+
+**Serie**:
+Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe. Jeder Unterordner in `Hörbücher/`, der Bücher enthält, ist eine Serie.
+_Avoid_: Reihe, Sammlung
+
+**Titel**:
+Ein einzelnes Musikstück.
+_Avoid_: Song, Track
+
+**Playlist**:
+Eine Folge von Titeln in der App, selbst angelegt, einmalig aus einer `.m3u`-Datei importiert oder automatisch aus der Bewertung gebildet.
+_Avoid_: Wiedergabeliste, Mix
+
+**Bewertung**:
+„Gefällt mir“ oder „Gefällt mir nicht“ für einen Titel; ohne Bewertung ist ein Titel neutral.
+_Avoid_: Like, Rating, Sterne
