@@ -60,6 +60,18 @@ ff $(still 2) -c:a aac -b:a 24k -metadata title="Die lose Folge" -metadata artis
   "${genau[@]}" -f ipod "$lose"
 python3 -I "$hier/freeform.py" "$lose" com.pilabor.tone SERIES="Die Tagreihe" PART=1
 
+# --- Hörbuch als MP3 ohne Titel-Tag, mit YouTube-ID im Dateinamen und eingebettetem Cover:
+# Name kommt aus dem Dateinamen ohne „[…]“-ID.
+# shellcheck disable=SC2046
+ff $(still 2) -i "$tmp/cover.png" -map 0:a -map 1:v \
+  -c:a libmp3lame -b:a 32k -c:v png -disposition:v attached_pic -map_metadata -1 \
+  -metadata artist="Erika Muster" -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" \
+  -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$ziel/Hörbücher/Ohne Titel [aBcDeFgHiJ0].mp3"
+
+# --- Hörbuch als OGG (Opus): spielt iOS nicht ab, muss als „nicht abspielbar“ erscheinen.
+# shellcheck disable=SC2046
+ff $(still 2) -ar 48000 -c:a libopus -b:a 16k "${genau[@]}" "$ziel/Hörbücher/Kaputt.ogg"
+
 # --- Musik: MP3 mit Album-Tags und eingebettetem Cover.
 # shellcheck disable=SC2046
 ff $(still 2) -i "$tmp/cover.png" -map 0:a -map 1:v \

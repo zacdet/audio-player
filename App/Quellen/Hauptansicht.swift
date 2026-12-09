@@ -3,30 +3,65 @@ import SwiftUI
 
 /// Oben steht der aktive Modus als Titel („Musik ⌄“); ein Tipp darauf wechselt zum anderen Modus.
 struct Hauptansicht: View {
+    let steuerung: Abspielsteuerung
+
     @State private var modus: Modus = .musik
+    @State private var buecher: [Buch] = []
+    @State private var playerOffen = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView(
-                "Noch nichts da",
-                systemImage: symbol,
-                description: Text("Lege Dateien in der Dateien-App in den Ordner „\(modus.bezeichnung)“.")
-            )
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    ModusUmschalter(modus: $modus)
+            inhalt
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        ModusUmschalter(modus: $modus)
+                    }
                 }
-            }
+        }
+        .sheet(isPresented: $playerOffen) {
+            HoerbuchPlayer(steuerung: steuerung)
+        }
+        // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue und
+        // gelöschte Dateien erkennen.
+        .task(id: Einlesegrund(phase: phase, modus: modus)) {
+            guard phase == .active, modus == .hoerbuecher else { return }
+            await einlesen()
         }
     }
 
-    private var symbol: String {
+    @ViewBuilder
+    private var inhalt: some View {
         switch modus {
-        case .musik: "music.note"
-        case .hoerbuecher: "books.vertical"
+        case .hoerbuecher:
+            Hoerbuchliste(buecher: buecher) { buch in
+                steuerung.abspielen(buch)
+                playerOffen = true
+            }
+            .refreshable { await einlesen() }
+        case .musik:
+            ContentUnavailableView(
+                "Noch nichts da",
+                systemImage: "music.note",
+                description: Text("Lege Dateien in der Dateien-App in den Ordner „Musik“.")
+            )
         }
     }
+
+    private func einlesen() async {
+        let ordner = Quellordner.url(für: .hoerbuecher, in: .documentsDirectory)
+        do {
+            buecher = try await Bibliothek.buecher(in: ordner)
+        } catch {
+            print("Hörbücher konnten nicht eingelesen werden: \(error)")
+        }
+    }
+}
+
+private struct Einlesegrund: Equatable {
+    let phase: ScenePhase
+    let modus: Modus
 }
 
 struct ModusUmschalter: View {
@@ -50,9 +85,20 @@ struct ModusUmschalter: View {
 }
 
 #Preview("Hell") {
-    Hauptansicht()
+    Hauptansicht(steuerung: Abspielsteuerung(engine: VorschauEngine(), daten: Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())))
 }
 
 #Preview("Dunkel") {
-    Hauptansicht().preferredColorScheme(.dark)
+    Hauptansicht(steuerung: Abspielsteuerung(engine: VorschauEngine(), daten: Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())))
+        .preferredColorScheme(.dark)
+}
+
+/// Spielt nichts; nur für Vorschauen.
+private final class VorschauEngine: AudioEngine {
+    var beiFortschritt: ((TimeInterval) -> Void)?
+    var beiEnde: (() -> Void)?
+    func laden(_ url: URL, ab position: TimeInterval) {}
+    func abspielen() {}
+    func pausieren() {}
+    func spulen(zu position: TimeInterval) {}
 }
