@@ -3,12 +3,12 @@ import Kern
 import SwiftUI
 
 /// Der Musik-Player nach Mockup (Seite „Player“): oben das Album, Cover, Titel und Künstler, Balken
-/// zum Spulen im Titel, Zurück, Play/Pause, Weiter; unten links das Ausgabegerät. Bewertung, Zu
-/// Playlist, Shuffle, Wiederholen und „Als Nächstes“ kommen mit späteren Tickets; für Shuffle und
-/// Wiederholen bleibt der Platz neben den Tasten frei, damit die Mitte nicht springt.
+/// zum Spulen im Titel, Shuffle, Zurück, Play/Pause, Weiter, Wiederholen; unten links das
+/// Ausgabegerät, rechts „Als Nächstes“. Bewertung und Zu Playlist kommen mit späteren Tickets.
 struct MusikPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
+    @State private var alsNaechstesOffen = false
     /// Wie weit der Player nach unten gezogen ist; ab `schliessweg` schließt er beim Loslassen.
     @State private var zug: CGFloat = 0
     private static let schliessweg: CGFloat = 120
@@ -40,8 +40,24 @@ struct MusikPlayer: View {
                     Ausgabeknopf()
                         .frame(width: 44, height: 44)
                     Spacer()
+                    Button {
+                        alsNaechstesOffen = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(alsNaechstesText)
+                            Image(systemName: "list.bullet")
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityHint("Zeigt, was als Nächstes läuft")
                 }
                 .padding(.bottom, 8)
+                .sheet(isPresented: $alsNaechstesOffen) {
+                    AlsNaechstes(steuerung: steuerung)
+                        .presentationDragIndicator(.visible)
+                }
             }
             .padding(.horizontal, 28)
             .padding(.top, 8)
@@ -95,8 +111,16 @@ struct MusikPlayer: View {
 
     private var knoepfe: some View {
         HStack {
-            // Platz für Shuffle (Ticket 09).
-            Color.clear.frame(width: 44, height: 44)
+            Button {
+                steuerung.shuffleUmschalten()
+            } label: {
+                Image(systemName: "shuffle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(steuerung.shuffle ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Zufallswiedergabe")
+            .accessibilityValue(steuerung.shuffle ? "an" : "aus")
             Spacer(minLength: 0)
             Button {
                 steuerung.vorigerTitel()
@@ -125,10 +149,32 @@ struct MusikPlayer: View {
             }
             .accessibilityLabel("Nächster Titel")
             Spacer(minLength: 0)
-            // Platz für Wiederholen (Ticket 09).
-            Color.clear.frame(width: 44, height: 44)
+            Button {
+                steuerung.wiederholenUmschalten()
+            } label: {
+                Image(systemName: steuerung.wiederholen == .einer ? "repeat.1" : "repeat")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(steuerung.wiederholen == .aus ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Wiederholen")
+            .accessibilityValue(wiederholenText)
         }
         .foregroundStyle(.primary)
+    }
+
+    private var wiederholenText: String {
+        switch steuerung.wiederholen {
+        case .aus: "aus"
+        case .alle: "alle"
+        case .einer: "einer"
+        }
+    }
+
+    /// „Als Nächstes · 4 Titel“ nach Mockup; ohne Warteschlange nur „Als Nächstes“.
+    private var alsNaechstesText: String {
+        let anzahl = steuerung.warteschlange.count
+        return anzahl == 0 ? "Als Nächstes" : "Als Nächstes · \(anzahl) Titel"
     }
 }
 

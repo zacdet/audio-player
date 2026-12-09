@@ -72,6 +72,24 @@ _Avoid_: Interpret, Artist
 Eine Folge von Titeln in der App, selbst angelegt, einmalig aus einer `.m3u`-Datei importiert oder automatisch aus der Bewertung gebildet.
 _Avoid_: Wiedergabeliste, Mix
 
+**Folge**:
+Die Titel, die nacheinander laufen, etwa ein Album oder alle Titel einer Liste ab dem gewählten; bei
+Shuffle gemischt.
+_Avoid_: Kontext, Wiedergabeliste
+
+**Als Nächstes**:
+Die Warteschlange: von Hand angehängte Titel (Wischen nach rechts), die nach dem laufenden Titel und
+vor dem Rest der Folge spielen. Sie lässt sich umsortieren und leeren; ein gespielter Titel fällt heraus.
+_Avoid_: Queue, Up Next
+
+**Shuffle**:
+Die Folge läuft gemischt, jeder Titel einmal; der laufende Titel bleibt beim Einschalten, wo er ist.
+_Avoid_: Zufallsmodus
+
+**Wiederholen**:
+Aus, alle (nach dem letzten Titel der Folge wieder der erste) oder einer (der laufende Titel von vorn).
+_Avoid_: Repeat, Schleife
+
 **Bewertung**:
 „Gefällt mir“ oder „Gefällt mir nicht“ für einen Titel; ohne Bewertung ist ein Titel neutral.
 _Avoid_: Like, Rating, Sterne

@@ -68,6 +68,10 @@ final class AVEngine: AudioEngine {
     }
 
     func vormerken(_ url: URL?) {
+        // Läuft die Vormerkung schon, ist ihr Ende aber noch nicht gemeldet (die Meldung kommt
+        // verzögert), darf sie nicht aus der Warteschlange fallen. Nach `beiWechsel` merkt die
+        // Steuerung ohnehin neu vor.
+        if let vorgemerkt, vorgemerkt === player.currentItem { return }
         if let vorgemerkt { player.remove(vorgemerkt) }
         vorgemerkt = url.map(Self.eintrag)
         // Ans Ende der Warteschlange: Beim Wechsel kann der ausgespielte Eintrag noch darin stehen.
