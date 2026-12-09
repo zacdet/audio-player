@@ -8,6 +8,10 @@ Eine App zum Hören eigener Audiodateien: Musik und Hörbücher, je mit eigenen 
 Musik oder Hörbücher. Immer ist genau ein Modus aktiv, und alles, was die App zeigt, gehört zu ihm.
 _Avoid_: Bereich, Tab, Medium
 
+**Mini-Player**:
+Die Leiste unten mit dem, was gerade läuft, auch aus dem anderen Modus; läuft nichts, das zuletzt Gespielte des aktiven Modus. Ein Tipp darauf öffnet den Player.
+_Avoid_: Wiedergabeleiste, Now Playing
+
 **Quellordner**:
 Der Ordner, dessen Inhalt einem Modus gehört: `Musik/` oder `Hörbücher/`. Wo eine Datei liegt, entscheidet, ob sie Musik oder Hörbuch ist.
 _Avoid_: Bibliotheksordner, Library

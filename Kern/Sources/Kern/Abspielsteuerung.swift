@@ -1,9 +1,11 @@
 import Foundation
 import Observation
 
-/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück) und liefert den
-/// Zustand der Wiedergabe. Geladen ist ein Buch oder ein Titel, nie beides. Merkt Position, Tempo und
-/// den Zeitpunkt der letzten Wiedergabe je Buch in den Bibliotheksdaten; Musik merkt nichts.
+/// Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Moduswechsel) und
+/// liefert den Zustand der Wiedergabe samt Mini-Player-Inhalt. Geladen ist ein Buch oder ein Titel, nie
+/// beides; das zuletzt Gespielte des anderen Modus bleibt für den Mini-Player gemerkt. Merkt Position,
+/// Tempo und den Zeitpunkt der letzten Wiedergabe je Buch und den letzten Modus in den
+/// Bibliotheksdaten; Musik merkt sich ihre Stelle nur, solange die App läuft.
 @MainActor
 @Observable
 public final class Abspielsteuerung {
