@@ -95,7 +95,10 @@ struct Hauptansicht: View {
         let ordner = Quellordner.url(für: modus, in: .documentsDirectory)
         do {
             switch modus {
-            case .hoerbuecher: buecher = try await Bibliothek.buecher(in: ordner)
+            case .hoerbuecher:
+                buecher = try await Bibliothek.buecher(in: ordner)
+                // Nach einem Neustart zeigt der Mini-Player das zuletzt gehörte Buch.
+                if let weiter = steuerung.daten.weiterhoeren(aus: buecher) { steuerung.zuletztGespielt(weiter) }
             case .musik: musik = try await Bibliothek.musik(in: ordner)
             }
         } catch {

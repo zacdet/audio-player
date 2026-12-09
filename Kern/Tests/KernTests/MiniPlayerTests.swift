@@ -117,7 +117,8 @@ struct MiniPlayerTests {
         steuerung.pausieren()
         steuerung.wechsleModus(zu: .hoerbuecher)
         #expect(steuerung.miniPlayer?.inhalt == .buch(effi))
-        steuerung.abspielen(.buch(effi))
+        steuerung.laden(.buch(effi))
+        steuerung.abspielenOderPausieren()
 
         #expect(steuerung.buch == effi)
         #expect(steuerung.position == 100)
@@ -143,7 +144,8 @@ struct MiniPlayerTests {
         steuerung.wechsleModus(zu: .musik)
         #expect(steuerung.miniPlayer?.inhalt == .titel(album[1]))
         #expect(steuerung.miniPlayer?.position == 30)
-        steuerung.abspielen(.titel(album[1]))
+        steuerung.laden(.titel(album[1]))
+        steuerung.abspielenOderPausieren()
 
         #expect(steuerung.titel == album[1])
         #expect(steuerung.folge == album)
@@ -185,6 +187,66 @@ struct MiniPlayerTests {
         #expect(engine.ladevorgaenge == vorher)
         #expect(steuerung.spielt)
         #expect(steuerung.position == 30)
+    }
+
+    @Test("Nach dem Neueinlesen findet der Mini-Player die gemerkte Musik über den Pfad wieder")
+    func musikNachNeueinlesen() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(album, ab: 1)
+        engine.laeuftBis(30)
+        steuerung.abspielen(effi)
+        steuerung.pausieren()
+        let neuEingelesen = Titel(
+            url: album[1].url, pfad: album[1].pfad, name: "Zwei", kuenstler: "Band", album: "Album",
+            titelnummer: 2, dauer: 200, hatEingebettetesCover: true
+        )
+
+        steuerung.laden(.titel(neuEingelesen))
+
+        #expect(steuerung.position == 30)
+        #expect(steuerung.folge == album)
+    }
+
+    @Test("Ein Titel mit demselben Pfad wie der geladene lädt nicht neu")
+    func ladenGeladenerTitelNeuEingelesen() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.abspielen(album, ab: 1)
+        engine.laeuftBis(30)
+        let vorher = engine.ladevorgaenge
+        let neuEingelesen = Titel(
+            url: album[1].url, pfad: album[1].pfad, name: "Zwei", kuenstler: "Band", album: "Album",
+            titelnummer: 2, dauer: 200, hatEingebettetesCover: true
+        )
+
+        steuerung.laden(.titel(neuEingelesen))
+
+        #expect(engine.ladevorgaenge == vorher)
+        #expect(steuerung.position == 30)
+    }
+
+    @Test("Nach einem Neustart zeigt der Mini-Player im Modus Hörbücher das zuletzt gehörte Buch")
+    func buchNachNeustart() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        steuerung.wechsleModus(zu: .hoerbuecher)
+
+        steuerung.zuletztGespielt(effi)
+
+        #expect(steuerung.miniPlayer?.inhalt == .buch(effi))
+        #expect(steuerung.buch == nil, "gezeigt, nicht geladen")
+        #expect(engine.geladen == nil)
+    }
+
+    @Test("Das zuletzt gehörte Buch nach dem Neustart verdrängt nichts, was in dieser Sitzung lief")
+    func buchNachNeustartVerdraengtNichts() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        let anderes = Buch(url: URL(fileURLWithPath: "/tmp/Anderes.m4b"), pfad: "Anderes.m4b", originalname: "Anderes", dauer: 300)
+        steuerung.wechsleModus(zu: .hoerbuecher)
+        steuerung.abspielen(anderes)
+        steuerung.pausieren()
+
+        steuerung.zuletztGespielt(effi)
+
+        #expect(steuerung.miniPlayer?.inhalt == .buch(anderes))
     }
 
     @Test("Ohne je etwas gespielt zu haben, zeigt der Mini-Player nichts")

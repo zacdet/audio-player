@@ -44,14 +44,7 @@ struct Suchansicht: View {
             Albumansicht(album: album, steuerung: steuerung, abspielen: abspielenTitel, zufaellig: zufaellig)
         }
         .navigationDestination(for: Kuenstler.self) { kuenstler in
-            List(kuenstler.alben) { album in
-                NavigationLink(value: album) {
-                    Albumzeile(album: album, unterzeile: album.kuenstler)
-                }
-            }
-            .listStyle(.plain)
-            .navigationTitle(kuenstler.name)
-            .navigationBarTitleDisplayMode(.inline)
+            Kuenstleransicht(kuenstler: kuenstler)
         }
     }
 

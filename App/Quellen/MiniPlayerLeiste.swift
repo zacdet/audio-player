@@ -67,10 +67,12 @@ struct MiniPlayerLeiste: View {
     }
 
     /// Ein Knopf wirkt auf den gezeigten Inhalt: Ist er nicht geladen (zuletzt Gespieltes aus dem
-    /// aktiven Modus), wird er erst an seiner Stelle geladen.
+    /// aktiven Modus), wird er erst an seiner Stelle geladen. Lässt er sich nicht laden, tut der Knopf
+    /// nichts, statt auf etwas anderes zu wirken.
     private func knopf(_ symbol: String, _ beschriftung: String, aktion: @escaping () -> Void) -> some View {
         Button {
             steuerung.laden(mini.inhalt)
+            guard steuerung.geladen?.modus == mini.inhalt.modus else { return }
             aktion()
         } label: {
             Image(systemName: symbol)
@@ -91,12 +93,7 @@ struct MiniPlayerLeiste: View {
         }
     }
 
-    private var name: String {
-        switch mini.inhalt {
-        case let .buch(buch): buch.name
-        case let .titel(titel): titel.name
-        }
-    }
+    private var name: String { mini.inhalt.name }
 
     /// Buch: „Kapitel 14 von 36 · noch 4 h 12 min“; Titel: „Künstler · Album“.
     private var unterzeile: String {
@@ -109,12 +106,5 @@ struct MiniPlayerLeiste: View {
         }
     }
 
-    private var anteil: Double {
-        let dauer = switch mini.inhalt {
-        case let .buch(buch): buch.dauer
-        case let .titel(titel): titel.dauer
-        }
-        guard dauer > 0 else { return 0 }
-        return min(max(mini.position / dauer, 0), 1)
-    }
+    private var anteil: Double { mini.inhalt.anteil(bei: mini.position) }
 }

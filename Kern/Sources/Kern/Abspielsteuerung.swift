@@ -133,29 +133,29 @@ public final class Abspielsteuerung {
         fortsetzen()
     }
 
-    /// Spielt den Inhalt; Musik aus dem Mini-Player setzt beim gemerkten Titel und an der gemerkten
-    /// Stelle fort.
-    public func abspielen(_ inhalt: Abspielinhalt) {
-        laden(inhalt)
-        if geladen == inhalt { fortsetzen() }
-    }
-
     /// Lädt den Inhalt pausiert an seiner Stelle, ohne etwas zu starten; das bisher Geladene hält an
-    /// und merkt seine Stelle. Ist er schon geladen, bleibt alles, wie es ist.
+    /// und merkt seine Stelle. Musik setzt beim gemerkten Titel und an der gemerkten Stelle fort. Ist
+    /// der Inhalt schon geladen (Buch: gleiche Kennung, Titel: gleicher Pfad), bleibt alles, wie es ist.
     public func laden(_ inhalt: Abspielinhalt) {
-        guard geladen != inhalt else { return }
         switch inhalt {
         case let .buch(buch):
             guard buch.abspielbar else { return }
             buchLaden(buch)
         case let .titel(titel):
-            guard titel.abspielbar else { return }
-            if let musik = geparkteMusik, musik.titel == titel {
+            guard titel.abspielbar, self.titel?.id != titel.id else { return }
+            if let musik = geparkteMusik, musik.titel.id == titel.id {
                 titelLaden(musik.folge, stelle: musik.stelle, ab: musik.position)
             } else {
                 titelLaden([titel], stelle: 0)
             }
         }
+    }
+
+    /// Nach einem Neustart: Das zuletzt gehörte Buch erscheint im Mini-Player, ohne geladen zu werden.
+    /// Kennt die Steuerung schon ein Buch aus dieser Sitzung, bleibt es dabei.
+    public func zuletztGespielt(_ buch: Buch) {
+        guard self.buch == nil, geparktesBuch == nil else { return }
+        geparktesBuch = buch
     }
 
     /// Lädt `buch` pausiert an seiner gemerkten Position; ist es schon geladen, bleibt es, wie es ist.
