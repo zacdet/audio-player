@@ -3,7 +3,9 @@ import Foundation
 /// Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe.
 public struct Serie: Sendable, Hashable, Identifiable {
     public let name: String
-    /// In Lesereihenfolge: `PART`-Tag, sonst Nummer am Anfang des Dateinamens, sonst natürlich sortiert.
+    /// In Lesereihenfolge: zuerst die Bände in deiner Reihenfolge (`Buchkorrektur.teil`), dahinter
+    /// die übrigen nach `PART`-Tag, sonst Nummer am Anfang des Dateinamens, sonst natürlich sortiert.
+    /// So bleibt ein später hinzugekommener Band hinter deiner Reihenfolge.
     public let buecher: [Buch]
 
     public init(name: String, buecher: [Buch]) {
@@ -13,9 +15,16 @@ public struct Serie: Sendable, Hashable, Identifiable {
 
     public var id: String { name }
 
-    /// Bücher mit Nummer kommen vor Büchern ohne; gleiche Nummern und Bücher ohne Nummer stehen
-    /// in natürlicher Folge der Dateinamen („2“ vor „10“).
+    /// Bände in deiner Reihenfolge kommen vor allen anderen; danach Bücher mit Nummer vor Büchern
+    /// ohne; gleiche Nummern und Bücher ohne Nummer stehen in natürlicher Folge der Dateinamen
+    /// („2“ vor „10“).
     static func liegtVor(_ a: Buch, _ b: Buch) -> Bool {
+        switch (a.korrektur.teil, b.korrektur.teil) {
+        case let (x?, y?) where x != y: return x < y
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: break
+        }
         switch (nummer(von: a), nummer(von: b)) {
         case let (x?, y?) where x != y: return x < y
         case (.some, nil): return true
@@ -24,6 +33,7 @@ public struct Serie: Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Nummer aus der Datei: `PART`-Tag, sonst Nummer am Anfang des Dateinamens.
     private static func nummer(von buch: Buch) -> Double? {
         if let teil = buch.teilAusTag, let zahl = fuehrendeZahl(in: teil) { return zahl }
         return fuehrendeZahl(in: dateiname(buch))

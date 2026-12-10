@@ -322,6 +322,16 @@ public final class Abspielsteuerung {
         engine.spulen(zu: position)
     }
 
+    // MARK: - Korrekturen
+
+    /// Benennt ein Buch in der App um (`Bibliotheksdaten.benenne`). Ist es geladen oder steht es im
+    /// Mini-Player, zeigen Player, Mini-Player und Sperrbildschirm danach den neuen Namen.
+    public func benenne(_ buch: Buch, um name: String) {
+        daten.benenne(buch, um: name)
+        if let geladen = self.buch, geladen.kennung == buch.kennung { self.buch = daten.korrigiert(geladen) }
+        if let geparkt = geparktesBuch, geparkt.kennung == buch.kennung { geparktesBuch = daten.korrigiert(geparkt) }
+    }
+
     // MARK: - Tempo
 
     /// Wie lange das Buch ab der Position beim aktuellen Tempo noch dauert.

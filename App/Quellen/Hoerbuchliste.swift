@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Die Bücher im Quellordner `Hörbücher/`: oben „Weiterhören“, darunter Serien und Bücher ohne
 /// Serie, nach Name. Ein Tipp auf ein Buch öffnet den Hörbuch-Player, ein Tipp auf eine Serie die
-/// Serienansicht; langes Drücken auf ein Buch öffnet sein „…“-Menü.
+/// Serienansicht; langes Drücken auf ein Buch öffnet sein „…“-Menü. `buecher` kommen mit Korrekturen.
 struct Hoerbuchliste: View {
     let buecher: [Buch]
     let steuerung: Abspielsteuerung
@@ -44,19 +44,37 @@ struct Hoerbuchliste: View {
             }
             .listStyle(.plain)
             .navigationDestination(for: Serie.self) { serie in
-                Serienansicht(serie: serie, steuerung: steuerung, abspielen: abspielen)
+                Serienansicht(name: serie.name, buecher: buecher, steuerung: steuerung, abspielen: abspielen)
             }
         }
     }
 }
 
-/// Die Bände einer Serie in Lesereihenfolge.
+/// Die Bände einer Serie in Lesereihenfolge. „Bearbeiten“ ändert die Reihenfolge per Ziehen; sie
+/// gilt als deine Korrektur. Die Serie wird bei jeder Änderung aus den Büchern neu gebildet, damit
+/// Umbenennen, Umsortieren und Entfernen sofort sichtbar sind.
 struct Serienansicht: View {
-    let serie: Serie
+    let name: String
+    /// Alle Bücher der Bibliothek.
+    let buecher: [Buch]
     let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void
 
+    @State private var bearbeiten: EditMode = .inactive
+
     var body: some View {
+        let serie = Bibliothek.serien(aus: steuerung.daten.korrigiert(buecher)).first { $0.name == name }
+        if let serie {
+            inhalt(serie)
+        } else {
+            // Das letzte Buch wurde aus der Serie genommen.
+            ContentUnavailableView("Keine Bände mehr", systemImage: "books.vertical")
+                .navigationTitle(name)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func inhalt(_ serie: Serie) -> some View {
         List {
             Section {
                 VStack(spacing: 12) {
@@ -74,10 +92,16 @@ struct Serienansicht: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .listRowSeparator(.hidden)
+                .moveDisabled(true)
             }
             Section {
                 ForEach(serie.buecher) { buch in
                     Buchzeile(buch: buch, steuerung: steuerung, abspielen: abspielen)
+                }
+                .onMove { quelle, ziel in
+                    var neu = serie.buecher
+                    neu.move(fromOffsets: quelle, toOffset: ziel)
+                    steuerung.daten.ordne(baende: neu)
                 }
             } header: {
                 Listenkopf(text: "Bände")
@@ -86,6 +110,17 @@ struct Serienansicht: View {
         .listStyle(.plain)
         .navigationTitle(serie.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if serie.buecher.count > 1 || bearbeiten.isEditing {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // Eigener Knopf statt `EditButton`, damit er deutsch beschriftet ist.
+                    Button(bearbeiten.isEditing ? "Fertig" : "Bearbeiten") {
+                        withAnimation { bearbeiten = bearbeiten.isEditing ? .inactive : .active }
+                    }
+                }
+            }
+        }
+        .environment(\.editMode, $bearbeiten)
     }
 }
 

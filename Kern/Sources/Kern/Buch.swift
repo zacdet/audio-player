@@ -19,11 +19,13 @@ public struct Buch: Sendable, Hashable, Identifiable {
     public let serieAusTag: String?
     /// Freiform-Tag `PART` der Datei, so wie er dort steht (z. B. „2“ oder „1.5“).
     public let teilAusTag: String?
+    /// Was du in der App korrigiert hast; kommt aus den Bibliotheksdaten (`Bibliotheksdaten.korrigiert`).
+    public var korrektur: Buchkorrektur
 
     public init(
         url: URL, pfad: String, originalname: String, autor: String? = nil, dauer: TimeInterval,
         hatCover: Bool = false, abspielbar: Bool = true, kapitel: [Kapitel]? = nil,
-        serieAusTag: String? = nil, teilAusTag: String? = nil
+        serieAusTag: String? = nil, teilAusTag: String? = nil, korrektur: Buchkorrektur = .keine
     ) {
         self.url = url
         self.pfad = pfad
@@ -34,6 +36,7 @@ public struct Buch: Sendable, Hashable, Identifiable {
         self.abspielbar = abspielbar
         self.serieAusTag = serieAusTag
         self.teilAusTag = teilAusTag
+        self.korrektur = korrektur
         // Marken ohne Länge (gleicher Start wie die nächste) wären nie das aktuelle Kapitel und
         // würden „Kapitel zurück“ festhalten.
         let mitLaenge = (kapitel ?? []).filter { $0.dauer > 0 }
@@ -46,12 +49,17 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
     public var id: String { pfad }
 
-    /// Wie das Buch in der App heißt. Korrekturen kommen mit einem späteren Ticket.
-    public var name: String { originalname }
+    /// Wie das Buch in der App heißt: deine Korrektur, sonst der Originalname.
+    public var name: String { korrektur.name ?? originalname }
 
-    /// Die Serie ohne Korrektur: `SERIES`-Tag, sonst der Ordner, in dem die Datei direkt liegt.
-    /// Bücher direkt im Quellordner haben ohne Tag keine Serie.
+    /// Die Serie: deine Korrektur, sonst `SERIES`-Tag, sonst der Ordner, in dem die Datei direkt liegt.
+    /// Bücher direkt im Quellordner haben ohne Tag und Korrektur keine Serie.
     public var serienname: String? {
+        switch korrektur.serie {
+        case .keine: return nil
+        case let .serie(name): return name
+        case nil: break
+        }
         if let serieAusTag { return serieAusTag }
         let ordner = (pfad as NSString).deletingLastPathComponent
         return ordner.isEmpty ? nil : (ordner as NSString).lastPathComponent

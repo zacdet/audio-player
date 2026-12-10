@@ -13,10 +13,12 @@ public struct Buchdaten: Sendable, Hashable {
     public var lesezeichen: [Lesezeichen]
     /// nil bei Daten von vor dem Status; dann leitet `Bibliotheksdaten` ihn aus der Position ab.
     public var status: Buchstatus?
+    /// Was du in der App am Buch korrigiert hast.
+    public var korrektur: Buchkorrektur
 
     public init(
         kennung: Buchkennung, position: TimeInterval = 0, tempo: Double = 1, zuletztGehoert: Date? = nil,
-        lesezeichen: [Lesezeichen] = [], status: Buchstatus? = nil
+        lesezeichen: [Lesezeichen] = [], status: Buchstatus? = nil, korrektur: Buchkorrektur = .keine
     ) {
         self.kennung = kennung
         self.position = position
@@ -24,6 +26,7 @@ public struct Buchdaten: Sendable, Hashable {
         self.zuletztGehoert = zuletztGehoert
         self.lesezeichen = lesezeichen
         self.status = status
+        self.korrektur = korrektur
     }
 }
 
@@ -172,6 +175,62 @@ public final class Bibliotheksdaten {
 
     public func loesche(_ lesezeichen: Lesezeichen, für buch: Buch) {
         aendere(buch) { $0.lesezeichen.removeAll { $0.id == lesezeichen.id } }
+    }
+
+    // MARK: - Korrekturen
+
+    /// `buch` mit deiner heutigen Korrektur; ohne Korrektur so, wie die Datei es sagt.
+    public func korrigiert(_ buch: Buch) -> Buch {
+        korrigiert([buch])[0]
+    }
+
+    /// Die Bücher mit deinen heutigen Korrekturen, in derselben Reihenfolge. Liest den Speicher einmal.
+    public func korrigiert(_ buecher: [Buch]) -> [Buch] {
+        let alle = alleEintraege()
+        return buecher.map { buch in
+            var neu = buch
+            neu.korrektur = Self.eintrag(für: buch.kennung, in: alle)?.korrektur ?? .keine
+            return neu
+        }
+    }
+
+    /// Benennt das Buch in der App um. Ein leerer Name oder der Originalname hebt die Korrektur auf.
+    /// Die Kennung bleibt am Originalnamen, die Datei unverändert.
+    public func benenne(_ buch: Buch, um name: String) {
+        let text = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        aendere(buch) { $0.korrektur.name = text.isEmpty || text == buch.originalname ? nil : text }
+    }
+
+    /// Stellt das Buch ans Ende der Serie `name`; gibt es sie in `bibliothek` (den Büchern mit
+    /// Korrekturen) noch nicht, beginnt es eine neue. Die bisherige Reihenfolge der Serie wird dabei
+    /// als deine festgehalten, damit das Buch hinten bleibt.
+    public func fuegeHinzu(_ buch: Buch, zuSerie name: String, in bibliothek: [Buch]) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let andere = Bibliothek.serien(aus: bibliothek).first { $0.name == name }?.buecher
+            .filter { !$0.kennung.passt(zu: buch.kennung) } ?? []
+        for (stelle, band) in andere.enumerated() {
+            aendere(band) { $0.korrektur.teil = Double(stelle + 1) }
+        }
+        aendere(buch) {
+            $0.korrektur.serie = .serie(name)
+            $0.korrektur.teil = andere.isEmpty ? nil : Double(andere.count + 1)
+        }
+    }
+
+    /// Nimmt das Buch aus seiner Serie, auch wenn Tag oder Ordner eine nennen.
+    public func entferneAusSerie(_ buch: Buch) {
+        aendere(buch) {
+            $0.korrektur.serie = .keine
+            $0.korrektur.teil = nil
+        }
+    }
+
+    /// Hält `baende` (die Bände einer Serie, umsortiert) als deine Reihenfolge fest.
+    public func ordne(baende: [Buch]) {
+        for (stelle, band) in baende.enumerated() {
+            aendere(band) { $0.korrektur.teil = Double(stelle + 1) }
+        }
     }
 
     // MARK: - Bewertung

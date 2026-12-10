@@ -26,6 +26,9 @@ struct Hauptansicht: View {
 
     private var modus: Modus { steuerung.aktiverModus }
 
+    /// Die eingelesenen Bücher mit deinen heutigen Korrekturen; folgt jeder Korrektur sofort.
+    private var korrigierteBuecher: [Buch] { steuerung.daten.korrigiert(buecher) }
+
     var body: some View {
         NavigationStack {
             inhalt
@@ -62,6 +65,8 @@ struct Hauptansicht: View {
                     }
                 }
         }
+        // Umbenennen und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
+        .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
         .safeAreaInset(edge: .bottom) {
             if let mini = steuerung.miniPlayer {
                 MiniPlayerLeiste(mini: mini, steuerung: steuerung) {
@@ -117,7 +122,7 @@ struct Hauptansicht: View {
         .fullScreenCover(isPresented: $playerOffen) {
             switch steuerung.modus {
             case .musik: MusikPlayer(steuerung: steuerung)
-            case .hoerbuecher, nil: HoerbuchPlayer(steuerung: steuerung)
+            case .hoerbuecher, nil: HoerbuchPlayer(steuerung: steuerung, buecher: korrigierteBuecher)
             }
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue und
@@ -132,7 +137,7 @@ struct Hauptansicht: View {
     private var inhalt: some View {
         if sucht {
             Suchansicht(
-                modus: modus, buecher: buecher, musik: musik, steuerung: steuerung,
+                modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
                 abspielenBuch: buchAbspielen, abspielenTitel: titelAbspielen, zufaellig: zufaelligAbspielen
             ) {
                 sucht = false
@@ -140,7 +145,7 @@ struct Hauptansicht: View {
         } else {
             switch modus {
             case .hoerbuecher:
-                Hoerbuchliste(buecher: buecher, steuerung: steuerung, abspielen: buchAbspielen)
+                Hoerbuchliste(buecher: korrigierteBuecher, steuerung: steuerung, abspielen: buchAbspielen)
             case .musik:
                 Musikansicht(musik: musik, steuerung: steuerung, abspielen: titelAbspielen, zufaellig: zufaelligAbspielen)
             }
@@ -212,7 +217,9 @@ struct Hauptansicht: View {
             case .hoerbuecher:
                 buecher = try await Bibliothek.buecher(in: ordner)
                 // Nach einem Neustart zeigt der Mini-Player das zuletzt gehörte Buch.
-                if let weiter = steuerung.daten.weiterhoeren(aus: buecher) { steuerung.zuletztGespielt(weiter) }
+                if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
+                    steuerung.zuletztGespielt(steuerung.daten.korrigiert(weiter))
+                }
             case .musik: musik = try await Bibliothek.musik(in: ordner)
             }
         } catch {
