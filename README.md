@@ -1,6 +1,6 @@
-# Audio-Player
+# Lauscher
 
-iPhone-App für Musik und Hörbücher, später auch als Mac-App. Arbeitstitel, Name steht noch nicht fest.
+iPhone-App für Musik und Hörbücher, später auch als Mac-App.
 Begriffe: [GLOSSARY.md](GLOSSARY.md).
 
 ## Entscheidungen (Stand 2026-12-09)
