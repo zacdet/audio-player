@@ -22,6 +22,7 @@ struct Hauptansicht: View {
     @State private var importfehler: [String] = []
     /// Zählt abgeschlossene Importe; jede Änderung liest die Bibliothek sofort neu ein.
     @State private var importe = 0
+    @State private var miniPlayerHoehe: CGFloat = 0
     @Environment(\.scenePhase) private var phase
 
     private var modus: Modus { steuerung.aktiverModus }
@@ -32,6 +33,7 @@ struct Hauptansicht: View {
     var body: some View {
         NavigationStack {
             inhalt
+                .platzFuerMiniPlayer()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
@@ -67,12 +69,15 @@ struct Hauptansicht: View {
         }
         // Umbenennen und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
         .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
-        .safeAreaInset(edge: .bottom) {
+        .environment(\.miniPlayerHoehe, steuerung.miniPlayer == nil ? 0 : miniPlayerHoehe)
+        // Liegt über dem Stack; den Platz darunter halten die Ansichten selbst frei (`platzFuerMiniPlayer`).
+        .overlay(alignment: .bottom) {
             if let mini = steuerung.miniPlayer {
                 MiniPlayerLeiste(mini: mini, steuerung: steuerung) {
                     steuerung.laden(mini.inhalt)
                     playerOffen = true
                 }
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { miniPlayerHoehe = $0 }
             }
         }
         .sheet(isPresented: $einstellungenOffen) {
