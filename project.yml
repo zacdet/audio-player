@@ -40,6 +40,13 @@ targets:
         # Dokumente-Ordner (mit Musik/ und Hörbücher/) in der Dateien-App und im Finder zeigen.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # Audiodateien lassen sich an die App teilen bzw. „Öffnen in“ (Import, #15). `public.audio`
+        # umfasst auch M4B und FLAC.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.audio]
 schemes:
   AudioPlayer:
     build:

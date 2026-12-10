@@ -1,9 +1,11 @@
 import Kern
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus,
 /// ohne die Wiedergabe anzuhalten. Links das Zahnrad für die Einstellungen, rechts die Lupe für die
-/// Suche im aktiven Modus, unten der Mini-Player.
+/// Suche im aktiven Modus und „+“ für den Import, unten der Mini-Player. An die App geteilte Dateien
+/// („Öffnen in“) landen in derselben Abfrage „Musik oder Hörbuch?“ wie die über „+“ gewählten.
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
 
@@ -12,6 +14,11 @@ struct Hauptansicht: View {
     @State private var playerOffen = false
     @State private var sucht = false
     @State private var einstellungenOffen = false
+    @State private var dateiwahlOffen = false
+    @State private var importauftrag: Importauftrag?
+    @State private var importfehler: [String] = []
+    /// Zählt abgeschlossene Importe, damit die Bibliothek danach sofort neu eingelesen wird.
+    @State private var importe = 0
     @Environment(\.scenePhase) private var phase
 
     private var modus: Modus { steuerung.aktiverModus }
@@ -41,6 +48,14 @@ struct Hauptansicht: View {
                             }
                             .accessibilityLabel("Suchen")
                         }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                dateiwahlOffen = true
+                            } label: {
+                                Image(systemName: "plus")
+                            }
+                            .accessibilityLabel("Importieren")
+                        }
                     }
                 }
         }
@@ -55,6 +70,41 @@ struct Hauptansicht: View {
         .sheet(isPresented: $einstellungenOffen) {
             Einstellungen(daten: steuerung.daten)
         }
+        .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
+            if case .success(let dateien) = auswahl, !dateien.isEmpty { importAnfragen(dateien) }
+        }
+        .sheet(item: $importauftrag) { auftrag in
+            Importabfrage(auftrag: auftrag) { modus in
+                Task { await importieren(auftrag, nach: modus) }
+            }
+        }
+        .alert(
+            importfehler.count == 1 ? "Datei nicht importiert" : "\(importfehler.count) Dateien nicht importiert",
+            isPresented: Binding(get: { !importfehler.isEmpty }, set: { if !$0 { importfehler = [] } })
+        ) {
+            Button("OK") { importfehler = [] }
+        } message: {
+            Text(importfehler.joined(separator: "\n"))
+        }
+        // An die App geteilt oder in der Dateien-App mit „Öffnen in“ gewählt.
+        .onOpenURL { url in
+            guard url.isFileURL else { return }
+            importAnfragen([url])
+        }
+        #if DEBUG
+        // Nur für die Bildschirmprüfung im Simulator, dessen Dateiauswahl und Teilen sich nicht
+        // fernsteuern lassen: `-importDatei <Pfad im Dokumente-Ordner>` öffnet die Abfrage für diese
+        // Datei, mit `-importBestaetigen YES` wird sie gleich mit der Vorauswahl bestätigt.
+        .task {
+            guard let name = UserDefaults.standard.string(forKey: "importDatei") else { return }
+            let datei = URL.documentsDirectory.appendingPathComponent(name)
+            if UserDefaults.standard.bool(forKey: "importBestaetigen") {
+                await importieren(Importauftrag(dateien: [datei]), nach: Import.vorauswahl(für: [datei]))
+            } else {
+                importAnfragen([datei])
+            }
+        }
+        #endif
         .fullScreenCover(isPresented: $playerOffen) {
             switch steuerung.modus {
             case .musik: MusikPlayer(steuerung: steuerung)
@@ -63,7 +113,7 @@ struct Hauptansicht: View {
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue und
         // gelöschte Dateien erkennen.
-        .task(id: Einlesegrund(phase: phase, modus: modus)) {
+        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe)) {
             guard phase == .active else { return }
             await einlesen(modus)
         }
@@ -104,6 +154,32 @@ struct Hauptansicht: View {
         playerOffen = true
     }
 
+    /// Öffnet die Abfrage „Musik oder Hörbuch?“. Kommen weitere Dateien, solange sie offen ist (mehrere
+    /// Dateien geteilt), werden sie angehängt. Player und Einstellungen gehen zu, sonst erschiene die
+    /// Abfrage nicht.
+    private func importAnfragen(_ dateien: [URL]) {
+        if importauftrag != nil {
+            importauftrag?.dateien.append(contentsOf: dateien)
+            return
+        }
+        let verdeckt = playerOffen || einstellungenOffen
+        playerOffen = false
+        einstellungenOffen = false
+        Task {
+            // Erst wenn Player bzw. Einstellungen zu sind, lässt sich die Abfrage zeigen.
+            if verdeckt { try? await Task.sleep(for: .milliseconds(600)) }
+            importauftrag = Importauftrag(dateien: dateien)
+        }
+    }
+
+    /// Kopiert in den gewählten Quellordner, wechselt in dessen Modus und liest ihn sofort neu ein.
+    private func importieren(_ auftrag: Importauftrag, nach ziel: Modus) async {
+        importfehler = await auftrag.ausfuehren(nach: ziel)
+        steuerung.wechsleModus(zu: ziel)
+        sucht = false
+        importe += 1
+    }
+
     private func einlesen(_ modus: Modus) async {
         let ordner = Quellordner.url(für: modus, in: .documentsDirectory)
         do {
@@ -123,6 +199,7 @@ struct Hauptansicht: View {
 private struct Einlesegrund: Equatable {
     let phase: ScenePhase
     let modus: Modus
+    let importe: Int
 }
 
 struct ModusUmschalter: View {

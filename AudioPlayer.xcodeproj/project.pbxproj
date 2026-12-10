@@ -16,6 +16,7 @@
 		5E65EE6BF08677EA9AB696CB /* Suchansicht.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2352BA5D9C20E4107DBE30 /* Suchansicht.swift */; };
 		73BE96FC9D413F115FC9752D /* HoerbuchPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24E90E2F72F78661D46DDCC /* HoerbuchPlayer.swift */; };
 		85D73A7B3074095DE05B37E4 /* Sperrbildschirm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE49F06F1769D5F0C5FECA3 /* Sperrbildschirm.swift */; };
+		90962902FAB07874580E2D94 /* Importabfrage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED33D8608D12C79A03C9155 /* Importabfrage.swift */; };
 		9CB98ADC68B3F3265EC08D15 /* Musikansicht.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39517866574A149B70934BFF /* Musikansicht.swift */; };
 		A28BA27A99B7C88AD1EC2459 /* Zeitangabe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E0AF815845751F7FB6E8BB /* Zeitangabe.swift */; };
 		AB30ED62F4D2265A2633E195 /* Buchbalken.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDAFDD7FE53FE1B343DEB282 /* Buchbalken.swift */; };
@@ -45,6 +46,7 @@
 		7C8A9A80B133E17CE06E7AE6 /* Playlists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playlists.swift; sourceTree = "<group>"; };
 		7CCB6B25BF4F389608654AF5 /* Buchmenue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buchmenue.swift; sourceTree = "<group>"; };
 		7E034CCC9ABCF760DA23EFA8 /* Hauptansicht.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hauptansicht.swift; sourceTree = "<group>"; };
+		7ED33D8608D12C79A03C9155 /* Importabfrage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Importabfrage.swift; sourceTree = "<group>"; };
 		819FCF192872794C03AB8FC6 /* Einstellungen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Einstellungen.swift; sourceTree = "<group>"; };
 		9585F42CBFD68E4CB5E24408 /* Lesezeichenliste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lesezeichenliste.swift; sourceTree = "<group>"; };
 		9AE43D9858FB59DA82C91DF2 /* AudioPlayerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayerApp.swift; sourceTree = "<group>"; };
@@ -102,6 +104,7 @@
 				7E034CCC9ABCF760DA23EFA8 /* Hauptansicht.swift */,
 				B810BE938909FB107E9817DE /* Hoerbuchliste.swift */,
 				E24E90E2F72F78661D46DDCC /* HoerbuchPlayer.swift */,
+				7ED33D8608D12C79A03C9155 /* Importabfrage.swift */,
 				069EEF7F947797211EC11A8A /* Kapitelliste.swift */,
 				9585F42CBFD68E4CB5E24408 /* Lesezeichenliste.swift */,
 				5AA152D05A17A837C6C2014C /* MiniPlayerLeiste.swift */,
@@ -224,6 +227,7 @@
 				EC2A84445A0374C76B9F29E6 /* Hauptansicht.swift in Sources */,
 				73BE96FC9D413F115FC9752D /* HoerbuchPlayer.swift in Sources */,
 				B489A7F545B8A3F914512200 /* Hoerbuchliste.swift in Sources */,
+				90962902FAB07874580E2D94 /* Importabfrage.swift in Sources */,
 				272A843A11D05CDEF7FFB626 /* Kapitelliste.swift in Sources */,
 				ABD5B45A1DD26DBA00E9D481 /* Lesezeichenliste.swift in Sources */,
 				2EEB82A29FB1C5356088EA74 /* MiniPlayerLeiste.swift in Sources */,
