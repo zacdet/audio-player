@@ -30,8 +30,8 @@ struct Buchmenue: View {
                 Button("Umbenennen", systemImage: "pencil") { buchaktion(.umbenennen(buch)) }
                 Button("Zur Serie hinzufügen…", systemImage: "books.vertical") { buchaktion(.zurSerie(buch)) }
             }
-            if let serie = buch.serienname {
-                Button("Aus „\(serie)“ entfernen", systemImage: "minus.circle") {
+            if buch.serienname != nil {
+                Button("Aus Serie entfernen", systemImage: "minus.circle") {
                     steuerung.daten.entferneAusSerie(buch)
                 }
             }
@@ -86,7 +86,9 @@ private struct Buchaktionen: ViewModifier {
                 isPresented: Binding(get: { umbenennen != nil }, set: { if !$0 { umbenennen = nil } }),
                 presenting: umbenennen
             ) { buch in
+                // Buchnamen sind Eigennamen: keine Autokorrektur.
                 TextField("Name", text: $name)
+                    .autocorrectionDisabled()
                 Button("Abbrechen", role: .cancel) {}
                 Button("Sichern") { steuerung.benenne(buch, um: name) }
             } message: { buch in
