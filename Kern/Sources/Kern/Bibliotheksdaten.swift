@@ -37,6 +37,8 @@ public protocol BuchdatenSpeicher: AnyObject {
     func alleBuchdaten() -> [Buchdaten]
     /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
     func speichere(_ daten: Buchdaten, statt alt: Buchkennung?)
+    /// Entfernt den Eintrag mit genau dieser Kennung samt Lesezeichen.
+    func loescheBuchdaten(_ kennung: Buchkennung)
     /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
     func letzterModus() -> Modus?
     func speichere(letzterModus: Modus)
@@ -46,6 +48,8 @@ public protocol BuchdatenSpeicher: AnyObject {
     func alleTiteldaten() -> [Titeldaten]
     /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
     func speichere(_ daten: Titeldaten, statt alt: Titelkennung?)
+    /// Entfernt den Eintrag mit genau dieser Kennung.
+    func loescheTiteldaten(_ kennung: Titelkennung)
     func allePlaylists() -> [Playlist]
     /// Ersetzt die Playlist mit derselben `id` oder legt sie an.
     func speichere(_ playlist: Playlist)
@@ -431,6 +435,37 @@ public final class Bibliotheksdaten {
         stand += 1
     }
 
+    // MARK: - Löschen
+
+    /// Vergisst alles, was die App zum Buch merkt: Fortschritt, Tempo, Status, Lesezeichen,
+    /// Korrekturen. Bleibt eine andere Datei mit passender Kennung (`bleibende`), gehören die Daten
+    /// auch ihr und bleiben stehen.
+    func vergiss(_ buch: Buch, bleibende: [Buch]) {
+        guard !bleibende.contains(where: { $0.kennung.passt(zu: buch.kennung) }),
+              let alt = eintrag(für: buch.kennung) else { return }
+        speicher.loescheBuchdaten(alt.kennung)
+        stand += 1
+    }
+
+    /// Vergisst, was die App zu den Titeln merkt: Bewertung und Einträge in Playlists (die Playlists
+    /// selbst bleiben). Titel, zu denen eine Datei in `bleibende` passt, bleiben unberührt.
+    func vergiss(_ titel: [Titel], bleibende: [Titel]) {
+        let weg = titel.map(\.kennung).filter { kennung in
+            !bleibende.contains { $0.kennung.passt(zu: kennung) }
+        }
+        guard !weg.isEmpty else { return }
+        let trifft = { (kennung: Titelkennung) in weg.contains { $0.passt(zu: kennung) } }
+        for eintrag in speicher.alleTiteldaten() where trifft(eintrag.kennung) {
+            speicher.loescheTiteldaten(eintrag.kennung)
+        }
+        for playlist in speicher.allePlaylists() where playlist.eintraege.contains(where: { trifft($0.kennung) }) {
+            var neu = playlist
+            neu.eintraege.removeAll { trifft($0.kennung) }
+            speicher.speichere(neu)
+        }
+        stand += 1
+    }
+
     private func eintrag(für kennung: Buchkennung) -> Buchdaten? {
         Self.eintrag(für: kennung, in: alleEintraege())
     }
@@ -475,6 +510,10 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
         }
     }
 
+    public func loescheBuchdaten(_ kennung: Buchkennung) {
+        eintraege.removeAll { $0.kennung == kennung }
+    }
+
     public func alleTiteldaten() -> [Titeldaten] { titeleintraege }
 
     public func speichere(_ daten: Titeldaten, statt alt: Titelkennung?) {
@@ -483,6 +522,10 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
         } else {
             titeleintraege.append(daten)
         }
+    }
+
+    public func loescheTiteldaten(_ kennung: Titelkennung) {
+        titeleintraege.removeAll { $0.kennung == kennung }
     }
 
     public func allePlaylists() -> [Playlist] { playlisteintraege }

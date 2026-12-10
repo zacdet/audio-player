@@ -10,6 +10,9 @@ public protocol AudioEngine: AnyObject {
     /// aktuelle Datei, läuft die vorgemerkte ohne Lücke weiter, und statt `beiEnde` kommt `beiWechsel`:
     /// Die Steuerung lädt sie dann nicht noch einmal.
     func vormerken(_ url: URL?)
+    /// Hält an und gibt die Datei frei (etwa weil sie gelöscht wird); danach ist nichts geladen und
+    /// nichts vorgemerkt.
+    func entladen()
     func abspielen()
     func pausieren()
     func spulen(zu position: TimeInterval)

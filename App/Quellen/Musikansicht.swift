@@ -59,11 +59,11 @@ struct Musikansicht: View {
                 }
             }
             .navigationDestination(for: Album.self) { album in
-                Albumansicht(album: album, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
+                Albumansicht(album: album, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
                     .platzFuerMiniPlayer()
             }
             .navigationDestination(for: Kuenstler.self) { kuenstler in
-                Kuenstleransicht(kuenstler: kuenstler)
+                Kuenstleransicht(kuenstler: kuenstler, musik: musik)
                     .platzFuerMiniPlayer()
             }
             .navigationDestination(for: Bewertung.self) { bewertung in
@@ -107,18 +107,28 @@ private struct Chips: View {
     }
 }
 
-/// Die Alben eines Künstlers im Raster.
+/// Die Alben eines Künstlers im Raster, aus der heutigen Bibliothek: Gelöschte Alben verschwinden
+/// sofort; ist keins mehr da, geht es zurück.
 struct Kuenstleransicht: View {
     let kuenstler: Kuenstler
+    let musik: Musikbibliothek
+    @Environment(\.dismiss) private var schliessen
 
     var body: some View {
-        ScrollView {
-            Albenraster(alben: kuenstler.alben)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
+        if let aktuell = musik.kuenstler.first(where: { $0.id == kuenstler.id }) {
+            ScrollView {
+                Albenraster(alben: aktuell.alben)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+            }
+            .navigationTitle(aktuell.name)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView("Keine Alben mehr", systemImage: "music.mic")
+                .navigationTitle(kuenstler.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .onAppear { schliessen() }
         }
-        .navigationTitle(kuenstler.name)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -146,6 +156,7 @@ private struct Albenraster: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
+                .contextMenu { Loeschknopf(auftrag: .album(album)) }
             }
         }
     }
@@ -188,17 +199,31 @@ private struct Kuenstlerliste: View {
 }
 
 /// Ein Album nach Mockup „Albumansicht“: Cover, Name, Künstler, Umfang, „Abspielen“ und „Zufällig“,
-/// darunter die Titel in Albumreihenfolge.
+/// darunter die Titel in Albumreihenfolge. Oben rechts „…“ mit „Album löschen“. Das Album kommt aus
+/// der heutigen Bibliothek: Gelöschte Titel verschwinden sofort; ist das Album weg, geht es zurück.
 struct Albumansicht: View {
     let album: Album
+    let musik: Musikbibliothek
     let steuerung: Abspielsteuerung
     let abspielen: (_ titel: [Titel], _ ab: Int?) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
+    @Environment(\.dismiss) private var schliessen
 
     /// Abstand der Zeilen vom Rand, wie zuvor in der `ScrollView`.
     private static let rand = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
 
     var body: some View {
+        if let aktuell = musik.alben.first(where: { $0.id == album.id }) {
+            inhalt(aktuell)
+        } else {
+            ContentUnavailableView("Album gelöscht", systemImage: "square.stack")
+                .navigationTitle(album.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .onAppear { schliessen() }
+        }
+    }
+
+    private func inhalt(_ album: Album) -> some View {
         // Eine `List`, damit Titel sich wischen lassen (`swipeActions` wirkt nur dort).
         List {
             Group {
@@ -212,7 +237,7 @@ struct Albumansicht: View {
                         Text(album.kuenstler)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Text(umfang)
+                        Text(umfang(album))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -241,10 +266,20 @@ struct Albumansicht: View {
         .listStyle(.plain)
         .navigationTitle(album.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Loeschknopf(auftrag: .album(album))
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .accessibilityLabel("Album-Menü")
+            }
+        }
     }
 
     /// „6 Titel · 22 min“
-    private var umfang: String {
+    private func umfang(_ album: Album) -> String {
         let anzahl = album.titel.count == 1 ? "1 Titel" : "\(album.titel.count) Titel"
         return "\(anzahl) · \(Zeitangabe.dauer(album.dauer))"
     }
@@ -289,6 +324,7 @@ struct AbspielenUndZufaellig: View {
 /// steht in der Akzentfarbe; nicht abspielbare und abgelehnte sind grau, nicht abspielbare lassen sich
 /// nicht wählen. Rechts steht ein kleines Symbol für die Bewertung. Nach rechts gewischt, hängt er sich
 /// an „Als Nächstes“ an, nach links gewischt öffnet er „Zu Playlist“; beides wirkt nur in einer `List`.
+/// Langes Drücken bietet „Löschen“ an.
 struct Titelzeile: View {
     enum Unterzeile { case keine, kuenstler, kuenstlerUndAlbum }
 
@@ -341,6 +377,8 @@ struct Titelzeile: View {
         .buttonStyle(.plain)
         .disabled(!titel.abspielbar)
         .accessibilityAddTraits(laeuft ? .isSelected : [])
+        // Auch nicht abspielbare Titel lassen sich löschen.
+        .contextMenu { Loeschknopf(auftrag: .titel(titel)) }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if titel.abspielbar {
                 Button {

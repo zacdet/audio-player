@@ -69,6 +69,8 @@ struct Hauptansicht: View {
         }
         // Umbenennen und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
         .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
+        // „Löschen“ aus den Kontextmenüs von Büchern, Titeln und Alben, auch in Serie, Album und Suche.
+        .loeschaktionen(steuerung: steuerung, buecher: buecher, musik: musik, geloescht: geloeschteAusblenden)
         .environment(\.miniPlayerHoehe, steuerung.miniPlayer == nil ? 0 : miniPlayerHoehe)
         // Liegt über dem Stack; den Platz darunter halten die Ansichten selbst frei (`platzFuerMiniPlayer`).
         .overlay(alignment: .bottom) {
@@ -215,6 +217,14 @@ struct Hauptansicht: View {
         importe += 1
     }
 
+    /// Nimmt Bücher und Titel, deren Datei fehlt, sofort aus der Bibliothek, ohne auf das nächste
+    /// Einlesen zu warten.
+    private func geloeschteAusblenden() {
+        let gibt = { (url: URL) in FileManager.default.fileExists(atPath: url.path) }
+        buecher.removeAll { !gibt($0.url) }
+        musik = Musikbibliothek(titel: musik.titel.filter { gibt($0.url) })
+    }
+
     /// „Bibliothek neu einlesen“ in den Einstellungen: beide Quellordner, nicht nur der aktive Modus.
     private func allesNeuEinlesen() async -> String {
         await einlesen(.hoerbuecher)
@@ -299,6 +309,7 @@ private final class VorschauEngine: AudioEngine {
     var beiWechsel: (() -> Void)?
     func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {}
     func vormerken(_ url: URL?) {}
+    func entladen() {}
     func abspielen() {}
     func pausieren() {}
     func spulen(zu position: TimeInterval) {}

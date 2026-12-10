@@ -39,6 +39,14 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         }
     }
 
+    public func loescheBuchdaten(_ kennung: Buchkennung) {
+        // Die Lesezeichen gehen über die Kaskade der Beziehung mit.
+        for eintrag in eintraege() where eintrag.buchdaten.kennung == kennung {
+            kontext.delete(eintrag)
+        }
+        sichern("Buchdaten")
+    }
+
     public func letzterModus() -> Modus? {
         einstellungen()?.letzterModus.flatMap(Modus.init(rawValue:))
     }
@@ -84,6 +92,14 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         } catch {
             print("Titeldaten konnten nicht gespeichert werden: \(error)")
         }
+    }
+
+    public func loescheTiteldaten(_ kennung: Titelkennung) {
+        for eintrag in titeleintraege() where eintrag.titeldaten.kennung == kennung {
+            kontext.delete(eintrag)
+        }
+        titelzwischenspeicher = nil
+        sichern("Titeldaten")
     }
 
     public func allePlaylists() -> [Playlist] {
