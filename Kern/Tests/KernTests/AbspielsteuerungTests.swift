@@ -324,6 +324,13 @@ final class FakeEngine: AudioEngine {
 
     func vormerken(_ url: URL?) { vorgemerkt = url }
 
+    func entladen() {
+        geladen = nil
+        vorgemerkt = nil
+        spielt = false
+        position = 0
+    }
+
     func abspielen() { spielt = true }
     func pausieren() { spielt = false }
     func spulen(zu position: TimeInterval) { self.position = position }

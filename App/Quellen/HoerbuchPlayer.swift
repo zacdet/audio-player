@@ -185,7 +185,7 @@ struct HoerbuchPlayer: View {
                 .accessibilityLabel("Player schließen")
                 Spacer()
                 Menu {
-                    Buchmenue(buch: buch, steuerung: steuerung)
+                    Buchmenue(buch: buch, steuerung: steuerung, mitLoeschen: false)
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.title3.weight(.semibold))

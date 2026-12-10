@@ -57,6 +57,11 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - **Darstellung:** Hell und Dunkel folgen dem System oder werden in den Einstellungen fest gewählt.
   Die Akzentfarbe ist dort wählbar: sechs Vorschläge und „+“ für eine eigene Farbe aus dem
   Farbwähler des Systems.
+- **Löschen:** Bücher (im „…“-Menü), einzelne Titel und ganze Alben (Kontextmenü, Albumansicht) lassen
+  sich nach einer Rückfrage löschen. Die Audiodatei verschwindet aus dem Quellordner, mit ihr Fortschritt,
+  Tempo, Lesezeichen, Bewertung, Korrekturen und die Einträge in Playlists und „Als Nächstes“; läuft sie
+  gerade, hält die Wiedergabe vorher an. Ein Album-Ordner, in dem danach nur Cover-Dateien liegen,
+  verschwindet mit; andere leere Ordner bleiben. Ganze Serien und Künstler lassen sich nicht löschen.
 - **Cover:** eingebettet, bei Musik sonst `cover.jpg`/`folder.jpg` im Ordner, sonst eine ruhige Farbfläche
   mit dem Titel. Beim Album-Cover hat das Ordnercover Vorrang: Eine Kompilation zeigt so ein gemeinsames
   Bild, und jeder Titel behält im Player sein eigenes.

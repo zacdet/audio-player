@@ -44,7 +44,7 @@ extension Bibliothek {
     // MARK: - Einlesen
 
     /// Dateinamen, die als Ordnercover gelten, ohne Groß-/Kleinschreibung.
-    private static let ordnercoverNamen: Set<String> = ["cover.jpg", "cover.jpeg", "folder.jpg", "folder.jpeg"]
+    static let ordnercoverNamen: Set<String> = ["cover.jpg", "cover.jpeg", "folder.jpg", "folder.jpeg"]
 
     private static func ordnercover(in ordner: URL) -> URL? {
         let inhalt = (try? FileManager.default.contentsOfDirectory(at: ordner, includingPropertiesForKeys: nil)) ?? []

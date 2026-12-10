@@ -3,11 +3,14 @@ import SwiftUI
 
 /// Inhalt des „…“-Menüs eines Buchs: in der Hörbuchliste über langes Drücken, im Player über „…“.
 /// Hier wird der Status von Hand gesetzt, das Buch umbenannt und einer Serie zugeordnet oder aus
-/// ihr genommen. Umbenennen und „Zur Serie hinzufügen…“ öffnen ihre Abfrage über `buchaktionen`
-/// der umgebenden Ansicht; ohne sie fehlen die beiden Einträge.
+/// ihr genommen; außerhalb des Players lässt es sich löschen. Umbenennen und „Zur Serie
+/// hinzufügen…“ öffnen ihre Abfrage über `buchaktionen` der umgebenden Ansicht; ohne sie fehlen die
+/// beiden Einträge.
 struct Buchmenue: View {
     let buch: Buch
     let steuerung: Abspielsteuerung
+    /// „Löschen“ steht in Liste, Serie und Suche, nicht im Player.
+    var mitLoeschen = true
     @Environment(\.buchaktion) private var buchaktion
 
     var body: some View {
@@ -35,6 +38,9 @@ struct Buchmenue: View {
                     steuerung.daten.entferneAusSerie(buch)
                 }
             }
+        }
+        if mitLoeschen {
+            Section { Loeschknopf(auftrag: .buch(buch)) }
         }
     }
 }

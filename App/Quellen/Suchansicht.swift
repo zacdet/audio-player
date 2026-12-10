@@ -41,11 +41,11 @@ struct Suchansicht: View {
         }
         .onAppear { fokus = true }
         .navigationDestination(for: Album.self) { album in
-            Albumansicht(album: album, steuerung: steuerung, abspielen: abspielenTitel, zufaellig: zufaellig)
+            Albumansicht(album: album, musik: musik, steuerung: steuerung, abspielen: abspielenTitel, zufaellig: zufaellig)
                 .platzFuerMiniPlayer()
         }
         .navigationDestination(for: Kuenstler.self) { kuenstler in
-            Kuenstleransicht(kuenstler: kuenstler)
+            Kuenstleransicht(kuenstler: kuenstler, musik: musik)
                 .platzFuerMiniPlayer()
         }
     }
@@ -84,6 +84,7 @@ struct Suchansicht: View {
                                 NavigationLink(value: album) {
                                     Albumzeile(album: album, unterzeile: album.kuenstler)
                                 }
+                                .contextMenu { Loeschknopf(auftrag: .album(album)) }
                             }
                         }
                     }

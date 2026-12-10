@@ -286,7 +286,12 @@ struct Buchzeile: View {
         }
         .disabled(!buch.abspielbar)
         .contextMenu {
-            if buch.abspielbar { Buchmenue(buch: buch, steuerung: steuerung) }
+            if buch.abspielbar {
+                Buchmenue(buch: buch, steuerung: steuerung)
+            } else {
+                // Nicht abspielbare Dateien lassen sich nur löschen.
+                Loeschknopf(auftrag: .buch(buch))
+            }
         }
     }
 

@@ -81,6 +81,14 @@ final class AVEngine: AudioEngine {
         player.actionAtItemEnd = vorgemerkt == nil ? .pause : .advance
     }
 
+    func entladen() {
+        player.pause()
+        player.removeAllItems()
+        vorgemerkt = nil
+        if let endeBeobachter { NotificationCenter.default.removeObserver(endeBeobachter) }
+        endeBeobachter = nil
+    }
+
     private static func eintrag(_ url: URL, als modus: Modus) -> AVPlayerItem {
         let eintrag = AVPlayerItem(url: url)
         // Tonhöhe bleibt bei jedem Tempo gleich; beide Verfahren decken 1/32× bis 32× ab. `.spectral`

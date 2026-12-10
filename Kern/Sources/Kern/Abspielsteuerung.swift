@@ -614,6 +614,71 @@ public final class Abspielsteuerung {
         if let titel { titelLaden(titel) }
     }
 
+    // MARK: - Löschen
+
+    /// Nimmt das Buch mit dieser Datei aus der Wiedergabe, ohne seine Stelle zu merken: Ist es geladen,
+    /// hält die Engine an und gibt die Datei frei. Im Mini-Player steht es danach nicht mehr.
+    func entferne(_ buch: Buch) {
+        if self.buch?.url == buch.url {
+            engine.entladen()
+            self.buch = nil
+            spielt = false
+            position = 0
+            gemerkt = nil
+            tempo = 1
+        }
+        if geparktesBuch?.url == buch.url { geparktesBuch = nil }
+    }
+
+    /// Nimmt die Titel mit diesen Dateien aus der Wiedergabe: aus „Als Nächstes“, aus der Folge und
+    /// aus dem Mini-Player. Ist einer davon geladen, hält die Engine an und gibt die Datei frei; die
+    /// Folge endet dann. Sonst läuft der Titel weiter, und vorgemerkt ist der nächste verbliebene.
+    func entferne(_ geloescht: [Titel]) {
+        let urls = Set(geloescht.map(\.url))
+        let weg = { (titel: Titel) in urls.contains(titel.url) }
+        warteschlange.removeAll { weg($0.titel) }
+        if let musik = geparkteMusik {
+            geparkteMusik = weg(musik.titel) ? nil : musik.ohne(weg)
+        }
+        guard let titel else { return }
+        if weg(titel) {
+            engine.entladen()
+            self.titel = nil
+            spielt = false
+            position = 0
+            quelle = []
+            reihenfolge = []
+            stelle = 0
+            ausWarteschlange = false
+            return
+        }
+        (quelle, reihenfolge, stelle) = Self.folge(quelle, reihenfolge, stelle, ohne: weg)
+        if quelle.isEmpty {
+            // Nur der Titel aus „Als Nächstes“ blieb: Er ist jetzt die ganze Folge.
+            quelle = [titel]
+            reihenfolge = [0]
+            stelle = 0
+            ausWarteschlange = false
+        }
+        vormerkungAktualisieren()
+    }
+
+    /// Die Folge ohne die Titel, für die `weg` gilt. Die Stelle zeigt danach auf denselben Titel; war
+    /// er selbst gelöscht, auf den verbliebenen davor, damit es mit dem danach weitergeht.
+    nonisolated fileprivate static func folge(
+        _ quelle: [Titel], _ reihenfolge: [Int], _ stelle: Int, ohne weg: (Titel) -> Bool
+    ) -> (quelle: [Titel], reihenfolge: [Int], stelle: Int) {
+        var neuerIndex: [Int: Int] = [:]
+        var neueQuelle: [Titel] = []
+        for (index, titel) in quelle.enumerated() where !weg(titel) {
+            neuerIndex[index] = neueQuelle.count
+            neueQuelle.append(titel)
+        }
+        let davor = reihenfolge.prefix(stelle).filter { neuerIndex[$0] != nil }.count
+        let bleibt = reihenfolge.indices.contains(stelle) && neuerIndex[reihenfolge[stelle]] != nil
+        return (neueQuelle, reihenfolge.compactMap { neuerIndex[$0] }, bleibt ? davor : max(davor - 1, 0))
+    }
+
     // MARK: - Meldungen der Engine
 
     /// Der vorgemerkte Titel läuft schon; nur der Zustand rückt nach. Vorgemerkt ist immer, was
@@ -661,6 +726,15 @@ private struct GeparkteMusik: Hashable {
     let ueberspringtNichts: Bool
     let titel: Titel
     let position: TimeInterval
+
+    /// Dieselbe Stelle, ohne die Titel, für die `weg` gilt; der geparkte Titel selbst bleibt.
+    func ohne(_ weg: (Titel) -> Bool) -> GeparkteMusik {
+        let neu = Abspielsteuerung.folge(quelle, reihenfolge, stelle, ohne: weg)
+        return GeparkteMusik(
+            quelle: neu.quelle, reihenfolge: neu.reihenfolge, stelle: neu.stelle, ausWarteschlange: ausWarteschlange,
+            ueberspringtNichts: ueberspringtNichts, titel: titel, position: position
+        )
+    }
 }
 
 extension Comparable {
