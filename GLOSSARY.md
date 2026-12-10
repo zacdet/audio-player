@@ -90,6 +90,13 @@ _Avoid_: Zufallsmodus
 Aus, alle (nach dem letzten Titel der Folge wieder der erste) oder einer (der laufende Titel von vorn).
 _Avoid_: Repeat, Schleife
 
+**Überblenden**:
+Beim Weiterspielen klingt der laufende Titel in seinen letzten Sekunden aus, während der nächste lauter
+wird; bei „Weiter“ oder „Zurück“ von Hand höchstens 2 s. Die Dauer (0–12 s, 0 = aus) steht in den
+Einstellungen. Nie zwischen direkt aufeinanderfolgenden Titeln desselben Albums (dort bleibt es
+lückenlos) und nie bei Hörbüchern.
+_Avoid_: Crossfade, Fade
+
 **Bewertung**:
 „Gefällt mir“ oder „Gefällt mir nicht“ für einen Titel; ohne Bewertung ist ein Titel neutral. Ein Titel
 mit „Gefällt mir nicht“ ist **abgelehnt**: Die Folge überspringt ihn bei Shuffle, beim Weiterspielen und

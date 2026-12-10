@@ -3,15 +3,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Die Einstellungen nach Mockup: „Darstellung“ mit Erscheinungsbild (System / Hell / Dunkel) und
-/// Akzentfarbe (sechs Vorschläge oder „+“ mit dem Farbwähler des Systems), eine kleine Vorschau und
-/// „Bibliothek“ mit „Playlist aus .m3u importieren“ und „Bibliothek neu einlesen“. Die Darstellung gilt
-/// sofort in der ganzen App (`DarstellungAnwenden`) und liegt in den Bibliotheksdaten.
+/// Akzentfarbe (sechs Vorschläge oder „+“ mit dem Farbwähler des Systems), eine kleine Vorschau,
+/// „Musik“ mit „Überblenden“ (0–12 s, #49) und „Bibliothek“ mit „Playlist aus .m3u importieren“ und
+/// „Bibliothek neu einlesen“. Die Darstellung gilt sofort in der ganzen App (`DarstellungAnwenden`);
+/// sie und das Überblenden liegen in den Bibliotheksdaten.
 ///
 /// Der m3u-Import liest die gewählte Datei einmalig, sucht ihre Titel in `Musik/` und legt eine normale
 /// Playlist an; Audiodateien werden nicht kopiert. Danach steht das Ergebnis darunter, mit den
 /// Einträgen, die nicht gefunden wurden.
 struct Einstellungen: View {
-    let daten: Bibliotheksdaten
+    let steuerung: Abspielsteuerung
     /// Liest beide Quellordner neu ein und sagt, was gefunden wurde.
     let neuEinlesen: () async -> String
     @Environment(\.dismiss) private var schliessen
@@ -22,6 +23,8 @@ struct Einstellungen: View {
     @State private var liestEin = false
     @State private var eingelesen: String?
     @State private var farbwaehlerOffen = false
+
+    private var daten: Bibliotheksdaten { steuerung.daten }
 
     #if DEBUG
     @MainActor private static var startimportErledigt = false
@@ -38,6 +41,13 @@ struct Einstellungen: View {
                 }
                 Section("Vorschau") {
                     Darstellungsvorschau(akzentfarbe: daten.akzentfarbe)
+                }
+                Section {
+                    ueberblenden
+                } header: {
+                    Text("Musik")
+                } footer: {
+                    Text("Nicht zwischen direkt aufeinanderfolgenden Titeln eines Albums und nie bei Hörbüchern.")
                 }
                 Section("Bibliothek") {
                     Button {
@@ -131,6 +141,33 @@ struct Einstellungen: View {
             Text(daten.erscheinungsbild.hinweis)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+
+    /// Schieberegler in ganzen Sekunden; 0 heißt aus. Die Wahl gilt sofort, auch für den nächsten Titel.
+    private var ueberblenden: some View {
+        let bereich = Bibliotheksdaten.ueberblendenBereich
+        let sekunden = Int(daten.ueberblenden)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Überblenden")
+                Spacer()
+                Text(sekunden == 0 ? "Aus" : "\(sekunden) s")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            Slider(
+                value: Binding(get: { daten.ueberblenden }, set: steuerung.setzeUeberblenden),
+                in: Double(bereich.lowerBound)...Double(bereich.upperBound), step: 1
+            ) {
+                Text("Überblenden")
+            } minimumValueLabel: {
+                Text("0")
+            } maximumValueLabel: {
+                Text("\(bereich.upperBound)")
+            }
+            .accessibilityValue(sekunden == 0 ? "Aus" : "\(sekunden) Sekunden")
         }
         .padding(.vertical, 6)
     }

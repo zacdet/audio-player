@@ -71,6 +71,15 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         sichern("Darstellung")
     }
 
+    public func ueberblenden() -> Int? {
+        einstellungen()?.ueberblenden
+    }
+
+    public func speichere(ueberblenden: Int) {
+        einstellungenOderNeu().ueberblenden = ueberblenden
+        sichern("Überblenden")
+    }
+
     public func alleTiteldaten() -> [Titeldaten] {
         if let titelzwischenspeicher { return titelzwischenspeicher }
         let alle = titeleintraege().map(\.titeldaten)
@@ -372,6 +381,8 @@ final class GespeicherteEinstellungen {
     var erscheinungsbild: String?
     /// Name des Vorschlags (`Akzentvorschlag.rawValue`) oder eigene Farbe als `#RRGGBB`; nil: Orange.
     var akzentfarbe: String?
+    /// Überblenden zwischen Musiktiteln in Sekunden; nil: aus.
+    var ueberblenden: Int?
 
     init() {}
 }

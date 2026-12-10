@@ -306,6 +306,10 @@ final class FakeEngine: AudioEngine {
     private(set) var position: TimeInterval = 0
     private(set) var tempo: Double = 1
     private(set) var vorgemerkt: URL?
+    /// Wie lange zur Vormerkung übergeblendet wird; 0: lückenlos.
+    private(set) var vorgemerktUeberblenden: TimeInterval = 0
+    /// Wie lange beim letzten `laden` die laufende Datei ausklingt.
+    private(set) var geladenUeberblenden: TimeInterval = 0
     /// Wie oft `laden` aufgerufen wurde.
     private(set) var ladevorgaenge = 0
     var beiFortschritt: ((TimeInterval) -> Void)?
@@ -313,16 +317,21 @@ final class FakeEngine: AudioEngine {
     var beiAnhalten: (() -> Void)?
     var beiWechsel: (() -> Void)?
 
-    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval, ueberblenden: TimeInterval) {
         geladen = url
         geladenerModus = modus
+        geladenUeberblenden = ueberblenden
         vorgemerkt = nil
+        vorgemerktUeberblenden = 0
         ladevorgaenge += 1
         self.position = position
         spielt = false
     }
 
-    func vormerken(_ url: URL?) { vorgemerkt = url }
+    func vormerken(_ url: URL?, ueberblenden: TimeInterval) {
+        vorgemerkt = url
+        vorgemerktUeberblenden = url == nil ? 0 : ueberblenden
+    }
 
     func entladen() {
         geladen = nil

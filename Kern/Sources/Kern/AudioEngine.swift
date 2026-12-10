@@ -5,11 +5,18 @@ import Foundation
 public protocol AudioEngine: AnyObject {
     /// Lädt `url` und steht danach pausiert bei `position`. Eine Vormerkung verfällt. `modus` sagt, ob
     /// Sprache oder Musik kommt; danach richtet sich, wie das Tempo die Tonhöhe hält.
-    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval)
+    ///
+    /// `ueberblenden` über 0: Die laufende Datei bricht nicht ab, sondern klingt über so viele Sekunden
+    /// aus; die neue setzt mit `abspielen` leise ein und wird in derselben Zeit lauter. Lief nichts,
+    /// gilt 0.
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval, ueberblenden: TimeInterval)
     /// Merkt `url` als nächste Datei vor (nil: keine); ersetzt eine frühere Vormerkung. Endet die
     /// aktuelle Datei, läuft die vorgemerkte ohne Lücke weiter, und statt `beiEnde` kommt `beiWechsel`:
     /// Die Steuerung lädt sie dann nicht noch einmal.
-    func vormerken(_ url: URL?)
+    ///
+    /// `ueberblenden` über 0: So viele Sekunden vor dem Ende setzt die vorgemerkte Datei ein, während
+    /// die aktuelle ausklingt; `beiWechsel` kommt, sobald die Überblendung beginnt. 0: lückenlos.
+    func vormerken(_ url: URL?, ueberblenden: TimeInterval)
     /// Hält an und gibt die Datei frei (etwa weil sie gelöscht wird); danach ist nichts geladen und
     /// nichts vorgemerkt.
     func entladen()
@@ -26,4 +33,16 @@ public protocol AudioEngine: AnyObject {
     var beiWechsel: (() -> Void)? { get set }
     /// Meldet, dass das System die Wiedergabe angehalten hat (Anruf, Kopfhörer abgezogen).
     var beiAnhalten: (() -> Void)? { get set }
+}
+
+extension AudioEngine {
+    /// Laden ohne Überblendung.
+    public func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {
+        laden(url, als: modus, ab: position, ueberblenden: 0)
+    }
+
+    /// Vormerken ohne Überblendung: lückenlos.
+    public func vormerken(_ url: URL?) {
+        vormerken(url, ueberblenden: 0)
+    }
 }

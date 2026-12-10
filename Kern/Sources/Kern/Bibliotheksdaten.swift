@@ -45,6 +45,9 @@ public protocol BuchdatenSpeicher: AnyObject {
     /// Erscheinungsbild und Akzentfarbe; `Darstellung.standard`, solange nichts gemerkt ist.
     func darstellung() -> Darstellung
     func speichere(darstellung: Darstellung)
+    /// Überblenden zwischen Musiktiteln in Sekunden; nil, solange nichts gewählt ist.
+    func ueberblenden() -> Int?
+    func speichere(ueberblenden: Int)
     func alleTiteldaten() -> [Titeldaten]
     /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
     func speichere(_ daten: Titeldaten, statt alt: Titelkennung?)
@@ -141,6 +144,25 @@ public final class Bibliotheksdaten {
         aenderung(&neu)
         guard neu != alt else { return }
         speicher.speichere(darstellung: neu)
+        stand += 1
+    }
+
+    // MARK: - Überblenden
+
+    /// Wählbare Dauer des Überblendens in Sekunden; 0 heißt aus.
+    public static let ueberblendenBereich: ClosedRange<Int> = 0...12
+
+    /// Wie viele Sekunden zwischen zwei Musiktiteln übergeblendet wird; 0 (Standard) heißt aus.
+    public var ueberblenden: TimeInterval {
+        _ = stand
+        return TimeInterval(speicher.ueberblenden() ?? 0)
+    }
+
+    /// Gerundet auf ganze Sekunden und begrenzt auf `ueberblendenBereich`.
+    public func setze(ueberblenden sekunden: TimeInterval) {
+        let neu = Int(sekunden.rounded()).begrenzt(auf: Self.ueberblendenBereich)
+        guard neu != speicher.ueberblenden() ?? 0 else { return }
+        speicher.speichere(ueberblenden: neu)
         stand += 1
     }
 
@@ -521,6 +543,7 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     private var playlisteintraege: [Playlist] = []
     private var modus: Modus?
     private var gemerkteDarstellung = Darstellung.standard
+    private var gemerktesUeberblenden: Int?
 
     public init() {}
 
@@ -529,6 +552,9 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
 
     public func darstellung() -> Darstellung { gemerkteDarstellung }
     public func speichere(darstellung: Darstellung) { gemerkteDarstellung = darstellung }
+
+    public func ueberblenden() -> Int? { gemerktesUeberblenden }
+    public func speichere(ueberblenden: Int) { gemerktesUeberblenden = ueberblenden }
 
     public func alleBuchdaten() -> [Buchdaten] { eintraege }
 
