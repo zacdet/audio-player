@@ -16,12 +16,15 @@ public struct Buchkorrektur: Sendable, Hashable {
         self.teil = teil
     }
 
+    /// Nichts korrigiert: Es gilt, was die Datei sagt.
     public static let keine = Buchkorrektur()
 }
 
 /// Wohin du ein Buch gestellt hast: in eine Serie oder ausdrücklich in keine, auch wenn Tag oder
 /// Ordner eine nennen.
 public enum Serienzuordnung: Sendable, Hashable {
+    /// Aus jeder Serie genommen.
     case keine
+    /// In die Serie mit diesem Namen gestellt.
     case serie(String)
 }

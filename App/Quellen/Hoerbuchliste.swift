@@ -101,7 +101,7 @@ struct Serienansicht: View {
                 .onMove { quelle, ziel in
                     var neu = serie.buecher
                     neu.move(fromOffsets: quelle, toOffset: ziel)
-                    steuerung.daten.ordne(serie, neu: neu)
+                    steuerung.daten.ordne(baende: neu)
                 }
             } header: {
                 Listenkopf(text: "Bände")

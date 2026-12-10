@@ -226,9 +226,9 @@ public final class Bibliotheksdaten {
         }
     }
 
-    /// Hält `reihenfolge` (die Bände der Serie, umsortiert) als deine Reihenfolge fest.
-    public func ordne(_ serie: Serie, neu reihenfolge: [Buch]) {
-        for (stelle, band) in reihenfolge.enumerated() {
+    /// Hält `baende` (die Bände einer Serie, umsortiert) als deine Reihenfolge fest.
+    public func ordne(baende: [Buch]) {
+        for (stelle, band) in baende.enumerated() {
             aendere(band) { $0.korrektur.teil = Double(stelle + 1) }
         }
     }

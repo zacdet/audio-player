@@ -93,10 +93,30 @@ struct KorrekturVorrangTests {
         let tagreihe = try #require(Bibliothek.serien(aus: vorher).first)
         #expect(tagreihe.buecher.map(\.name) == ["Die lose Folge", "Der zweite Band"])
 
-        daten.ordne(tagreihe, neu: tagreihe.buecher.reversed())
+        daten.ordne(baende: tagreihe.buecher.reversed())
 
         let nachher = Bibliothek.serien(aus: try await buecher(daten))
         #expect(nachher.first?.buecher.map(\.name) == ["Der zweite Band", "Die lose Folge"])
+    }
+
+    @Test("Nach deiner Reihenfolge neu hinzugekommene Bände stehen hinten, auch mit kleiner Nummer")
+    func neuerBandNachUmsortieren() {
+        let daten = Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())
+        func band(_ pfad: String, teil: String? = nil) -> Buch {
+            Buch(
+                url: URL(fileURLWithPath: "/Hörbücher/\(pfad)"), pfad: pfad,
+                originalname: (pfad as NSString).lastPathComponent, dauer: 60, teilAusTag: teil
+            )
+        }
+        let eins = band("Reihe/1 Eins.mp3"), zwei = band("Reihe/2 Zwei.mp3"), drei = band("Reihe/3 Drei.mp3")
+        daten.ordne(baende: [drei, eins, zwei])
+
+        // Später kommt eine Datei mit Nummer 1 dazu; deine Reihenfolge bleibt vorn.
+        let serien = Bibliothek.serien(aus: daten.korrigiert([eins, zwei, drei, band("Reihe/Neu.mp3", teil: "1")]))
+
+        #expect(serien.first?.buecher.map(\.pfad) == [
+            "Reihe/3 Drei.mp3", "Reihe/1 Eins.mp3", "Reihe/2 Zwei.mp3", "Reihe/Neu.mp3",
+        ])
     }
 }
 
@@ -135,7 +155,7 @@ struct KorrekturDatenTests {
         vorher.fuegeHinzu(try await buch("Ohne Titel", in: ordner, daten: vorher), zuSerie: "Die Tagreihe", in: alle)
         let tagreihe = try #require(Bibliothek.serien(aus: vorher.korrigiert(try await Bibliothek.buecher(in: ordner))).first)
         #expect(tagreihe.buecher.map(\.originalname) == ["Die lose Folge", "Der zweite Band", "Ohne Titel"])
-        vorher.ordne(tagreihe, neu: [tagreihe.buecher[1], tagreihe.buecher[2], tagreihe.buecher[0]])
+        vorher.ordne(baende: [tagreihe.buecher[1], tagreihe.buecher[2], tagreihe.buecher[0]])
         vorher.entferneAusSerie(lose)
 
         try FileManager.default.moveItem(

@@ -45,6 +45,7 @@ enum Buchaktion {
     case zurSerie(Buch)
 }
 
+/// Löst eine `Buchaktion` bei der umgebenden Ansicht aus; steht über `buchaktionen` in der Umgebung.
 struct BuchaktionAusloesen {
     let ausloesen: @MainActor (Buchaktion) -> Void
 
