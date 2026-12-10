@@ -46,7 +46,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   Player, kleines Symbol rechts in Listen). Dazu gibt es zwei automatische Playlists. „Gefällt mir nicht“
   überspringt den Titel bei Zufallswiedergabe und beim automatischen Weiterspielen; gezielt gewählt spielt er.
 - **Version 1, Musik:** Alben, Künstler, Titel, Playlists, Shuffle, Wiederholen, „Als Nächstes“,
-  lückenlose Wiedergabe. Nicht: Equalizer, Crossfade, Songtexte, Statistiken.
+  lückenlose Wiedergabe, Überblenden (Crossfade) 0–12 s in den Einstellungen, standardmäßig aus; nicht
+  zwischen direkt aufeinanderfolgenden Titeln eines Albums. Nicht: Equalizer, Songtexte, Statistiken.
 - **Version 1, Hörbücher:** Tempo 0,5×–3,0× in 0,25-Schritten mit Vorschlägen 1×, 2×, 3×, pro Buch
   gemerkt; Lesezeichen mit optionaler Notiz; Status neu / angefangen / gehört (automatisch, änderbar);
   nach über einer Stunde Pause 10 s zurück. Kein Sleep-Timer in Version 1.

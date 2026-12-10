@@ -442,6 +442,15 @@ public final class Abspielsteuerung {
         vormerkungAktualisieren()
     }
 
+    // MARK: - Überblenden
+
+    /// Setzt die Dauer des Überblendens zwischen Musiktiteln (`Bibliotheksdaten.setze(ueberblenden:)`);
+    /// sie gilt sofort, auch für den schon vorgemerkten Titel.
+    public func setzeUeberblenden(_ sekunden: TimeInterval) {
+        daten.setze(ueberblenden: sekunden)
+        vormerkungAktualisieren()
+    }
+
     // MARK: - Bewertung
 
     /// Der Knopf im Musik-Player: setzt `bewertung` für `titel`; hat er sie schon, hebt der Tipp sie
@@ -546,9 +555,14 @@ public final class Abspielsteuerung {
 
     /// Merkt den nächsten Titel für lückenloses Weiterspielen vor, nach jeder Änderung an Titel, Folge,
     /// Warteschlange, Shuffle oder Wiederholen. Ist keine Musik geladen, bleibt die Engine unberührt.
+    /// Kommt der nächste aus einem anderen Album, blendet die Engine nach der Einstellung über.
     private func vormerkungAktualisieren() {
-        guard titel != nil else { return }
-        engine.vormerken(naechster(automatisch: true).flatMap { titel(für: $0) }?.url)
+        guard let titel else { return }
+        guard let naechster = naechster(automatisch: true).flatMap({ self.titel(für: $0) }) else {
+            return engine.vormerken(nil)
+        }
+        let dauer = Ueberblendung.dauer(von: titel, zu: naechster, eingestellt: daten.ueberblenden, vonHand: false)
+        engine.vormerken(naechster.url, ueberblenden: dauer)
     }
 
     /// Nächster Titel: die Warteschlange, dann die Folge, auch bei Wiederholen einer. Kommt nichts mehr,
@@ -579,17 +593,25 @@ public final class Abspielsteuerung {
         return (0..<stelle).last { !weg[reihenfolge[$0]] }
     }
 
-    /// Lädt einen anderen Titel; lief die Wiedergabe, läuft sie weiter.
+    /// Lädt einen anderen Titel; lief die Wiedergabe, läuft sie weiter und blendet kurz über (#49).
     private func titelWechseln(zu naechster: Naechster) {
         let lief = spielt
+        let vorher = titel
         vorruecken(zu: naechster)
-        if let titel { titelLaden(titel) }
+        guard let titel else { return }
+        let dauer: TimeInterval = if lief, let vorher {
+            Ueberblendung.dauer(von: vorher, zu: titel, eingestellt: daten.ueberblenden, vonHand: true)
+        } else {
+            0
+        }
+        titelLaden(titel, ueberblenden: dauer)
         if lief { fortsetzen() }
     }
 
     /// Lädt `titel` pausiert ab `start` und merkt den nächsten vor. Kommt die Steuerung von einem Buch,
     /// merkt sie dessen Position und spielt Musik mit 1,0×. Folge und Stelle setzt der Aufrufer.
-    private func titelLaden(_ titel: Titel, ab start: TimeInterval = 0) {
+    /// `ueberblenden`: so lange klingt der laufende Titel aus, siehe `AudioEngine.laden`.
+    private func titelLaden(_ titel: Titel, ab start: TimeInterval = 0, ueberblenden: TimeInterval = 0) {
         if let buch {
             merken(gehoert: spielt)
             geparktesBuch = buch
@@ -601,7 +623,7 @@ public final class Abspielsteuerung {
         engine.setzeTempo(1)
         self.titel = titel
         position = start
-        engine.laden(titel.url, als: .musik, ab: start)
+        engine.laden(titel.url, als: .musik, ab: start, ueberblenden: ueberblenden)
         vormerkungAktualisieren()
     }
 

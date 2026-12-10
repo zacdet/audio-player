@@ -99,7 +99,7 @@ struct Hauptansicht: View {
             }
         }
         .sheet(isPresented: $einstellungenOffen) {
-            Einstellungen(daten: steuerung.daten, neuEinlesen: allesNeuEinlesen)
+            Einstellungen(steuerung: steuerung, neuEinlesen: allesNeuEinlesen)
         }
         .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
             if case .success(let dateien) = auswahl, !dateien.isEmpty { importAnfragen(dateien) }
@@ -332,8 +332,8 @@ private final class VorschauEngine: AudioEngine {
     var beiEnde: (() -> Void)?
     var beiAnhalten: (() -> Void)?
     var beiWechsel: (() -> Void)?
-    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {}
-    func vormerken(_ url: URL?) {}
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval, ueberblenden: TimeInterval) {}
+    func vormerken(_ url: URL?, ueberblenden: TimeInterval) {}
     func entladen() {}
     func abspielen() {}
     func pausieren() {}
