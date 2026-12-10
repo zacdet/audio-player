@@ -34,7 +34,7 @@ struct Cover: View {
         self.mitName = mitName
     }
 
-    /// Das Cover des ersten Titels, der eines hat.
+    /// `cover.jpg`/`folder.jpg` im Albumordner, sonst das Cover des ersten Titels, der eines hat.
     init(album: Album, radius: CGFloat = 5, mitName: Bool = false) {
         kennung = "album:" + album.id
         name = album.name

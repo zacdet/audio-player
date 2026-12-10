@@ -58,7 +58,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   Die Akzentfarbe ist dort wählbar: sechs Vorschläge und „+“ für eine eigene Farbe aus dem
   Farbwähler des Systems.
 - **Cover:** eingebettet, bei Musik sonst `cover.jpg`/`folder.jpg` im Ordner, sonst eine ruhige Farbfläche
-  mit dem Titel.
+  mit dem Titel. Beim Album-Cover hat das Ordnercover Vorrang: Eine Kompilation zeigt so ein gemeinsames
+  Bild, und jeder Titel behält im Player sein eigenes.
 - **Korrekturen** (Serie, Umbenennen, …) liegen in den Bibliotheksdaten der App, die Dateien bleiben
   unverändert. Als Name eines Buchs gilt das Titel-Tag der Datei, sonst der Dateiname ohne YouTube-IDs in eckigen
   Klammern.

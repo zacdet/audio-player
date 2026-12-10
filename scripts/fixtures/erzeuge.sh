@@ -15,7 +15,7 @@ still() { echo "-f lavfi -t $1 -i anullsrc=r=22050:cl=mono"; }
 genau=(-fflags +bitexact -flags:a +bitexact)
 
 rm -rf "$ziel"
-mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/Lose Dateien" "$ziel/Musik/Doppelalbum"
+mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/Lose Dateien" "$ziel/Musik/Doppelalbum" "$ziel/Musik/Kompilation"
 
 # Cover: einfarbiges PNG, 64×64.
 ff -f lavfi -i color=c=0xD9531E:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact "$tmp/cover.png"
@@ -112,6 +112,18 @@ ff -f lavfi -i color=c=0x46607A:s=64x64 -frames:v 1 -fflags +bitexact -flags +bi
 # --- Musik: Ordnercover als folder.jpg für die Dateien ohne Tags.
 ff -f lavfi -i color=c=0x5B6B5A:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact \
   "$ziel/Musik/Lose Dateien/folder.jpg"
+
+# --- Musik: Kompilation, deren Titel ein eigenes Cover eingebettet haben (PNG); das Album hat
+# zusätzlich ein Ordnercover (JPEG), das als Album-Cover Vorrang hat.
+# shellcheck disable=SC2046
+ff $(still 1) -i "$tmp/cover.png" -map 0:a -map 1:v \
+  -c:a libmp3lame -b:a 32k -c:v png -disposition:v attached_pic \
+  -metadata title="Hit" -metadata artist="Sängerin" -metadata album_artist="Verschiedene" \
+  -metadata album="Kompilation" -metadata track="1/1" \
+  -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" \
+  -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$ziel/Musik/Kompilation/01 Hit.mp3"
+ff -f lavfi -i color=c=0x7A4660:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact \
+  "$ziel/Musik/Kompilation/cover.jpg"
 
 # --- Musik: MP3 ganz ohne Tags.
 # shellcheck disable=SC2046

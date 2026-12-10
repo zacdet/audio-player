@@ -30,8 +30,13 @@ extension Bibliothek {
         return titel.ordnercover.flatMap { try? Data(contentsOf: $0) }
     }
 
-    /// Das Cover eines Albums: das des ersten Titels, der eines hat.
+    /// Das Cover eines Albums: ein Ordnercover (`cover.jpg`, `folder.jpg`) hat Vorrang, auch wenn die
+    /// Titel eigene Cover eingebettet haben (z. B. Kompilationen); sonst das des ersten Titels mit Cover.
     public static func cover(von album: Album) async -> Data? {
+        if let ordnercover = album.titel.lazy.compactMap(\.ordnercover).first,
+           let daten = try? Data(contentsOf: ordnercover) {
+            return daten
+        }
         guard let titel = album.titel.first(where: \.hatCover) else { return nil }
         return await cover(von: titel)
     }

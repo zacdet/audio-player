@@ -24,8 +24,8 @@ struct MusikbibliothekTests {
     func alben() async throws {
         let bibliothek = try await Bibliothek.musik(in: musik)
 
-        #expect(bibliothek.alben.map(\.name) == ["Doppelalbum", "Lose Dateien", "Testalbum"])
-        #expect(bibliothek.alben.map(\.kuenstler) == ["Verschiedene", "Unbekannt", "Testband"])
+        #expect(bibliothek.alben.map(\.name) == ["Doppelalbum", "Kompilation", "Lose Dateien", "Testalbum"])
+        #expect(bibliothek.alben.map(\.kuenstler) == ["Verschiedene", "Verschiedene", "Unbekannt", "Testband"])
     }
 
     @Test("Titelreihenfolge im Album: CD-Nummer, dann Titelnummer, nicht der Dateiname")
@@ -68,6 +68,19 @@ struct MusikbibliothekTests {
         #expect(daten.starts(with: [0xFF, 0xD8]), "cover.jpg ist ein JPEG")
     }
 
+    @Test("Album-Cover: Ordnercover vor dem eingebetteten Cover der Titel; der Titel behält seins")
+    func albumcoverAusOrdner() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        let kompilation = try album("Kompilation", in: bibliothek)
+        let albumcover = try #require(await Bibliothek.cover(von: kompilation))
+        #expect(albumcover.starts(with: [0xFF, 0xD8]), "cover.jpg (JPEG) ist das Album-Cover")
+
+        let hit = try #require(bibliothek.titel.first { $0.name == "Hit" })
+        let titelcover = try #require(await Bibliothek.cover(von: hit))
+        #expect(titelcover.starts(with: [0x89, 0x50, 0x4E, 0x47]), "der Titel zeigt sein eingebettetes PNG")
+    }
+
     @Test("Künstler nach Albumkünstler, mit ihren Alben")
     func kuenstler() async throws {
         let bibliothek = try await Bibliothek.musik(in: musik)
@@ -81,7 +94,7 @@ struct MusikbibliothekTests {
         let bibliothek = try await Bibliothek.musik(in: musik)
 
         #expect(bibliothek.titel.map(\.name) == [
-            "Drei", "Eins", "Erster Titel", "ohne tags", "stueck", "Vier", "Zwei", "Zweiter Titel",
+            "Drei", "Eins", "Erster Titel", "Hit", "ohne tags", "stueck", "Vier", "Zwei", "Zweiter Titel",
         ])
     }
 
