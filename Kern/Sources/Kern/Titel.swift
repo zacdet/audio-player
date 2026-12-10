@@ -158,6 +158,26 @@ public struct Musikbibliothek: Sendable, Hashable {
             .sorted { Self.vor($0.name, $1.name) }
     }
 
+    /// Wohin „Gehe zu Künstler“ führt: zum Künstler des Titels; hat er kein eigenes Album, zum
+    /// Albumkünstler. Nil bei Künstler „Unbekannt“ (auch wenn ein Albumkünstler bekannt ist), denn
+    /// gezeigt wird der Künstler des Titels.
+    public func kuenstler(von titel: Titel) -> Kuenstler? {
+        let unbekannt = Buchkennung.normalisiert(Titel.unbekannt)
+        guard Buchkennung.normalisiert(titel.kuenstler) != unbekannt else { return nil }
+        for name in [titel.kuenstler, titel.kuenstlerDesAlbums] {
+            let id = Buchkennung.normalisiert(name)
+            guard id != unbekannt else { continue }
+            if let treffer = kuenstler.first(where: { $0.id == id }) { return treffer }
+        }
+        return nil
+    }
+
+    /// Wohin „Gehe zu Album“ führt: das Album mit dem Albumnamen und Albumkünstler des Titels.
+    public func album(von titel: Titel) -> Album? {
+        let id = Album(name: titel.album, kuenstler: titel.kuenstlerDesAlbums, titel: []).id
+        return alben.first { $0.id == id }
+    }
+
     private static func vor(_ links: String, _ rechts: String) -> Bool {
         links.localizedStandardCompare(rechts) == .orderedAscending
     }

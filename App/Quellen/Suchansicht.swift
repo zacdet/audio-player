@@ -40,14 +40,6 @@ struct Suchansicht: View {
             ergebnisse
         }
         .onAppear { fokus = true }
-        .navigationDestination(for: Album.self) { album in
-            Albumansicht(album: album, musik: musik, steuerung: steuerung, abspielen: abspielenTitel, zufaellig: zufaellig)
-                .platzFuerMiniPlayer()
-        }
-        .navigationDestination(for: Kuenstler.self) { kuenstler in
-            Kuenstleransicht(kuenstler: kuenstler, musik: musik)
-                .platzFuerMiniPlayer()
-        }
     }
 
     @ViewBuilder

@@ -5,9 +5,14 @@ import SwiftUI
 /// Der Musik-Player nach Mockup (Seite „Player“): oben das Album, Cover, Titel und Künstler, Balken
 /// zum Spulen im Titel, Shuffle, Zurück, Play/Pause, Weiter, Wiederholen; unten links das
 /// Ausgabegerät, rechts „Als Nächstes“. Neben dem Titel „Gefällt mir“, „Gefällt mir nicht“ und
-/// „Zu Playlist“, das die Auswahl der eigenen Playlists öffnet.
+/// „Zu Playlist“, das die Auswahl der eigenen Playlists öffnet. Ein Tipp auf den Künstlernamen öffnet
+/// den Künstler, außer bei „Unbekannt“.
 struct MusikPlayer: View {
     let steuerung: Abspielsteuerung
+    /// Die heutige Bibliothek, in der der Künstler des Titels gesucht wird.
+    let musik: Musikbibliothek
+    /// Schließt den Player und öffnet den Künstler im Musik-Modus.
+    let zuKuenstler: (Kuenstler) -> Void
     @Environment(\.dismiss) private var schliessen
     @State private var alsNaechstesOffen = false
     @State private var playlistWahlOffen = false
@@ -28,10 +33,7 @@ struct MusikPlayer: View {
                         Text(titel.name)
                             .font(.title3.weight(.bold))
                             .lineLimit(1)
-                        Text(titel.kuenstler)
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        kuenstlername(titel)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, 6)
@@ -113,6 +115,27 @@ struct MusikPlayer: View {
             }
         }
         .foregroundStyle(.primary)
+    }
+
+    /// Tippbar, wenn es den Künstler in der Bibliothek gibt; „Unbekannt“ bleibt reiner Text.
+    @ViewBuilder
+    private func kuenstlername(_ titel: Titel) -> some View {
+        let text = Text(titel.kuenstler)
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        if let kuenstler = musik.kuenstler(von: titel) {
+            Button {
+                zuKuenstler(kuenstler)
+            } label: {
+                text.frame(minHeight: 28, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Öffnet den Künstler")
+        } else {
+            text
+        }
     }
 
     /// „Gefällt mir“, „Gefällt mir nicht“ (ein zweiter Tipp hebt auf) und „Zu Playlist“, eng beieinander.
