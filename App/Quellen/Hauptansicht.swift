@@ -15,9 +15,12 @@ struct Hauptansicht: View {
     @State private var sucht = false
     @State private var einstellungenOffen = false
     @State private var dateiwahlOffen = false
+    /// Wird sofort gesetzt, damit weitere geteilte Dateien angehängt werden; gezeigt wird die
+    /// Abfrage über `abfrageOffen`, gegebenenfalls erst nach dem Schließen von Player und Einstellungen.
     @State private var importauftrag: Importauftrag?
+    @State private var abfrageOffen = false
     @State private var importfehler: [String] = []
-    /// Zählt abgeschlossene Importe, damit die Bibliothek danach sofort neu eingelesen wird.
+    /// Zählt abgeschlossene Importe; jede Änderung liest die Bibliothek sofort neu ein.
     @State private var importe = 0
     @Environment(\.scenePhase) private var phase
 
@@ -73,9 +76,14 @@ struct Hauptansicht: View {
         .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
             if case .success(let dateien) = auswahl, !dateien.isEmpty { importAnfragen(dateien) }
         }
-        .sheet(item: $importauftrag) { auftrag in
-            Importabfrage(auftrag: auftrag) { modus in
-                Task { await importieren(auftrag, nach: modus) }
+        .sheet(isPresented: $abfrageOffen, onDismiss: abfrageGeschlossen) {
+            if let auftrag = importauftrag {
+                Importabfrage(auftrag: auftrag) { modus in
+                    importauftrag = nil
+                    Task { await importieren(auftrag, nach: modus) }
+                }
+                // Kommen Dateien hinzu, neu aufbauen, damit die Vorauswahl alle Dateien berücksichtigt.
+                .id(auftrag.dateien)
             }
         }
         .alert(
@@ -96,7 +104,8 @@ struct Hauptansicht: View {
         // fernsteuern lassen: `-importDatei <Pfad im Dokumente-Ordner>` öffnet die Abfrage für diese
         // Datei, mit `-importBestaetigen YES` wird sie gleich mit der Vorauswahl bestätigt.
         .task {
-            guard let name = UserDefaults.standard.string(forKey: "importDatei") else { return }
+            guard !Self.startimportErledigt, let name = UserDefaults.standard.string(forKey: "importDatei") else { return }
+            Self.startimportErledigt = true
             let datei = URL.documentsDirectory.appendingPathComponent(name)
             if UserDefaults.standard.bool(forKey: "importBestaetigen") {
                 await importieren(Importauftrag(dateien: [datei]), nach: Import.vorauswahl(für: [datei]))
@@ -162,21 +171,37 @@ struct Hauptansicht: View {
             importauftrag?.dateien.append(contentsOf: dateien)
             return
         }
+        importauftrag = Importauftrag(dateien: dateien)
         let verdeckt = playerOffen || einstellungenOffen
         playerOffen = false
         einstellungenOffen = false
         Task {
             // Erst wenn Player bzw. Einstellungen zu sind, lässt sich die Abfrage zeigen.
-            if verdeckt { try? await Task.sleep(for: .milliseconds(600)) }
-            importauftrag = Importauftrag(dateien: dateien)
+            if verdeckt { try? await Task.sleep(for: Self.schliessdauer) }
+            abfrageOffen = true
         }
+    }
+
+    /// Ungefähr die Dauer, in der ein Blatt bzw. der Player zugeht.
+    private static let schliessdauer = Duration.milliseconds(600)
+
+    /// Abgebrochen (bestätigt wurde vorher schon `importauftrag` geleert): Geteiltes aus dem Eingang
+    /// entfernen, damit es nicht in der Dateien-App liegen bleibt.
+    private func abfrageGeschlossen() {
+        guard let auftrag = importauftrag else { return }
+        importauftrag = nil
+        Import.verwerfen(auftrag.dateien, in: .documentsDirectory)
     }
 
     /// Kopiert in den gewählten Quellordner, wechselt in dessen Modus und liest ihn sofort neu ein.
     private func importieren(_ auftrag: Importauftrag, nach ziel: Modus) async {
-        importfehler = await auftrag.ausfuehren(nach: ziel)
-        steuerung.wechsleModus(zu: ziel)
-        sucht = false
+        let fehlgeschlagen = await auftrag.ausfuehren(nach: ziel)
+        importfehler = fehlgeschlagen
+        // Nur wenn etwas angekommen ist, in dessen Modus wechseln.
+        if fehlgeschlagen.count < auftrag.dateien.count {
+            steuerung.wechsleModus(zu: ziel)
+            sucht = false
+        }
         importe += 1
     }
 
@@ -195,6 +220,13 @@ struct Hauptansicht: View {
         }
     }
 }
+
+#if DEBUG
+extension Hauptansicht {
+    /// Das Startargument `-importDatei` wirkt einmal je App-Start.
+    @MainActor static var startimportErledigt = false
+}
+#endif
 
 private struct Einlesegrund: Equatable {
     let phase: ScenePhase

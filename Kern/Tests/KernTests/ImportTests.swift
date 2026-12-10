@@ -94,6 +94,20 @@ struct ImportTests {
         #expect(!FileManager.default.fileExists(atPath: geteilt.path))
     }
 
+    @Test("Abgebrochen: Was im Eingang lag, wird entfernt; Dateien von anderswo bleiben unberührt")
+    func verwerfenRaeumtNurDenEingang() throws {
+        let ablage = try Ablage()
+        defer { ablage.wegraeumen() }
+        let eingang = ablage.dokumente.appendingPathComponent("Inbox", isDirectory: true)
+        let geteilt = try ablage.datei("Feuerkelch.m4b", inhalt: "buch", in: eingang)
+        let gewaehlt = try ablage.datei("Lied.mp3", inhalt: "lied")
+
+        Import.verwerfen([geteilt, gewaehlt], in: ablage.dokumente)
+
+        #expect(!FileManager.default.fileExists(atPath: geteilt.path))
+        #expect(FileManager.default.fileExists(atPath: gewaehlt.path))
+    }
+
     @Test("Vorauswahl: .m4b ist ein Hörbuch, alles andere Musik", arguments: [
         ("Feuerkelch.m4b", Modus.hoerbuecher),
         ("FEUERKELCH.M4B", .hoerbuecher),

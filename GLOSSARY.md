@@ -17,7 +17,7 @@ Der Ordner, dessen Inhalt einem Modus gehört: `Musik/` oder `Hörbücher/`. Wo 
 _Avoid_: Bibliotheksordner, Library
 
 **Import**:
-Eine Datei aus einem anderen Ort in einen Quellordner kopieren. Ausnahme ist der m3u-Import: Er liest eine `.m3u`-Datei einmalig, legt daraus eine Playlist an und kopiert nichts.
+Eine Datei aus einem anderen Ort in einen Quellordner kopieren, nach der Frage „Musik oder Hörbuch?“. Was iOS beim Teilen im Eingang (`Inbox`) ablegt, wird verschoben statt kopiert, damit dort nichts liegen bleibt. Ausnahme ist der m3u-Import: Er liest eine `.m3u`-Datei einmalig, legt daraus eine Playlist an und kopiert nichts.
 _Avoid_: Hinzufügen, Upload
 
 **Korrektur**:

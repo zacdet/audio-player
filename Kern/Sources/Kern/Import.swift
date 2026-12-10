@@ -1,7 +1,8 @@
 import Foundation
 
 /// Import: Dateien aus einem anderen Ort (Teilen, „Öffnen in“, Dateiauswahl) in einen Quellordner
-/// kopieren. Der m3u-Import gehört nicht hierher, er kopiert nichts (`Bibliotheksdaten.importiere`).
+/// kopieren; aus dem Eingang (`Inbox`) verschieben. Der m3u-Import gehört nicht hierher, er kopiert
+/// nichts (`Bibliotheksdaten.importiere`).
 public enum Import {
     /// Was die Abfrage „Musik oder Hörbuch?“ vorauswählt: Hörbücher, wenn jede Datei eine `.m4b` ist
     /// (das übliche Hörbuchformat), sonst Musik. Eine Abfrage gilt für alle gemeinsam gewählten Dateien.
@@ -20,7 +21,7 @@ public enum Import {
         if liegt(datei, unter: ordner) { return datei }
         // Im Eingang legt iOS Dateien ab, die eine andere App übergibt; er ist in der Dateien-App
         // sichtbar. Von dort wird verschoben statt kopiert, damit nichts doppelt liegen bleibt.
-        let ausEingang = liegt(datei, unter: basis.appendingPathComponent("Inbox", isDirectory: true))
+        let ausEingang = liegt(datei, unter: eingang(in: basis))
         let stamm = datei.deletingPathExtension().lastPathComponent
         let endung = datei.pathExtension
         var nummer = 1
@@ -40,6 +41,19 @@ public enum Import {
                 nummer += 1
             }
         }
+    }
+
+    /// Für einen abgebrochenen Import: Was im Eingang lag, wird gelöscht, damit dort nichts liegen
+    /// bleibt. Dateien von anderswo (Dateiauswahl, „Öffnen in“) bleiben unberührt.
+    public static func verwerfen(_ dateien: [URL], in basis: URL) {
+        for datei in dateien where liegt(datei, unter: eingang(in: basis)) {
+            try? FileManager.default.removeItem(at: datei)
+        }
+    }
+
+    /// Hier legt iOS Dateien ab, die eine andere App übergibt.
+    private static func eingang(in basis: URL) -> URL {
+        basis.appendingPathComponent("Inbox", isDirectory: true)
     }
 
     /// Ob `datei` irgendwo unterhalb von `ordner` liegt. Beide Seiten ohne Symlinks verglichen, weil
