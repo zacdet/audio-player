@@ -209,6 +209,8 @@ final class GespeicherteBuchdaten {
     var status: String?
     /// Korrektur des Namens; nil: Originalname.
     var korrigierterName: String?
+    /// Korrektur des Autors; nil: Autor aus der Datei.
+    var korrigierterAutor: String?
     /// Korrektur der Serie; nil: keine Korrektur (es sei denn `ohneSerie`).
     var korrigierteSerie: String?
     /// Ausdrücklich aus jeder Serie genommen, auch wenn Tag oder Ordner eine nennen.
@@ -228,6 +230,7 @@ final class GespeicherteBuchdaten {
             status: status.flatMap(Buchstatus.init(rawValue:)),
             korrektur: Buchkorrektur(
                 name: korrigierterName,
+                autor: korrigierterAutor,
                 serie: ohneSerie ? .keine : korrigierteSerie.map(Serienzuordnung.serie),
                 teil: korrigierterTeil
             )
@@ -242,6 +245,7 @@ final class GespeicherteBuchdaten {
         zuletztGehoert = daten.zuletztGehoert
         status = daten.status?.rawValue
         korrigierterName = daten.korrektur.name
+        korrigierterAutor = daten.korrektur.autor
         switch daten.korrektur.serie {
         case nil:
             korrigierteSerie = nil

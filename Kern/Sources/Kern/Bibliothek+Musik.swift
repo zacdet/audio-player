@@ -91,13 +91,14 @@ extension Bibliothek {
 
     /// Tags ohne gemeinsamen Schlüssel in AVFoundation, je Format anders: ID3 (MP3), iTunes (M4A)
     /// und Vorbis-Kommentar (FLAC). Vorbis-Kommentare fehlen auch in den gemeinsamen Metadaten.
-    private enum Tag {
+    enum Tag {
         static let titel = ["vorb/TITLE"]
         static let kuenstler = ["vorb/ARTIST"]
         static let album = ["vorb/ALBUM"]
         static let albumkuenstler = ["id3/TPE2", "itsk/aART", "vorb/ALBUMARTIST", "vorb/ALBUM ARTIST"]
         static let titelnummer = ["id3/TRCK", "itsk/trkn", "vorb/TRACKNUMBER"]
         static let cdNummer = ["id3/TPOS", "itsk/disk", "vorb/DISCNUMBER"]
+        static let komponist = ["id3/TCOM", "itsk/%A9wrt", "vorb/COMPOSER"]
     }
 
     /// Ein gemeinsamer Tag, sonst einer der formatabhängigen.
@@ -115,7 +116,7 @@ extension Bibliothek {
         }
     }
 
-    private static func text(_ kennungen: [String], in metadaten: [AVMetadataItem]) async -> String? {
+    static func text(_ kennungen: [String], in metadaten: [AVMetadataItem]) async -> String? {
         for eintrag in eintraege(kennungen, in: metadaten) {
             if let wert = try? await eintrag.load(.stringValue)?.trimmingCharacters(in: .whitespacesAndNewlines),
                !wert.isEmpty {

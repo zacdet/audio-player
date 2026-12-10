@@ -21,7 +21,7 @@ Eine Datei aus einem anderen Ort in einen Quellordner kopieren, nach der Frage �
 _Avoid_: Hinzufügen, Upload
 
 **Korrektur**:
-Eine Angabe, die du in der App änderst (Titel, Serie, …) und die über den Angaben der Datei steht. Die Datei selbst bleibt unverändert.
+Eine Angabe, die du in der App änderst (Name, Autor, Serie, …) und die über den Angaben der Datei steht. Die Datei selbst bleibt unverändert.
 _Avoid_: Override, Bearbeitung
 
 **Buch**:
@@ -29,8 +29,12 @@ Ein Hörbuch als Ganzes. Jede einzelne Audiodatei im Quellordner `Hörbücher/` 
 _Avoid_: Hörbuch-Datei, Album
 
 **Name**:
-Wie ein Buch heißt: aus dem Titel-Tag der Datei, sonst aus dem bereinigten Dateinamen, oder aus deiner Korrektur. Der **Originalname** ist der Name ohne Korrektur.
+Wie ein Buch heißt: aus dem Album-Tag der Datei, sonst aus dem Titel-Tag (wenn dort nicht der Autor steht), sonst aus dem bereinigten Dateinamen, oder aus deiner Korrektur. Der **Originalname** ist der Name ohne Korrektur.
 _Avoid_: Buchtitel, Titel (für Bücher)
+
+**Autor**:
+Wer ein Buch geschrieben hat: aus dem Interpreten der Datei, sonst Albuminterpret, Autor-Tag oder Komponist, sonst aus dem Dateinamen, oder aus deiner Korrektur.
+_Avoid_: Künstler, Sprecher (für Bücher)
 
 **Kapitel**:
 Ein Abschnitt eines Buches, festgelegt durch die Kapitelmarken der Datei. Ein Buch ohne Kapitelmarken ist ein einziges Kapitel.

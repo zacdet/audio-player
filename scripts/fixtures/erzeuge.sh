@@ -135,5 +135,37 @@ ff $(still 2) -map_metadata -1 -c:a libmp3lame -b:a 32k \
 ff $(still 2) -ar 48000 -c:a libopus -b:a 16k -metadata title="Ogg-Titel" "${genau[@]}" \
   "$ziel/Musik/Lose Dateien/stueck.ogg"
 
-echo "Fixtures erzeugt in Kern/Tests/KernTests/Fixtures/Quellordner:"
+# --- Hörbücher für die Erkennung von Titel und Autor (#56), eigener Ordner neben dem Quellordner.
+# Je Datei eine Lage, wie sie in echten Hörbuch-Sammlungen vorkommt.
+tags="$hier/../../Kern/Tests/KernTests/Fixtures/Tags"
+rm -rf "$tags"
+mkdir -p "$tags"
+mp3() { # <datei> [-metadata …]
+  local datei="$1"; shift
+  # shellcheck disable=SC2046
+  ff $(still 1) -map_metadata -1 -c:a libmp3lame -b:a 32k "$@" \
+    -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$tags/$datei"
+}
+m4b() { # <datei> [-metadata …]
+  local datei="$1"; shift
+  # shellcheck disable=SC2046
+  ff $(still 1) -map_metadata -1 -c:a aac -b:a 24k "$@" "${genau[@]}" -f ipod "$tags/$datei"
+}
+# M4B: Titel und Album gleich.
+m4b "Weg.m4b" -metadata title="Der lange Weg" -metadata album="Der lange Weg" -metadata artist="Anna Autorin"
+# MP3: Buchtitel im Album, im Titel ein Kapitelname.
+mp3 "Track 01.mp3" -metadata album="Das Buch im Album" -metadata title="Kapitel 1" -metadata artist="Bernd Buchmann"
+# MP3: Titel-Tag ist der Autor, kein Album.
+mp3 "Der stille See.mp3" -metadata title="Clara Clausen" -metadata artist="Clara Clausen"
+# MP3 ohne Tags, „Autor - Titel“.
+mp3 "Dora Dichter - Die Nachtreise.mp3" -id3v2_version 0
+# MP3 ohne Tags, „Titel Hörbuch Autor“ mit Zusatz und mehreren Leerzeichen.
+mp3 "Gespräche im Wald   Hörbuch Emil Erzähler (128 kbps).mp3" -id3v2_version 0
+# MP3: Autor nur als Albuminterpret (TPE2).
+mp3 "Albuminterpret.mp3" -metadata album="Fremde Ufer" -metadata album_artist="Fritz Fährmann"
+# M4B: Autor nur als Komponist.
+m4b "Komponist.m4b" -metadata title="Gesang der Steine" -metadata composer="Greta Gräber"
+
+echo "Fixtures erzeugt in Kern/Tests/KernTests/Fixtures/Quellordner und Fixtures/Tags:"
 (cd "$ziel" && find . -type f | LC_ALL=C sort)
+(cd "$tags" && find . -type f | LC_ALL=C sort)

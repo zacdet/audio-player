@@ -28,7 +28,7 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   einzelne Freunde. Kein App Store, solange es nicht ausdrücklich ansteht.
 - **Buch = eine Datei:** Jede Audiodatei in `Hörbücher/` ist ein Buch, M4B mit Kapitelmarken ist der
   Normalfall. Bücher aus vielen Dateien werden vorher in M4B umgewandelt. Buchangaben kommen aus den Tags
-  (Titel, Autor, Cover, `SERIES`, `PART`); keine Hilfsdateien.
+  (Album bzw. Titel, Autor, Cover, `SERIES`, `PART`); keine Hilfsdateien.
 - **Moduswechsel pausiert nichts.** Der Mini-Player zeigt immer, was gerade läuft, auch aus dem anderen
   Modus; läuft nichts, das zuletzt Gespielte des aktuellen Modus. Play im neuen Modus pausiert das andere.
 - **CarPlay:** zwei Tabs (Hörbücher, Musik), der zuletzt benutzte Modus vorn. Hörbücher mit
@@ -70,10 +70,13 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   aus der Fotoauswahl. Es wird quadratisch zugeschnitten, auf höchstens 600 × 600 verkleinert und im
   Speicher der App abgelegt, nicht im Quellordner. „Cover entfernen“ zeigt wieder die Farbfläche; mit der
   Playlist verschwindet auch ihr Cover. Ob Playlist-Cover mitsynchronisiert werden, entscheidet der Sync.
-- **Korrekturen** (Serie, Umbenennen, …) liegen in den Bibliotheksdaten der App, die Dateien bleiben
-  unverändert. Als Name eines Buchs gilt das Titel-Tag der Datei, sonst der Dateiname ohne YouTube-IDs in eckigen
-  Klammern.
-  Umbenennen liegt im „…“-Menü eines Buchs, nicht offen sichtbar.
+- **Korrekturen** (Serie, Umbenennen, Autor, …) liegen in den Bibliotheksdaten der App, die Dateien
+  bleiben unverändert. Als Name eines Buchs gilt das Album-Tag der Datei, sonst das Titel-Tag (wenn dort
+  nicht der Autor steht), sonst der bereinigte Dateiname. Als Autor gilt der Interpret, sonst der
+  Albuminterpret, sonst das Autor-Tag, sonst der Komponist. Dateien ohne Tags werden am Namen erkannt:
+  „Autor - Titel“ und „Titel Hörbuch Autor“; YouTube-IDs und Zusätze wie „(Hörbuch)“ oder „(128 kbps)“
+  fallen weg.
+  Umbenennen und „Autor ändern…“ liegen im „…“-Menü eines Buchs, nicht offen sichtbar.
 - **CarPlay** muss funktionieren. Dafür braucht es das Entitlement `com.apple.developer.carplay-audio`,
   das bei Apple beantragt wird.
 - **Design:** schlicht und aufgeräumt, angelehnt an BookPlayer und Spotify. Mockup:
