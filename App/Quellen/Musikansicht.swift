@@ -58,14 +58,7 @@ struct Musikansicht: View {
                     }
                 }
             }
-            .navigationDestination(for: Album.self) { album in
-                Albumansicht(album: album, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
-                    .platzFuerMiniPlayer()
-            }
-            .navigationDestination(for: Kuenstler.self) { kuenstler in
-                Kuenstleransicht(kuenstler: kuenstler, musik: musik)
-                    .platzFuerMiniPlayer()
-            }
+            // Album und Künstler registriert die Hauptansicht an der Wurzel (für „Gehe zu“ aus dem Player).
             .navigationDestination(for: Bewertung.self) { bewertung in
                 AutomatischePlaylistansicht(
                     bewertung: bewertung, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
@@ -256,7 +249,8 @@ struct Albumansicht: View {
                 Titelzeile(
                     titel: titel, steuerung: steuerung,
                     unterzeile: titel.kuenstler == album.kuenstler ? .keine : .kuenstler,
-                    nummer: titel.titelnummer ?? stelle + 1
+                    nummer: titel.titelnummer ?? stelle + 1,
+                    mitAlbumziel: false
                 ) {
                     abspielen(album.titel, stelle)
                 }
@@ -324,7 +318,8 @@ struct AbspielenUndZufaellig: View {
 /// steht in der Akzentfarbe; nicht abspielbare und abgelehnte sind grau, nicht abspielbare lassen sich
 /// nicht wählen. Rechts steht ein kleines Symbol für die Bewertung. Nach rechts gewischt, hängt er sich
 /// an „Als Nächstes“ an, nach links gewischt öffnet er „Zu Playlist“; beides wirkt nur in einer `List`.
-/// Langes Drücken bietet „Löschen“ an.
+/// Langes Drücken bietet „Gehe zu Künstler“, „Gehe zu Album“ (nicht in dessen Albumansicht) und
+/// „Löschen“ an.
 struct Titelzeile: View {
     enum Unterzeile { case keine, kuenstler, kuenstlerUndAlbum }
 
@@ -332,6 +327,8 @@ struct Titelzeile: View {
     let steuerung: Abspielsteuerung
     let unterzeile: Unterzeile
     var nummer: Int?
+    /// Ob das Kontextmenü „Gehe zu Album“ anbietet; nicht in der Albumansicht desselben Albums.
+    var mitAlbumziel = true
     let abspielen: () -> Void
     @State private var playlistWahlOffen = false
 
@@ -378,7 +375,10 @@ struct Titelzeile: View {
         .disabled(!titel.abspielbar)
         .accessibilityAddTraits(laeuft ? .isSelected : [])
         // Auch nicht abspielbare Titel lassen sich löschen.
-        .contextMenu { Loeschknopf(auftrag: .titel(titel)) }
+        .contextMenu {
+            GeheZuKnoepfe(titel: titel, mitAlbum: mitAlbumziel)
+            Loeschknopf(auftrag: .titel(titel))
+        }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if titel.abspielbar {
                 Button {

@@ -12,6 +12,7 @@
 		246D346EBA740529B29BD904 /* AlsNaechstes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C333E47CA9966D63FDE7DD01 /* AlsNaechstes.swift */; };
 		272A843A11D05CDEF7FFB626 /* Kapitelliste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 069EEF7F947797211EC11A8A /* Kapitelliste.swift */; };
 		2B8ACCDD3131A372FB3BE1D3 /* DarstellungAnwenden.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3489BB664FA632F401AB3C19 /* DarstellungAnwenden.swift */; };
+		2D159BC956F8B05D9CB3EC5F /* GeheZu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E39CDA533478B0C73576C4D /* GeheZu.swift */; };
 		2EEB82A29FB1C5356088EA74 /* MiniPlayerLeiste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA152D05A17A837C6C2014C /* MiniPlayerLeiste.swift */; };
 		425356CB42EE3F73F7DF11B8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 010776FFFCEF5CE8F43F586C /* Assets.xcassets */; };
 		5E65EE6BF08677EA9AB696CB /* Suchansicht.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2352BA5D9C20E4107DBE30 /* Suchansicht.swift */; };
@@ -46,6 +47,7 @@
 		3489BB664FA632F401AB3C19 /* DarstellungAnwenden.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarstellungAnwenden.swift; sourceTree = "<group>"; };
 		39517866574A149B70934BFF /* Musikansicht.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Musikansicht.swift; sourceTree = "<group>"; };
 		5AA152D05A17A837C6C2014C /* MiniPlayerLeiste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerLeiste.swift; sourceTree = "<group>"; };
+		5E39CDA533478B0C73576C4D /* GeheZu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeheZu.swift; sourceTree = "<group>"; };
 		7C8A9A80B133E17CE06E7AE6 /* Playlists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playlists.swift; sourceTree = "<group>"; };
 		7CCB6B25BF4F389608654AF5 /* Buchmenue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buchmenue.swift; sourceTree = "<group>"; };
 		7E034CCC9ABCF760DA23EFA8 /* Hauptansicht.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hauptansicht.swift; sourceTree = "<group>"; };
@@ -106,6 +108,7 @@
 				3489BB664FA632F401AB3C19 /* DarstellungAnwenden.swift */,
 				1F0B02150B037A4788B1C9FA /* EigenePlaylists.swift */,
 				819FCF192872794C03AB8FC6 /* Einstellungen.swift */,
+				5E39CDA533478B0C73576C4D /* GeheZu.swift */,
 				7E034CCC9ABCF760DA23EFA8 /* Hauptansicht.swift */,
 				B810BE938909FB107E9817DE /* Hoerbuchliste.swift */,
 				E24E90E2F72F78661D46DDCC /* HoerbuchPlayer.swift */,
@@ -231,6 +234,7 @@
 				2B8ACCDD3131A372FB3BE1D3 /* DarstellungAnwenden.swift in Sources */,
 				03F14BC2F5A77D4132212058 /* EigenePlaylists.swift in Sources */,
 				18665351E1E1CB8D145A92C7 /* Einstellungen.swift in Sources */,
+				2D159BC956F8B05D9CB3EC5F /* GeheZu.swift in Sources */,
 				EC2A84445A0374C76B9F29E6 /* Hauptansicht.swift in Sources */,
 				73BE96FC9D413F115FC9752D /* HoerbuchPlayer.swift in Sources */,
 				B489A7F545B8A3F914512200 /* Hoerbuchliste.swift in Sources */,

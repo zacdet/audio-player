@@ -23,6 +23,8 @@ struct Hauptansicht: View {
     /// Zählt abgeschlossene Importe; jede Änderung liest die Bibliothek sofort neu ein.
     @State private var importe = 0
     @State private var miniPlayerHoehe: CGFloat = 0
+    /// Was im Stack über der Liste liegt; „Gehe zu Künstler“ aus dem Player ersetzt ihn.
+    @State private var pfad = NavigationPath()
     @Environment(\.scenePhase) private var phase
 
     private var modus: Modus { steuerung.aktiverModus }
@@ -31,9 +33,21 @@ struct Hauptansicht: View {
     private var korrigierteBuecher: [Buch] { steuerung.daten.korrigiert(buecher) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $pfad) {
             inhalt
                 .platzFuerMiniPlayer()
+                // Hier an der Wurzel, nicht in Musik- oder Suchansicht: So gibt es die Ziele auch im
+                // Moment, in dem „Gehe zu Künstler“ aus dem Hörbuch-Modus in den Musik-Modus wechselt.
+                .navigationDestination(for: Album.self) { album in
+                    Albumansicht(
+                        album: album, musik: musik, steuerung: steuerung, abspielen: titelAbspielen, zufaellig: zufaelligAbspielen
+                    )
+                    .platzFuerMiniPlayer()
+                }
+                .navigationDestination(for: Kuenstler.self) { kuenstler in
+                    Kuenstleransicht(kuenstler: kuenstler, musik: musik)
+                        .platzFuerMiniPlayer()
+                }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
@@ -67,6 +81,8 @@ struct Hauptansicht: View {
                     }
                 }
         }
+        // „Gehe zu Künstler“ und „Gehe zu Album“ aus dem Kontextmenü eines Titels: darüberlegen.
+        .environment(\.geheZu, GeheZu(musik: musik, kuenstler: { pfad.append($0) }, album: { pfad.append($0) }))
         // Umbenennen und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
         .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
         // „Löschen“ aus den Kontextmenüs von Büchern, Titeln und Alben, auch in Serie, Album und Suche.
@@ -128,7 +144,7 @@ struct Hauptansicht: View {
         #endif
         .fullScreenCover(isPresented: $playerOffen) {
             switch steuerung.modus {
-            case .musik: MusikPlayer(steuerung: steuerung)
+            case .musik: MusikPlayer(steuerung: steuerung, musik: musik, zuKuenstler: kuenstlerAusPlayer)
             case .hoerbuecher, nil: HoerbuchPlayer(steuerung: steuerung, buecher: korrigierteBuecher)
             }
         }
@@ -173,6 +189,15 @@ struct Hauptansicht: View {
     private func zufaelligAbspielen(_ titel: [Titel]) {
         steuerung.zufaelligAbspielen(titel)
         playerOffen = true
+    }
+
+    /// Tipp auf den Künstlernamen im Player: Player zu, in den Musik-Modus (die Wiedergabe läuft weiter)
+    /// und den Künstler direkt über die Liste legen, statt über das, was im Stack lag.
+    private func kuenstlerAusPlayer(_ kuenstler: Kuenstler) {
+        playerOffen = false
+        sucht = false
+        steuerung.wechsleModus(zu: .musik)
+        pfad = NavigationPath([kuenstler])
     }
 
     /// Öffnet die Abfrage „Musik oder Hörbuch?“. Kommen weitere Dateien, solange sie offen ist (mehrere
