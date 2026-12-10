@@ -292,7 +292,7 @@ private final class VorschauEngine: AudioEngine {
     var beiEnde: (() -> Void)?
     var beiAnhalten: (() -> Void)?
     var beiWechsel: (() -> Void)?
-    func laden(_ url: URL, ab position: TimeInterval) {}
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {}
     func vormerken(_ url: URL?) {}
     func abspielen() {}
     func pausieren() {}

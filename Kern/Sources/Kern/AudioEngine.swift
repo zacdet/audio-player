@@ -3,8 +3,9 @@ import Foundation
 /// Spielt eine Datei ab. In der App AVFoundation, im Test ein Fake.
 @MainActor
 public protocol AudioEngine: AnyObject {
-    /// Lädt `url` und steht danach pausiert bei `position`. Eine Vormerkung verfällt.
-    func laden(_ url: URL, ab position: TimeInterval)
+    /// Lädt `url` und steht danach pausiert bei `position`. Eine Vormerkung verfällt. `modus` sagt, ob
+    /// Sprache oder Musik kommt; danach richtet sich, wie das Tempo die Tonhöhe hält.
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval)
     /// Merkt `url` als nächste Datei vor (nil: keine); ersetzt eine frühere Vormerkung. Endet die
     /// aktuelle Datei, läuft die vorgemerkte ohne Lücke weiter, und statt `beiEnde` kommt `beiWechsel`:
     /// Die Steuerung lädt sie dann nicht noch einmal.

@@ -46,6 +46,15 @@ struct MusikAbspielsteuerungTests {
         #expect(engine.vorgemerkt == url("Drei"))
     }
 
+    @Test("Ein Titel lädt die Engine als Musik")
+    func titelAlsMusik() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+
+        steuerung.abspielen(album)
+
+        #expect(engine.geladenerModus == .musik)
+    }
+
     @Test("Weiter springt zum nächsten Titel und spielt weiter")
     func weiter() {
         let steuerung = Abspielsteuerung(engine: engine, daten: daten)
