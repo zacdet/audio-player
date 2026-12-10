@@ -108,3 +108,27 @@ struct MiniPlayerLeiste: View {
 
     private var anteil: Double { mini.inhalt.anteil(bei: mini.position) }
 }
+
+extension EnvironmentValues {
+    /// Höhe des Mini-Players samt Abstand; 0, solange keiner angezeigt wird.
+    @Entry var miniPlayerHoehe: CGFloat = 0
+}
+
+extension View {
+    /// Hält unten Platz für den Mini-Player frei, damit er die letzte Zeile nicht verdeckt. Gehört an
+    /// jede Ansicht im `NavigationStack`, auch an die Ziele von `navigationDestination`: Ein
+    /// `safeAreaInset` außen am Stack erreicht die Listen darin nicht.
+    func platzFuerMiniPlayer() -> some View {
+        modifier(PlatzFuerMiniPlayer())
+    }
+}
+
+private struct PlatzFuerMiniPlayer: ViewModifier {
+    @Environment(\.miniPlayerHoehe) private var hoehe
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: hoehe)
+        }
+    }
+}

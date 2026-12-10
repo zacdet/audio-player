@@ -60,19 +60,23 @@ struct Musikansicht: View {
             }
             .navigationDestination(for: Album.self) { album in
                 Albumansicht(album: album, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
+                    .platzFuerMiniPlayer()
             }
             .navigationDestination(for: Kuenstler.self) { kuenstler in
                 Kuenstleransicht(kuenstler: kuenstler)
+                    .platzFuerMiniPlayer()
             }
             .navigationDestination(for: Bewertung.self) { bewertung in
                 AutomatischePlaylistansicht(
                     bewertung: bewertung, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
                 )
+                    .platzFuerMiniPlayer()
             }
             .navigationDestination(for: PlaylistZiel.self) { ziel in
                 EigenePlaylistansicht(
                     id: ziel.id, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
                 )
+                    .platzFuerMiniPlayer()
             }
         }
     }

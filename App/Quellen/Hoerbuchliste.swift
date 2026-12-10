@@ -45,6 +45,7 @@ struct Hoerbuchliste: View {
             .listStyle(.plain)
             .navigationDestination(for: Serie.self) { serie in
                 Serienansicht(name: serie.name, buecher: buecher, steuerung: steuerung, abspielen: abspielen)
+                    .platzFuerMiniPlayer()
             }
         }
     }
