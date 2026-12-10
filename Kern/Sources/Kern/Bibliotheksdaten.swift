@@ -30,7 +30,7 @@ public struct Buchdaten: Sendable, Hashable {
     }
 }
 
-/// Speicher für Buchdaten, Titeldaten, Playlists und den letzten Modus, ohne eigene Logik. Welcher Eintrag zu
+/// Speicher für Buchdaten, Titeldaten, Playlists, den letzten Modus und die Darstellung, ohne eigene Logik. Welcher Eintrag zu
 /// welchem Buch bzw. Titel gehört, entscheidet `Bibliotheksdaten`.
 @MainActor
 public protocol BuchdatenSpeicher: AnyObject {
@@ -40,6 +40,9 @@ public protocol BuchdatenSpeicher: AnyObject {
     /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
     func letzterModus() -> Modus?
     func speichere(letzterModus: Modus)
+    /// Erscheinungsbild und Akzentfarbe; `Darstellung.standard`, solange nichts gemerkt ist.
+    func darstellung() -> Darstellung
+    func speichere(darstellung: Darstellung)
     func alleTiteldaten() -> [Titeldaten]
     /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
     func speichere(_ daten: Titeldaten, statt alt: Titelkennung?)
@@ -51,7 +54,7 @@ public protocol BuchdatenSpeicher: AnyObject {
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
 /// die Bewertung je Titel und die eigenen Playlists, wiedererkannt über die Titelkennung, dazu der
-/// zuletzt benutzte Modus.
+/// zuletzt benutzte Modus und die Darstellung (Erscheinungsbild, Akzentfarbe).
 ///
 /// Beobachtbar: Ansichten, die hier lesen, erneuern sich nach jeder Änderung.
 @MainActor
@@ -95,6 +98,38 @@ public final class Bibliotheksdaten {
     public func merke(letzterModus modus: Modus) {
         guard speicher.letzterModus() != modus else { return }
         speicher.speichere(letzterModus: modus)
+        stand += 1
+    }
+
+    // MARK: - Darstellung
+
+    /// System, Hell oder Dunkel; ohne Wahl System.
+    public var erscheinungsbild: Erscheinungsbild {
+        _ = stand
+        return speicher.darstellung().erscheinungsbild
+    }
+
+    /// Die Akzentfarbe; ohne Wahl Orange.
+    public var akzentfarbe: Akzentfarbe {
+        _ = stand
+        return speicher.darstellung().akzentfarbe
+    }
+
+    public func setze(erscheinungsbild: Erscheinungsbild) {
+        aendereDarstellung { $0.erscheinungsbild = erscheinungsbild }
+    }
+
+    /// Eine eigene Farbe, die genau einem Vorschlag gleicht, wird als dieser Vorschlag gemerkt.
+    public func setze(akzentfarbe: Akzentfarbe) {
+        aendereDarstellung { $0.akzentfarbe = akzentfarbe.vereinheitlicht }
+    }
+
+    private func aendereDarstellung(_ aenderung: (inout Darstellung) -> Void) {
+        let alt = speicher.darstellung()
+        var neu = alt
+        aenderung(&neu)
+        guard neu != alt else { return }
+        speicher.speichere(darstellung: neu)
         stand += 1
     }
 
@@ -420,11 +455,15 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     private var titeleintraege: [Titeldaten] = []
     private var playlisteintraege: [Playlist] = []
     private var modus: Modus?
+    private var gemerkteDarstellung = Darstellung.standard
 
     public init() {}
 
     public func letzterModus() -> Modus? { modus }
     public func speichere(letzterModus: Modus) { modus = letzterModus }
+
+    public func darstellung() -> Darstellung { gemerkteDarstellung }
+    public func speichere(darstellung: Darstellung) { gemerkteDarstellung = darstellung }
 
     public func alleBuchdaten() -> [Buchdaten] { eintraege }
 

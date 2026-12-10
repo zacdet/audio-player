@@ -344,7 +344,8 @@ struct Titelzeile: View {
                 } label: {
                     Label("Als Nächstes", systemImage: "text.line.first.and.arrowtriangle.forward")
                 }
-                .tint(.accentColor)
+                // Die gewählte Akzentfarbe; `.accentColor` wäre die aus dem Asset-Katalog.
+                .tint(steuerung.daten.akzentfarbe.farbe)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {

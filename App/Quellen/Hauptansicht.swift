@@ -76,7 +76,7 @@ struct Hauptansicht: View {
             }
         }
         .sheet(isPresented: $einstellungenOffen) {
-            Einstellungen(daten: steuerung.daten)
+            Einstellungen(daten: steuerung.daten, neuEinlesen: allesNeuEinlesen)
         }
         .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
             if case .success(let dateien) = auswahl, !dateien.isEmpty { importAnfragen(dateien) }
@@ -208,6 +208,15 @@ struct Hauptansicht: View {
             sucht = false
         }
         importe += 1
+    }
+
+    /// „Bibliothek neu einlesen“ in den Einstellungen: beide Quellordner, nicht nur der aktive Modus.
+    private func allesNeuEinlesen() async -> String {
+        await einlesen(.hoerbuecher)
+        await einlesen(.musik)
+        let buchzahl = buecher.count == 1 ? "1 Buch" : "\(buecher.count) Bücher"
+        let titelzahl = musik.titel.count == 1 ? "1 Titel" : "\(musik.titel.count) Titel"
+        return "Eingelesen: \(buchzahl), \(titelzahl)"
     }
 
     private func einlesen(_ modus: Modus) async {

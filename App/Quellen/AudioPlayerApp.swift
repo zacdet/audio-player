@@ -18,6 +18,7 @@ struct AudioPlayerApp: App {
     var body: some Scene {
         WindowGroup {
             Hauptansicht(steuerung: steuerung)
+                .darstellung(aus: steuerung.daten)
         }
     }
 

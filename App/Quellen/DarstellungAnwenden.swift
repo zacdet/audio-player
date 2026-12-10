@@ -1,0 +1,79 @@
+import Kern
+import SwiftUI
+import UIKit
+
+extension Akzentfarbe {
+    /// Die Farbe in SwiftUI; folgt Hell und Dunkel wie `uiFarbe`.
+    var farbe: Color { Color(uiColor: uiFarbe) }
+
+    /// Die Farbe für UIKit. „Schwarz“ wird im Dunkeln hell, sonst verschwänden Knöpfe und Balken auf
+    /// dem dunklen Grund; alle anderen Farben bleiben, wie gewählt.
+    var uiFarbe: UIColor {
+        let hell = Self.uiFarbe(farbwert)
+        guard self == .vorschlag(.schwarz) else { return hell }
+        let dunkel = Self.uiFarbe(Farbwert(rot: 0xF2, gruen: 0xF1, blau: 0xEE))
+        return UIColor { $0.userInterfaceStyle == .dark ? dunkel : hell }
+    }
+
+    private static func uiFarbe(_ farbwert: Farbwert) -> UIColor {
+        let anteile = farbwert.anteile
+        return UIColor(red: anteile.rot, green: anteile.gruen, blue: anteile.blau, alpha: 1)
+    }
+}
+
+extension Farbwert {
+    /// Die Farbe in sRGB; Farben aus dem Display-P3-Bereich des Farbwählers werden begrenzt.
+    init(_ farbe: UIColor) {
+        var rot: CGFloat = 0, gruen: CGFloat = 0, blau: CGFloat = 0, deckung: CGFloat = 0
+        farbe.getRed(&rot, green: &gruen, blue: &blau, alpha: &deckung)
+        self.init(anteilRot: rot, gruen: gruen, blau: blau)
+    }
+}
+
+extension Erscheinungsbild {
+    var uiStil: UIUserInterfaceStyle {
+        switch self {
+        case .system: .unspecified
+        case .hell: .light
+        case .dunkel: .dark
+        }
+    }
+}
+
+extension View {
+    /// Erscheinungsbild und Akzentfarbe aus den Einstellungen, sofort für die ganze App.
+    func darstellung(aus daten: Bibliotheksdaten) -> some View {
+        modifier(DarstellungAnwenden(daten: daten))
+    }
+}
+
+/// Setzt Erscheinungsbild und Akzentfarbe am Fenster: So gelten sie auch in Blättern, im Vollbild-Player
+/// und in UIKit-Teilen (Ausgabeknopf). `preferredColorScheme(nil)` setzt ein schon offenes Blatt nicht
+/// zuverlässig auf „System“ zurück, darum `overrideUserInterfaceStyle`. SwiftUI nimmt `.tint` vom
+/// `tintColor` des Fensters; ein `.tint` an der Wurzel färbte dagegen auch die Symbole der Kopfleiste,
+/// die bisher schwarz sind.
+private struct DarstellungAnwenden: ViewModifier {
+    let daten: Bibliotheksdaten
+    /// Beim Aktivwerden noch einmal, falls das Fenster beim ersten Erscheinen noch fehlte.
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        let erscheinungsbild = daten.erscheinungsbild
+        let akzentfarbe = daten.akzentfarbe
+        content
+            .onAppear { anwenden(erscheinungsbild, akzentfarbe) }
+            .onChange(of: erscheinungsbild) { anwenden(erscheinungsbild, akzentfarbe) }
+            .onChange(of: akzentfarbe) { anwenden(erscheinungsbild, akzentfarbe) }
+            .onChange(of: phase) { anwenden(erscheinungsbild, akzentfarbe) }
+    }
+
+    private func anwenden(_ erscheinungsbild: Erscheinungsbild, _ akzentfarbe: Akzentfarbe) {
+        let fenster = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        for fenster in fenster {
+            fenster.overrideUserInterfaceStyle = erscheinungsbild.uiStil
+            fenster.tintColor = akzentfarbe.uiFarbe
+        }
+    }
+}

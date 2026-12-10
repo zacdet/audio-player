@@ -2,17 +2,26 @@ import Kern
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Die Einstellungen nach Mockup, bisher nur der Abschnitt „Bibliothek“ mit „Playlist aus .m3u
-/// importieren“. Der Import liest die gewählte Datei einmalig, sucht ihre Titel in `Musik/` und legt
-/// eine normale Playlist an; Audiodateien werden nicht kopiert. Danach steht das Ergebnis darunter,
-/// mit den Einträgen, die nicht gefunden wurden.
+/// Die Einstellungen nach Mockup: „Darstellung“ mit Erscheinungsbild (System / Hell / Dunkel) und
+/// Akzentfarbe (sechs Vorschläge oder „+“ mit dem Farbwähler des Systems), eine kleine Vorschau und
+/// „Bibliothek“ mit „Playlist aus .m3u importieren“ und „Bibliothek neu einlesen“. Die Darstellung gilt
+/// sofort in der ganzen App (`DarstellungAnwenden`) und liegt in den Bibliotheksdaten.
+///
+/// Der m3u-Import liest die gewählte Datei einmalig, sucht ihre Titel in `Musik/` und legt eine normale
+/// Playlist an; Audiodateien werden nicht kopiert. Danach steht das Ergebnis darunter, mit den
+/// Einträgen, die nicht gefunden wurden.
 struct Einstellungen: View {
     let daten: Bibliotheksdaten
+    /// Liest beide Quellordner neu ein und sagt, was gefunden wurde.
+    let neuEinlesen: () async -> String
     @Environment(\.dismiss) private var schliessen
     @State private var dateiwahlOffen = false
     @State private var importiert: M3uImport?
     @State private var gefunden = 0
     @State private var fehler: String?
+    @State private var liestEin = false
+    @State private var eingelesen: String?
+    @State private var farbwaehlerOffen = false
 
     #if DEBUG
     @MainActor private static var startimportErledigt = false
@@ -23,6 +32,13 @@ struct Einstellungen: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Darstellung") {
+                    erscheinungsbild
+                    akzentfarbe
+                }
+                Section("Vorschau") {
+                    Darstellungsvorschau()
+                }
                 Section("Bibliothek") {
                     Button {
                         dateiwahlOffen = true
@@ -36,6 +52,34 @@ struct Einstellungen: View {
                         }
                     }
                     .tint(.primary)
+                    Button {
+                        Task {
+                            liestEin = true
+                            eingelesen = await neuEinlesen()
+                            liestEin = false
+                        }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Bibliothek neu einlesen")
+                                if let eingelesen, !liestEin {
+                                    Text(eingelesen)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if liestEin {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                    .tint(.primary)
+                    .disabled(liestEin)
                 }
                 if let importiert {
                     ergebnis(importiert)
@@ -54,6 +98,10 @@ struct Einstellungen: View {
                     Button("Fertig") { schliessen() }
                 }
             }
+            .sheet(isPresented: $farbwaehlerOffen) {
+                Farbwaehler(farbe: daten.akzentfarbe.uiFarbe) { daten.setze(akzentfarbe: .eigene($0)) }
+                    .presentationDetents([.medium, .large])
+            }
             .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: Self.dateitypen) { auswahl in
                 Task { await importieren(auswahl) }
             }
@@ -67,6 +115,92 @@ struct Einstellungen: View {
                 await importieren(.success(URL.documentsDirectory.appendingPathComponent(name)))
             }
             #endif
+        }
+    }
+
+    private var erscheinungsbild: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Erscheinungsbild")
+            Picker("Erscheinungsbild", selection: Binding(get: { daten.erscheinungsbild }, set: daten.setze(erscheinungsbild:))) {
+                ForEach(Erscheinungsbild.allCases, id: \.self) { wahl in
+                    Text(wahl.bezeichnung).tag(wahl)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text(Self.hinweis(zu: daten.erscheinungsbild))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private static func hinweis(zu erscheinungsbild: Erscheinungsbild) -> String {
+        switch erscheinungsbild {
+        case .system: "Folgt der Einstellung des iPhones."
+        case .hell: "Immer hell."
+        case .dunkel: "Immer dunkel."
+        }
+    }
+
+    /// Sechs Vorschläge und rechts der Farbwähler des Systems; die gewählte Farbe trägt einen Ring.
+    private var akzentfarbe: some View {
+        let gewaehlt = daten.akzentfarbe
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Akzentfarbe")
+            HStack(spacing: 0) {
+                ForEach(Akzentvorschlag.allCases, id: \.self) { vorschlag in
+                    let farbe = Akzentfarbe.vorschlag(vorschlag)
+                    Button {
+                        daten.setze(akzentfarbe: farbe)
+                    } label: {
+                        Circle()
+                            .fill(farbe.farbe)
+                            .frame(width: 32, height: 32)
+                            .padding(3)
+                            .overlay {
+                                if gewaehlt == farbe { Circle().strokeBorder(farbe.farbe, lineWidth: 2) }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(vorschlag.bezeichnung)
+                    .accessibilityAddTraits(gewaehlt == farbe ? .isSelected : [])
+                }
+                // Eigener „+“-Knopf statt `ColorPicker`: Dessen Farbfeld öffnete in der Form-Zeile
+                // neben den Vorschlägen im Simulator nichts.
+                Button {
+                    farbwaehlerOffen = true
+                } label: {
+                    EigeneFarbeSymbol(gewaehlt: gewaehlt)
+                        .frame(width: 32, height: 32)
+                        .padding(3)
+                        .overlay {
+                            if Self.istEigene(gewaehlt) { Circle().strokeBorder(gewaehlt.farbe, lineWidth: 2) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Eigene Farbe wählen")
+                .accessibilityAddTraits(Self.istEigene(gewaehlt) ? .isSelected : [])
+            }
+            Text(Self.beschreibung(von: gewaehlt))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private static func istEigene(_ farbe: Akzentfarbe) -> Bool {
+        if case .eigene = farbe { true } else { false }
+    }
+
+    private static func beschreibung(von farbe: Akzentfarbe) -> String {
+        switch farbe {
+        case let .vorschlag(vorschlag): "Gewählt: \(vorschlag.bezeichnung) · „+“ für eine eigene Farbe"
+        case .eigene: "Eigene Farbe aus dem Farbwähler"
         }
     }
 
@@ -125,6 +259,89 @@ struct Einstellungen: View {
             importiert = ergebnis
         } catch {
             fehler = "Die Datei konnte nicht gelesen werden: \(error.localizedDescription)"
+        }
+    }
+}
+
+/// Wie im Mockup: ein Abspielknopf, darunter der graue Buchbalken und der Balken zum Spulen in der
+/// Akzentfarbe, damit die Wahl gleich zu sehen ist.
+private struct Darstellungsvorschau: View {
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "play.fill")
+                .font(.title3)
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(.tint))
+            VStack(spacing: 10) {
+                balken(anteil: 0.31, hoehe: 3, fuellung: AnyShapeStyle(Color.gray))
+                balken(anteil: 0.58, hoehe: 4, fuellung: AnyShapeStyle(.tint))
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vorschau der Akzentfarbe")
+    }
+
+    private func balken(anteil: CGFloat, hoehe: CGFloat, fuellung: AnyShapeStyle) -> some View {
+        GeometryReader { platz in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.secondary.opacity(0.25))
+                Capsule().fill(fuellung).frame(width: platz.size.width * anteil)
+            }
+        }
+        .frame(height: hoehe)
+    }
+}
+
+/// Der „+“-Knopf wie im Mockup: ein Farbring, innen die eigene Farbe, sonst der Grund der Zeile, mit „+“.
+private struct EigeneFarbeSymbol: View {
+    let gewaehlt: Akzentfarbe
+
+    var body: some View {
+        let eigene: Color? = if case .eigene = gewaehlt { gewaehlt.farbe } else { nil }
+        ZStack {
+            Circle().fill(AngularGradient(
+                colors: [.red, .orange, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
+            Circle()
+                .fill(eigene ?? Color(uiColor: .secondarySystemGroupedBackground))
+                .padding(5)
+            Image(systemName: "plus")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(eigene == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
+        }
+    }
+}
+
+/// Der Farbwähler des Systems (`UIColorPickerViewController`) ohne Deckkraft; jede Wahl, auch beim
+/// Ziehen, geht sofort an `gewaehlt`.
+private struct Farbwaehler: UIViewControllerRepresentable {
+    let farbe: UIColor
+    let gewaehlt: (Farbwert) -> Void
+
+    func makeUIViewController(context: Context) -> UIColorPickerViewController {
+        let waehler = UIColorPickerViewController()
+        waehler.supportsAlpha = false
+        waehler.selectedColor = farbe
+        waehler.delegate = context.coordinator
+        return waehler
+    }
+
+    func updateUIViewController(_ waehler: UIColorPickerViewController, context: Context) {
+        context.coordinator.gewaehlt = gewaehlt
+    }
+
+    func makeCoordinator() -> Koordinator { Koordinator(gewaehlt: gewaehlt) }
+
+    final class Koordinator: NSObject, UIColorPickerViewControllerDelegate {
+        var gewaehlt: (Farbwert) -> Void
+
+        init(gewaehlt: @escaping (Farbwert) -> Void) {
+            self.gewaehlt = gewaehlt
+        }
+
+        func colorPickerViewController(_ waehler: UIColorPickerViewController, didSelect farbe: UIColor, continuously: Bool) {
+            gewaehlt(Farbwert(farbe))
         }
     }
 }
