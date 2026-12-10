@@ -167,6 +167,14 @@ final class GespeicherteBuchdaten {
     var zuletztGehoert: Date?
     /// `Buchstatus.rawValue`; nil bei Daten von vor dem Status.
     var status: String?
+    /// Korrektur des Namens; nil: Originalname.
+    var korrigierterName: String?
+    /// Korrektur der Serie; nil: keine Korrektur (es sei denn `ohneSerie`).
+    var korrigierteSerie: String?
+    /// Ausdrücklich aus jeder Serie genommen, auch wenn Tag oder Ordner eine nennen.
+    var ohneSerie: Bool = false
+    /// Korrektur der Stelle in der Serie.
+    var korrigierterTeil: Double?
     /// Optional und ohne Eindeutigkeit, wie CloudKit es verlangt.
     @Relationship(deleteRule: .cascade, inverse: \GespeichertesLesezeichen.buch)
     var lesezeichen: [GespeichertesLesezeichen]? = []
@@ -177,7 +185,12 @@ final class GespeicherteBuchdaten {
         Buchdaten(
             kennung: Buchkennung(normalisiertemNamen: name, dauer: dauer), position: position, tempo: tempo,
             zuletztGehoert: zuletztGehoert, lesezeichen: (lesezeichen ?? []).compactMap(\.lesezeichen),
-            status: status.flatMap(Buchstatus.init(rawValue:))
+            status: status.flatMap(Buchstatus.init(rawValue:)),
+            korrektur: Buchkorrektur(
+                name: korrigierterName,
+                serie: ohneSerie ? .keine : korrigierteSerie.map(Serienzuordnung.serie),
+                teil: korrigierterTeil
+            )
         )
     }
 
@@ -188,6 +201,19 @@ final class GespeicherteBuchdaten {
         tempo = daten.tempo
         zuletztGehoert = daten.zuletztGehoert
         status = daten.status?.rawValue
+        korrigierterName = daten.korrektur.name
+        switch daten.korrektur.serie {
+        case nil:
+            korrigierteSerie = nil
+            ohneSerie = false
+        case .keine:
+            korrigierteSerie = nil
+            ohneSerie = true
+        case let .serie(name):
+            korrigierteSerie = name
+            ohneSerie = false
+        }
+        korrigierterTeil = daten.korrektur.teil
     }
 }
 

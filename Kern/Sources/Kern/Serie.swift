@@ -3,7 +3,8 @@ import Foundation
 /// Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe.
 public struct Serie: Sendable, Hashable, Identifiable {
     public let name: String
-    /// In Lesereihenfolge: `PART`-Tag, sonst Nummer am Anfang des Dateinamens, sonst natürlich sortiert.
+    /// In Lesereihenfolge: deine Reihenfolge (`Buchkorrektur.teil`), sonst `PART`-Tag, sonst Nummer am
+    /// Anfang des Dateinamens, sonst natürlich sortiert. Alle drei teilen sich eine Zahlenfolge.
     public let buecher: [Buch]
 
     public init(name: String, buecher: [Buch]) {
@@ -25,6 +26,7 @@ public struct Serie: Sendable, Hashable, Identifiable {
     }
 
     private static func nummer(von buch: Buch) -> Double? {
+        if let teil = buch.korrektur.teil { return teil }
         if let teil = buch.teilAusTag, let zahl = fuehrendeZahl(in: teil) { return zahl }
         return fuehrendeZahl(in: dateiname(buch))
     }
