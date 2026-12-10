@@ -26,6 +26,15 @@ struct AbspielsteuerungTests {
         #expect(engine.spielt)
     }
 
+    @Test("Ein Buch lädt die Engine als Hörbuch, damit Sprache bei hohem Tempo klar bleibt")
+    func buchAlsHoerbuch() {
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+
+        steuerung.abspielen(buch("Effi Briest"))
+
+        #expect(engine.geladenerModus == .hoerbuecher)
+    }
+
     @Test("30 s vor und 15 s zurück")
     func springen() {
         let steuerung = Abspielsteuerung(engine: engine, daten: daten)
@@ -292,6 +301,7 @@ struct AbspielsteuerungTests {
 @MainActor
 final class FakeEngine: AudioEngine {
     private(set) var geladen: URL?
+    private(set) var geladenerModus: Modus?
     private(set) var spielt = false
     private(set) var position: TimeInterval = 0
     private(set) var tempo: Double = 1
@@ -303,8 +313,9 @@ final class FakeEngine: AudioEngine {
     var beiAnhalten: (() -> Void)?
     var beiWechsel: (() -> Void)?
 
-    func laden(_ url: URL, ab position: TimeInterval) {
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {
         geladen = url
+        geladenerModus = modus
         vorgemerkt = nil
         ladevorgaenge += 1
         self.position = position

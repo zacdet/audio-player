@@ -214,11 +214,11 @@ public final class Abspielsteuerung {
             gemerkt = position
             tempo = daten.tempo(für: buch) ?? 1
             engine.setzeTempo(tempo)
-            engine.laden(buch.url, ab: position)
+            engine.laden(buch.url, als: .hoerbuecher, ab: position)
         } else if self.buch?.url != buch.url {
             // Dasselbe Buch, inzwischen umbenannt oder verschoben.
             self.buch = buch
-            engine.laden(buch.url, ab: position)
+            engine.laden(buch.url, als: .hoerbuecher, ab: position)
         }
     }
 
@@ -601,7 +601,7 @@ public final class Abspielsteuerung {
         engine.setzeTempo(1)
         self.titel = titel
         position = start
-        engine.laden(titel.url, ab: start)
+        engine.laden(titel.url, als: .musik, ab: start)
         vormerkungAktualisieren()
     }
 

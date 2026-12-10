@@ -56,8 +56,8 @@ final class AVEngine: AudioEngine {
         beiAnhalten?()
     }
 
-    func laden(_ url: URL, ab position: TimeInterval) {
-        let eintrag = Self.eintrag(url)
+    func laden(_ url: URL, als modus: Modus, ab position: TimeInterval) {
+        let eintrag = Self.eintrag(url, als: modus)
         player.pause()
         player.removeAllItems()
         vorgemerkt = nil
@@ -73,17 +73,22 @@ final class AVEngine: AudioEngine {
         // Steuerung ohnehin neu vor.
         if let vorgemerkt, vorgemerkt === player.currentItem { return }
         if let vorgemerkt { player.remove(vorgemerkt) }
-        vorgemerkt = url.map(Self.eintrag)
+        // Vorgemerkt wird nur Musik.
+        vorgemerkt = url.map { Self.eintrag($0, als: .musik) }
         // Ans Ende der Warteschlange: Beim Wechsel kann der ausgespielte Eintrag noch darin stehen.
         if let vorgemerkt { player.insert(vorgemerkt, after: player.items().last) }
         // Ohne Vormerkung bleibt die Datei am Ende stehen, statt aus der Warteschlange zu fallen.
         player.actionAtItemEnd = vorgemerkt == nil ? .pause : .advance
     }
 
-    private static func eintrag(_ url: URL) -> AVPlayerItem {
+    private static func eintrag(_ url: URL, als modus: Modus) -> AVPlayerItem {
         let eintrag = AVPlayerItem(url: url)
-        // Tonhöhe bleibt bei jedem Tempo gleich; `.spectral` deckt 1/32× bis 32× ab.
-        eintrag.audioTimePitchAlgorithm = .spectral
+        // Tonhöhe bleibt bei jedem Tempo gleich; beide Verfahren decken 1/32× bis 32× ab. `.spectral`
+        // klingt bei Sprache ab etwa 2× blechern, `.timeDomain` ist für Sprache gedacht (#36).
+        eintrag.audioTimePitchAlgorithm = switch modus {
+        case .hoerbuecher: .timeDomain
+        case .musik: .spectral
+        }
         return eintrag
     }
 
