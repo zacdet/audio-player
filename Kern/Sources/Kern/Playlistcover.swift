@@ -5,8 +5,15 @@ import UniformTypeIdentifiers
 
 /// Die Cover eigener Playlists als Dateien `<id>.jpg` in einem Ordner im Speicher der App. Sie
 /// gehören nicht zu den Playlistdaten, damit der spätere Sync klein bleibt (ADR 0002).
-struct Playlistcover {
+final class Playlistcover {
     let ordner: URL
+    /// Schon gelesene Cover (nil: keins), damit Ansichten die Datei nicht bei jeder Änderung der
+    /// Bibliotheksdaten neu lesen, etwa wenn beim Hören alle paar Sekunden die Position gemerkt wird.
+    private var gelesen: [UUID: Data?] = [:]
+
+    init(ordner: URL) {
+        self.ordner = ordner
+    }
     /// Kantenlänge eines Covers in Pixeln höchstens; kleinere Bilder bleiben so klein.
     static let kante = 600
 
@@ -15,7 +22,10 @@ struct Playlistcover {
     }
 
     func daten(für id: UUID) -> Data? {
-        try? Data(contentsOf: datei(für: id))
+        if let bekannt = gelesen[id] { return bekannt }
+        let daten = try? Data(contentsOf: datei(für: id))
+        gelesen[id] = .some(daten)
+        return daten
     }
 
     /// Schneidet das Bild mittig quadratisch zu, verkleinert es und legt es als JPEG ab.
@@ -23,11 +33,13 @@ struct Playlistcover {
         let jpeg = try Self.quadratischesJPEG(aus: bild)
         try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
         try jpeg.write(to: datei(für: id), options: .atomic)
+        gelesen[id] = jpeg
     }
 
     /// Fehlt die Datei schon, ist das kein Fehler.
     func entferne(für id: UUID) {
         try? FileManager.default.removeItem(at: datei(für: id))
+        gelesen[id] = .some(nil)
     }
 
     private func datei(für id: UUID) -> URL {
