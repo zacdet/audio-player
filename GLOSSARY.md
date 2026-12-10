@@ -1,4 +1,4 @@
-# Audio-Player
+# Lauscher
 
 Eine App zum Hören eigener Audiodateien: Musik und Hörbücher, je mit eigenen Regeln.
 
