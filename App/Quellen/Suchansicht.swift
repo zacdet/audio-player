@@ -1,10 +1,11 @@
 import Kern
 import SwiftUI
 
-/// Die Suche (Lupe oben) nach Mockup „Navigation“: Suchfeld mit „Abbrechen“, darunter die Treffer
-/// nur aus dem aktiven Modus. Bei Musik Künstler, Alben und Titel; ein Tipp auf einen Titel spielt die
-/// gefundenen Titel ab diesem.
+/// Die Treffer der Suche, nur aus dem aktiven Modus. Das Suchfeld selbst gehört der Hauptansicht
+/// (`.searchable`, erscheint beim Herunterziehen der Liste). Bei Musik Künstler, Alben und Titel; ein
+/// Tipp auf einen Titel spielt die gefundenen Titel ab diesem.
 struct Suchansicht: View {
+    let suchbegriff: String
     let modus: Modus
     let buecher: [Buch]
     let musik: Musikbibliothek
@@ -12,34 +13,9 @@ struct Suchansicht: View {
     let abspielenBuch: (Buch) -> Void
     let abspielenTitel: (_ titel: [Titel], _ ab: Int?) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
-    let schliessen: () -> Void
-
-    @State private var suchbegriff = ""
-    @FocusState private var fokus: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    TextField(modus == .musik ? "In Musik suchen" : "In Hörbüchern suchen", text: $suchbegriff)
-                        .focused($fokus)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 40)
-                .background(Color(.secondarySystemFill), in: .rect(cornerRadius: 10))
-                Button("Abbrechen", action: schliessen)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-
-            ergebnisse
-        }
-        .onAppear { fokus = true }
+        ergebnisse
     }
 
     @ViewBuilder

@@ -3,16 +3,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus,
-/// ohne die Wiedergabe anzuhalten. Links das Zahnrad für die Einstellungen, rechts die Lupe für die
-/// Suche im aktiven Modus und „+“ für den Import, unten der Mini-Player. An die App geteilte Dateien
-/// („Öffnen in“) landen in derselben Abfrage „Musik oder Hörbuch?“ wie die über „+“ gewählten.
+/// ohne die Wiedergabe anzuhalten. Links das Zahnrad für die Einstellungen, rechts „+“ für den Import,
+/// unten der Mini-Player. Die Suche im aktiven Modus erscheint, wenn man die Liste oben herunterzieht,
+/// damit sie mit dem Daumen erreichbar ist; ohne Wischgeste über die VoiceOver-Aktion „Suchen“. An die
+/// App geteilte Dateien („Öffnen in“) landen in derselben Abfrage „Musik oder Hörbuch?“ wie die über
+/// „+“ gewählten.
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
 
     @State private var buecher: [Buch] = []
     @State private var musik: Musikbibliothek = .leer
     @State private var playerOffen = false
+    /// Das Suchfeld ist aktiv; dann zeigt die Startansicht die Treffer statt der Liste.
     @State private var sucht = false
+    @State private var suchbegriff = ""
     @State private var einstellungenOffen = false
     @State private var dateiwahlOffen = false
     /// Wird sofort gesetzt, damit weitere geteilte Dateien angehängt werden; gezeigt wird die
@@ -36,6 +40,15 @@ struct Hauptansicht: View {
         NavigationStack(path: $pfad) {
             inhalt
                 .platzFuerMiniPlayer()
+                // An der Startansicht, nicht am Stack: Album, Serie usw. bekommen keine eigene Suche.
+                // `automatic` versteckt das Feld beim Scrollen; es erscheint beim Herunterziehen.
+                .searchable(
+                    text: $suchbegriff,
+                    isPresented: $sucht,
+                    placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: modus == .musik ? "Titel, Künstler, Album" : "Titel, Autor, Serie"
+                )
+                .autocorrectionDisabled()
                 // Hier an der Wurzel, nicht in Musik- oder Suchansicht: So gibt es die Ziele auch im
                 // Moment, in dem „Gehe zu Künstler“ aus dem Hörbuch-Modus in den Musik-Modus wechselt.
                 .navigationDestination(for: Album.self) { album in
@@ -52,6 +65,8 @@ struct Hauptansicht: View {
                 .toolbar {
                     ToolbarItem(placement: .principal) {
                         ModusUmschalter(modus: Binding(get: { modus }, set: steuerung.wechsleModus(zu:)))
+                            // Die Suche ohne Wischgeste: VoiceOver-Aktion am Element, das oben immer da ist.
+                            .accessibilityAction(named: "Suchen") { sucht = true }
                     }
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
@@ -61,23 +76,13 @@ struct Hauptansicht: View {
                         }
                         .accessibilityLabel("Einstellungen")
                     }
-                    if !sucht {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                sucht = true
-                            } label: {
-                                Image(systemName: "magnifyingglass")
-                            }
-                            .accessibilityLabel("Suchen")
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            dateiwahlOffen = true
+                        } label: {
+                            Image(systemName: "plus")
                         }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                dateiwahlOffen = true
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .accessibilityLabel("Importieren")
-                        }
+                        .accessibilityLabel("Importieren")
                     }
                 }
         }
@@ -160,11 +165,9 @@ struct Hauptansicht: View {
     private var inhalt: some View {
         if sucht {
             Suchansicht(
-                modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
+                suchbegriff: suchbegriff, modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
                 abspielenBuch: buchAbspielen, abspielenTitel: titelAbspielen, zufaellig: zufaelligAbspielen
-            ) {
-                sucht = false
-            }
+            )
         } else {
             switch modus {
             case .hoerbuecher:
@@ -195,9 +198,15 @@ struct Hauptansicht: View {
     /// und den Künstler direkt über die Liste legen, statt über das, was im Stack lag.
     private func kuenstlerAusPlayer(_ kuenstler: Kuenstler) {
         playerOffen = false
-        sucht = false
+        sucheBeenden()
         steuerung.wechsleModus(zu: .musik)
         pfad = NavigationPath([kuenstler])
+    }
+
+    /// Wie „Abbrechen“ im Suchfeld: zurück zur Liste, der Suchbegriff ist weg.
+    private func sucheBeenden() {
+        sucht = false
+        suchbegriff = ""
     }
 
     /// Öffnet die Abfrage „Musik oder Hörbuch?“. Kommen weitere Dateien, solange sie offen ist (mehrere
@@ -237,7 +246,7 @@ struct Hauptansicht: View {
         // Nur wenn etwas angekommen ist, in dessen Modus wechseln.
         if fehlgeschlagen.count < auftrag.dateien.count {
             steuerung.wechsleModus(zu: ziel)
-            sucht = false
+            sucheBeenden()
         }
         importe += 1
     }
