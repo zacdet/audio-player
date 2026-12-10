@@ -2,12 +2,17 @@ import Kern
 import SwiftUI
 
 /// Inhalt des „…“-Menüs eines Buchs: in der Hörbuchliste über langes Drücken, im Player über „…“.
-/// Hier wird der Status von Hand gesetzt; weitere Einträge (Umbenennen) folgen mit späteren Tickets.
+/// Hier wird der Status von Hand gesetzt, das Buch umbenannt und einer Serie zugeordnet oder aus
+/// ihr genommen. Umbenennen und „Zur Serie hinzufügen…“ öffnen ihre Abfrage über `buchaktionen`
+/// der umgebenden Ansicht; ohne sie fehlen die beiden Einträge.
 struct Buchmenue: View {
     let buch: Buch
     let steuerung: Abspielsteuerung
+    @Environment(\.buchaktion) private var buchaktion
 
     var body: some View {
+        // Mit der heutigen Korrektur: Das Buch des Players kennt nur den neuen Namen.
+        let buch = steuerung.daten.korrigiert(buch)
         Picker(
             "Status",
             selection: Binding(
@@ -20,6 +25,149 @@ struct Buchmenue: View {
             }
         }
         .pickerStyle(.inline)
+        Section {
+            if let buchaktion {
+                Button("Umbenennen", systemImage: "pencil") { buchaktion(.umbenennen(buch)) }
+                Button("Zur Serie hinzufügen…", systemImage: "books.vertical") { buchaktion(.zurSerie(buch)) }
+            }
+            if let serie = buch.serienname {
+                Button("Aus „\(serie)“ entfernen", systemImage: "minus.circle") {
+                    steuerung.daten.entferneAusSerie(buch)
+                }
+            }
+        }
+    }
+}
+
+/// Was das „…“-Menü eines Buchs bei der umgebenden Ansicht auslöst.
+enum Buchaktion {
+    case umbenennen(Buch)
+    case zurSerie(Buch)
+}
+
+struct BuchaktionAusloesen {
+    let ausloesen: @MainActor (Buchaktion) -> Void
+
+    @MainActor func callAsFunction(_ aktion: Buchaktion) { ausloesen(aktion) }
+}
+
+extension EnvironmentValues {
+    @Entry var buchaktion: BuchaktionAusloesen?
+}
+
+extension View {
+    /// Zeigt die Abfragen für Umbenennen und „Zur Serie hinzufügen…“, die ein `Buchmenue` darin
+    /// auslöst. `buecher`: alle Bücher, für die Liste der Serien.
+    func buchaktionen(steuerung: Abspielsteuerung, buecher: [Buch]) -> some View {
+        modifier(Buchaktionen(steuerung: steuerung, buecher: buecher))
+    }
+}
+
+private struct Buchaktionen: ViewModifier {
+    let steuerung: Abspielsteuerung
+    let buecher: [Buch]
+    @State private var umbenennen: Buch?
+    @State private var name = ""
+    @State private var serienwahl: Buch?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.buchaktion, BuchaktionAusloesen { aktion in
+                switch aktion {
+                case let .umbenennen(buch):
+                    name = buch.name
+                    umbenennen = buch
+                case let .zurSerie(buch):
+                    serienwahl = buch
+                }
+            })
+            .alert(
+                "Buch umbenennen",
+                isPresented: Binding(get: { umbenennen != nil }, set: { if !$0 { umbenennen = nil } }),
+                presenting: umbenennen
+            ) { buch in
+                TextField("Name", text: $name)
+                Button("Abbrechen", role: .cancel) {}
+                Button("Sichern") { steuerung.benenne(buch, um: name) }
+            } message: { buch in
+                Text("Die Datei bleibt unverändert. Leer lassen für „\(buch.originalname)“.")
+            }
+            .sheet(item: $serienwahl) { buch in
+                Serienwahl(buch: buch, buecher: buecher, daten: steuerung.daten)
+            }
+    }
+}
+
+/// „Zur Serie hinzufügen…“: die Serien der Bibliothek zur Wahl, darüber „Neue Serie“. Ein Tipp stellt
+/// das Buch ans Ende der Serie und schließt; die Serie, in der es schon steht, trägt ein Häkchen.
+private struct Serienwahl: View {
+    let buch: Buch
+    let buecher: [Buch]
+    let daten: Bibliotheksdaten
+    @Environment(\.dismiss) private var schliessen
+    @State private var neuAnlegen = false
+
+    var body: some View {
+        let buch = daten.korrigiert(buch)
+        let alle = daten.korrigiert(buecher)
+        NavigationStack {
+            List {
+                Button {
+                    neuAnlegen = true
+                } label: {
+                    Label("Neue Serie", systemImage: "plus")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
+                ForEach(Bibliothek.serien(aus: alle)) { serie in
+                    let schonDrin = serie.name == buch.serienname
+                    Button {
+                        daten.fuegeHinzu(buch, zuSerie: serie.name, in: alle)
+                        schliessen()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(serie.name)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Text(serie.buecher.count == 1 ? "1 Band" : "\(serie.buecher.count) Bände")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            if schonDrin {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(schonDrin)
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("Zur Serie hinzufügen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { schliessen() }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                Text(buch.name)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .namensabfrage("Neue Serie", isPresented: $neuAnlegen, vorschlag: "") { name in
+                daten.fuegeHinzu(buch, zuSerie: name, in: alle)
+                schliessen()
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

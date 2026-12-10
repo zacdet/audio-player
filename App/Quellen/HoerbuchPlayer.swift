@@ -7,6 +7,8 @@ import SwiftUI
 /// aktuellen Stelle; „…“ oben rechts ist das Menü des Buchs. Ausgabe kommt mit einem späteren Ticket.
 struct HoerbuchPlayer: View {
     let steuerung: Abspielsteuerung
+    /// Alle Bücher, für „Zur Serie hinzufügen…“ im „…“-Menü.
+    let buecher: [Buch]
     @Environment(\.dismiss) private var schliessen
     /// Welches Fenster über dem Player liegt.
     @State private var fenster: Fenster?
@@ -118,6 +120,7 @@ struct HoerbuchPlayer: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(.background)
             }
+            .buchaktionen(steuerung: steuerung, buecher: buecher)
         }
     }
 
