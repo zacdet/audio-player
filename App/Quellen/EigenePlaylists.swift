@@ -98,6 +98,7 @@ struct EigenePlaylistansicht: View {
     @Environment(\.dismiss) private var schliessen
     @State private var umbenennen = false
     @State private var loeschenFragen = false
+    @State private var bearbeiten: EditMode = .inactive
 
     private static let rand = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
 
@@ -177,12 +178,16 @@ struct EigenePlaylistansicht: View {
                 }
                 .accessibilityLabel("Playlist-Menü")
             }
-            if !titel.isEmpty {
+            if !titel.isEmpty || bearbeiten.isEditing {
                 ToolbarItem(placement: .topBarTrailing) {
-                    EditButton()
+                    // Eigener Knopf statt `EditButton`, damit er deutsch beschriftet ist.
+                    Button(bearbeiten.isEditing ? "Fertig" : "Bearbeiten") {
+                        withAnimation { bearbeiten = bearbeiten.isEditing ? .inactive : .active }
+                    }
                 }
             }
         }
+        .environment(\.editMode, $bearbeiten)
         .namensabfrage("Playlist umbenennen", isPresented: $umbenennen, vorschlag: playlist.name) { name in
             steuerung.daten.benenne(playlist, um: name)
         }

@@ -25,13 +25,13 @@ struct Einstellungen: View {
                     } label: {
                         HStack {
                             Text("Playlist aus .m3u importieren")
-                                .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .tint(.primary)
                 }
                 if let importiert {
                     ergebnis(importiert)
@@ -53,6 +53,14 @@ struct Einstellungen: View {
             .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: Self.dateitypen) { auswahl in
                 Task { await importieren(auswahl) }
             }
+            #if DEBUG
+            // Nur für die Bildschirmprüfung im Simulator, dessen Dateiauswahl sich nicht fernsteuern
+            // lässt: Startargument `-m3uImport <Dateiname im Dokumente-Ordner>` importiert ohne Auswahl.
+            .task {
+                guard importiert == nil, let name = UserDefaults.standard.string(forKey: "m3uImport") else { return }
+                await importieren(.success(URL.documentsDirectory.appendingPathComponent(name)))
+            }
+            #endif
         }
     }
 
