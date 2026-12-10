@@ -49,8 +49,6 @@ struct Hauptansicht: View {
                     prompt: modus == .musik ? "Titel, Künstler, Album" : "Titel, Autor, Serie"
                 )
                 .autocorrectionDisabled()
-                // Ohne Wischgeste: an den Zeilen der Liste und sicher am Modus-Umschalter oben.
-                .accessibilityAction(named: "Suchen") { sucht = true }
                 // Hier an der Wurzel, nicht in Musik- oder Suchansicht: So gibt es die Ziele auch im
                 // Moment, in dem „Gehe zu Künstler“ aus dem Hörbuch-Modus in den Musik-Modus wechselt.
                 .navigationDestination(for: Album.self) { album in
@@ -67,6 +65,7 @@ struct Hauptansicht: View {
                 .toolbar {
                     ToolbarItem(placement: .principal) {
                         ModusUmschalter(modus: Binding(get: { modus }, set: steuerung.wechsleModus(zu:)))
+                            // Die Suche ohne Wischgeste: VoiceOver-Aktion am Element, das oben immer da ist.
                             .accessibilityAction(named: "Suchen") { sucht = true }
                     }
                     ToolbarItem(placement: .topBarLeading) {
