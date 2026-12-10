@@ -52,18 +52,22 @@ final class AVEngine: AudioEngine {
         if let zeitBeobachter { player.removeTimeObserver(zeitBeobachter) }
         if let blendBeobachter { player.removeTimeObserver(blendBeobachter) }
         player = neu
+        // Eine schon eingereihte Meldung des vorigen Players darf nach dem Wechsel nichts mehr melden.
         zeitBeobachter = neu.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main
-        ) { [weak self] zeit in
+        ) { [weak self, weak neu] zeit in
             MainActor.assumeIsolated {
-                guard let self, self.offeneSpruenge == 0, self.player.currentItem != nil else { return }
+                guard let self, self.player === neu, self.offeneSpruenge == 0, self.player.currentItem != nil else { return }
                 self.beiFortschritt?(zeit.seconds)
             }
         }
         blendBeobachter = neu.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main
-        ) { [weak self] zeit in
-            MainActor.assumeIsolated { self?.ueberblendenWennFaellig(bei: zeit.seconds) }
+        ) { [weak self, weak neu] zeit in
+            MainActor.assumeIsolated {
+                guard let self, self.player === neu else { return }
+                self.ueberblendenWennFaellig(bei: zeit.seconds)
+            }
         }
     }
 
@@ -219,12 +223,14 @@ final class AVEngine: AudioEngine {
         beobachten(neu)
         endeBeobachten(eintrag)
         if rest > 0 {
+            // Beide über dieselbe Zeit, sonst sackt die Lautstärke ab, wenn die Überblendung erst
+            // innerhalb der letzten Sekunden beginnt (Sprung oder spät geänderte Einstellung).
             neu.volume = 0
-            rampe(neu, nach: 1, ueber: vormerkung.dauer)
+            rampe(neu, nach: 1, ueber: rest)
         }
         neu.play()
         Self.protokoll.debug(
-            "Automatisch: Überblenden \(vormerkung.dauer, privacy: .public) s, Ausklingen \(rest, privacy: .public) s"
+            "Automatisch: Überblenden \(rest, privacy: .public) s (eingestellt \(vormerkung.dauer, privacy: .public) s)"
         )
         beiWechsel?()
     }
@@ -247,6 +253,7 @@ final class AVEngine: AudioEngine {
     /// Beendet jede laufende Blende sofort: Der ausklingende Player verstummt, der aktuelle spielt in
     /// voller Lautstärke. Pause, Sprung, Laden und Anhalten durch das System gehen hier durch.
     private func blendenBeenden() {
+        if !rampen.isEmpty || ausklingend != nil { Self.protokoll.debug("Blende sofort beendet") }
         rampen.removeAll()
         rampenTakt?.invalidate()
         rampenTakt = nil
@@ -262,7 +269,8 @@ final class AVEngine: AudioEngine {
     /// Eine Lautstärkekurve von der aktuellen Lautstärke von `ziel` nach `nach` (0 oder 1) über
     /// `dauer` Sekunden; gleiche Leistung, damit die Mitte nicht einsackt.
     private func rampe(_ ziel: AVPlayer, nach: Float, ueber dauer: TimeInterval) {
-        rampen.append(Rampe(player: ziel, nach: nach, beginn: .now, dauer: max(dauer, 0.05)))
+        rampen.removeAll { $0.player === ziel }
+        rampen.append(Rampe(player: ziel, von: ziel.volume, nach: nach, beginn: .now, dauer: max(dauer, 0.05)))
         guard rampenTakt == nil else { return }
         let takt = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.rampenFortschreiben() }
@@ -275,7 +283,8 @@ final class AVEngine: AudioEngine {
         let jetzt = Date.now
         for rampe in rampen {
             let anteil = Float(min(jetzt.timeIntervalSince(rampe.beginn) / rampe.dauer, 1))
-            rampe.player.volume = rampe.nach == 1 ? sin(anteil * .pi / 2) : cos(anteil * .pi / 2)
+            let kurve = rampe.nach == 1 ? sin(anteil * .pi / 2) : 1 - cos(anteil * .pi / 2)
+            rampe.player.volume = rampe.von + (rampe.nach - rampe.von) * kurve
         }
         let fertig = rampen.filter { jetzt.timeIntervalSince($0.beginn) >= $0.dauer }
         rampen.removeAll { jetzt.timeIntervalSince($0.beginn) >= $0.dauer }
@@ -337,6 +346,7 @@ final class AVEngine: AudioEngine {
 /// Eine laufende Lautstärkekurve eines Players.
 private struct Rampe {
     let player: AVPlayer
+    let von: Float
     let nach: Float
     let beginn: Date
     let dauer: TimeInterval

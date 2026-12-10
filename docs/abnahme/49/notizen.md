@@ -24,6 +24,17 @@ nicht ein Sprung.
 | kurze Fixture-Titel nacheinander (1–2 s) | 6 s | gekürzt auf die halbe Länge des kürzeren | `Automatisch: Überblenden 0.5 s` / `0.48 s` |
 | Morgen Zwei → „ohne tags“ (anderes Album) | 0 (Aus) | lückenlos | `20:42:18 Lückenlos weiter` |
 
+### Zweiter Lauf nach Nachbesserung der Engine
+
+Morgenalbum mit „Wiederholen alle“: Morgen Zwei → Morgen Eins steht nicht direkt hintereinander,
+also wird übergeblendet.
+
+| Fall | Erwartet | Protokoll |
+| --- | --- | --- |
+| Sprung auf 3,5 s vor das Ende (mitten ins Zeitfenster) | Ausklingen und Einblenden beide über die Restzeit, kein Lautstärkeloch | `20:49:18 … Ausklingen 3.47 s`, `20:49:22 Ausgeklungen` (die neue Datei blendet seit der Nachbesserung ebenfalls über die Restzeit ein) |
+| Pause 0,7 s nach Beginn der Überblendung | Blende endet sofort, der neue Titel steht in voller Lautstärke | `20:49:51 Automatisch: Überblenden 6.0 s`, `20:49:52 Blende sofort beendet` |
+| Fortsetzen nach dieser Pause | Morgen Eins läuft normal weiter | Anzeige 0:00 → 0:03 nach 3 s |
+
 Bei der automatischen Überblendung springt die Anzeige zu Beginn der Überblendung auf den neuen
 Titel (Bild 3 → 4: bei −0:07 noch Abend Zwei, kurz darauf Morgen Eins bei 0:01).
 
