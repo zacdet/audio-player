@@ -6,13 +6,16 @@ extension Akzentfarbe {
     /// Die Farbe in SwiftUI; folgt Hell und Dunkel wie `uiFarbe`.
     var farbe: Color { Color(uiColor: uiFarbe) }
 
-    /// Die Farbe für UIKit. „Schwarz“ wird im Dunkeln hell, sonst verschwänden Knöpfe und Balken auf
-    /// dem dunklen Grund; alle anderen Farben bleiben, wie gewählt.
+    /// Die Farbe für UIKit, je nach Hell oder Dunkel (`farbwert(dunkel:)`).
     var uiFarbe: UIColor {
-        let hell = Self.uiFarbe(farbwert)
-        guard self == .vorschlag(.schwarz) else { return hell }
-        let dunkel = Self.uiFarbe(Farbwert(rot: 0xF2, gruen: 0xF1, blau: 0xEE))
-        return UIColor { $0.userInterfaceStyle == .dark ? dunkel : hell }
+        UIColor { merkmale in Self.uiFarbe(farbwert(dunkel: merkmale.userInterfaceStyle == .dark)) }
+    }
+
+    /// Schrift und Symbole auf einer Fläche in der Akzentfarbe: weiß, auf hellen Farben schwarz.
+    var schrift: Color {
+        Color(uiColor: UIColor { merkmale in
+            farbwert(dunkel: merkmale.userInterfaceStyle == .dark).istHell ? .black : .white
+        })
     }
 
     private static func uiFarbe(_ farbwert: Farbwert) -> UIColor {
@@ -68,10 +71,10 @@ private struct DarstellungAnwenden: ViewModifier {
     }
 
     private func anwenden(_ erscheinungsbild: Erscheinungsbild, _ akzentfarbe: Akzentfarbe) {
-        let fenster = UIApplication.shared.connectedScenes
+        let alleFenster = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
-        for fenster in fenster {
+        for fenster in alleFenster {
             fenster.overrideUserInterfaceStyle = erscheinungsbild.uiStil
             fenster.tintColor = akzentfarbe.uiFarbe
         }

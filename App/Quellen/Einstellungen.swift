@@ -37,7 +37,7 @@ struct Einstellungen: View {
                     akzentfarbe
                 }
                 Section("Vorschau") {
-                    Darstellungsvorschau()
+                    Darstellungsvorschau(akzentfarbe: daten.akzentfarbe)
                 }
                 Section("Bibliothek") {
                     Button {
@@ -128,19 +128,11 @@ struct Einstellungen: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            Text(Self.hinweis(zu: daten.erscheinungsbild))
+            Text(daten.erscheinungsbild.hinweis)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)
-    }
-
-    private static func hinweis(zu erscheinungsbild: Erscheinungsbild) -> String {
-        switch erscheinungsbild {
-        case .system: "Folgt der Einstellung des iPhones."
-        case .hell: "Immer hell."
-        case .dunkel: "Immer dunkel."
-        }
     }
 
     /// Sechs Vorschläge und rechts der Farbwähler des Systems; die gewählte Farbe trägt einen Ring.
@@ -177,24 +169,20 @@ struct Einstellungen: View {
                         .frame(width: 32, height: 32)
                         .padding(3)
                         .overlay {
-                            if Self.istEigene(gewaehlt) { Circle().strokeBorder(gewaehlt.farbe, lineWidth: 2) }
+                            if gewaehlt.istEigene { Circle().strokeBorder(gewaehlt.farbe, lineWidth: 2) }
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Eigene Farbe wählen")
-                .accessibilityAddTraits(Self.istEigene(gewaehlt) ? .isSelected : [])
+                .accessibilityAddTraits(gewaehlt.istEigene ? .isSelected : [])
             }
             Text(Self.beschreibung(von: gewaehlt))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)
-    }
-
-    private static func istEigene(_ farbe: Akzentfarbe) -> Bool {
-        if case .eigene = farbe { true } else { false }
     }
 
     private static func beschreibung(von farbe: Akzentfarbe) -> String {
@@ -266,11 +254,13 @@ struct Einstellungen: View {
 /// Wie im Mockup: ein Abspielknopf, darunter der graue Buchbalken und der Balken zum Spulen in der
 /// Akzentfarbe, damit die Wahl gleich zu sehen ist.
 private struct Darstellungsvorschau: View {
+    let akzentfarbe: Akzentfarbe
+
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: "play.fill")
                 .font(.title3)
-                .foregroundStyle(.white)
+                .foregroundStyle(akzentfarbe.schrift)
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(.tint))
             VStack(spacing: 10) {
@@ -299,7 +289,7 @@ private struct EigeneFarbeSymbol: View {
     let gewaehlt: Akzentfarbe
 
     var body: some View {
-        let eigene: Color? = if case .eigene = gewaehlt { gewaehlt.farbe } else { nil }
+        let eigene: Color? = gewaehlt.istEigene ? gewaehlt.farbe : nil
         ZStack {
             Circle().fill(AngularGradient(
                 colors: [.red, .orange, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
@@ -308,7 +298,7 @@ private struct EigeneFarbeSymbol: View {
                 .padding(5)
             Image(systemName: "plus")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(eigene == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
+                .foregroundStyle(eigene == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(gewaehlt.schrift))
         }
     }
 }

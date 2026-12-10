@@ -240,7 +240,7 @@ struct HoerbuchPlayer: View {
             } label: {
                 Image(systemName: steuerung.spielt ? "pause.fill" : "play.fill")
                     .font(.system(size: 28))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(steuerung.daten.akzentfarbe.schrift)
                     .frame(width: 72, height: 72)
                     .background(Circle().fill(.tint))
             }

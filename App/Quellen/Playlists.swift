@@ -54,7 +54,7 @@ struct Playlistliste: View {
                 let anzahl = daten.titel(mit: bewertung, aus: musik.titel).count
                 NavigationLink(value: bewertung) {
                     HStack(spacing: 14) {
-                        Playlistbild(bewertung: bewertung, groesse: 52)
+                        Playlistbild(bewertung: bewertung, groesse: 52, akzentfarbe: daten.akzentfarbe)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(bewertung.playlistname)
                                 .font(.body.weight(.semibold))
@@ -95,7 +95,7 @@ struct AutomatischePlaylistansicht: View {
         List {
             Group {
                 HStack(alignment: .bottom, spacing: 16) {
-                    Playlistbild(bewertung: bewertung, groesse: 132)
+                    Playlistbild(bewertung: bewertung, groesse: 132, akzentfarbe: steuerung.daten.akzentfarbe)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(bewertung.playlistname)
                             .font(.title3.weight(.bold))
@@ -153,6 +153,8 @@ struct AutomatischePlaylistansicht: View {
 private struct Playlistbild: View {
     let bewertung: Bewertung
     let groesse: CGFloat
+    /// Für die Farbe des Daumens auf der Akzentfarbe.
+    let akzentfarbe: Akzentfarbe
 
     var body: some View {
         RoundedRectangle(cornerRadius: groesse > 80 ? 8 : 6)
@@ -161,7 +163,7 @@ private struct Playlistbild: View {
             .overlay {
                 Image(systemName: bewertung.symbol(gefuellt: true))
                     .font(.system(size: groesse * 0.45))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(bewertung == .gefaelltMir ? akzentfarbe.schrift : .white)
             }
             .accessibilityHidden(true)
     }

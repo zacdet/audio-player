@@ -95,3 +95,12 @@ _Avoid_: Repeat, Schleife
 mit „Gefällt mir nicht“ ist **abgelehnt**: Die Folge überspringt ihn bei Shuffle, beim Weiterspielen und
 bei Weiter/Zurück; gezielt gewählt oder unter „Als Nächstes“ spielt er.
 _Avoid_: Like, Rating, Sterne
+
+**Erscheinungsbild**:
+Hell oder Dunkel: wie das iPhone (System) oder in den Einstellungen fest gewählt.
+_Avoid_: Theme, Modus (das ist Musik oder Hörbücher)
+
+**Akzentfarbe**:
+Die Farbe für Knöpfe, Balken und alles Hervorgehobene: einer der sechs Vorschläge (Orange, Blau, Grün,
+Violett, Rot, Schwarz) oder eine eigene aus dem Farbwähler des Systems. Schwarz erscheint im Dunkeln hell.
+_Avoid_: Tint, Themenfarbe

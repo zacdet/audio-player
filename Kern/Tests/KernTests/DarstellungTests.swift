@@ -91,6 +91,24 @@ struct DarstellungTests {
         #expect(daten.akzentfarbe == .vorschlag(.blau))
     }
 
+    @Test("Schwarz wird im Dunkeln hell, alle anderen Farben bleiben, wie gewählt")
+    func imDunkeln() {
+        #expect(Akzentfarbe.vorschlag(.schwarz).farbwert(dunkel: true).hex == "#F2F1EE")
+        #expect(Akzentfarbe.vorschlag(.schwarz).farbwert(dunkel: false).hex == "#151514")
+        #expect(Akzentfarbe.vorschlag(.orange).farbwert(dunkel: true).hex == "#D9531E")
+        #expect(Akzentfarbe.eigene(Farbwert(hex: "#0E8C8C")!).farbwert(dunkel: true).hex == "#0E8C8C")
+    }
+
+    @Test("Auf hellen Akzentfarben steht dunkle Schrift, auf den Vorschlägen weiße")
+    func schriftAufAkzent() {
+        for vorschlag in Akzentvorschlag.allCases {
+            #expect(!Akzentfarbe.vorschlag(vorschlag).farbwert(dunkel: false).istHell, "\(vorschlag)")
+        }
+        #expect(Akzentfarbe.vorschlag(.schwarz).farbwert(dunkel: true).istHell)
+        #expect(Farbwert(hex: "#FFCC00")!.istHell)
+        #expect(!Farbwert(hex: "#0E8C8C")!.istHell)
+    }
+
     @Test("Farbwert aus Anteilen 0…1: gerundet und auf den sRGB-Bereich begrenzt")
     func farbwertAusAnteilen() {
         #expect(Farbwert(anteilRot: 0.5, gruen: 1.2, blau: -0.1).hex == "#80FF00")

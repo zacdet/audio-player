@@ -14,13 +14,22 @@ public enum Erscheinungsbild: String, CaseIterable, Sendable {
         case .dunkel: "Dunkel"
         }
     }
+
+    /// Die Zeile unter der Wahl in den Einstellungen.
+    public var hinweis: String {
+        switch self {
+        case .system: "Folgt der Einstellung des iPhones."
+        case .hell: "Immer hell."
+        case .dunkel: "Immer dunkel."
+        }
+    }
 }
 
 /// Eine Farbe im sRGB-Raum, je Kanal 0…255.
 public struct Farbwert: Sendable, Hashable {
-    public var rot: Int
-    public var gruen: Int
-    public var blau: Int
+    public private(set) var rot: Int
+    public private(set) var gruen: Int
+    public private(set) var blau: Int
 
     public init(rot: Int, gruen: Int, blau: Int) {
         self.rot = Self.begrenzt(rot)
@@ -48,6 +57,16 @@ public struct Farbwert: Sendable, Hashable {
     /// Die Kanäle als Anteile 0…1.
     public var anteile: (rot: Double, gruen: Double, blau: Double) {
         (Double(rot) / 255, Double(gruen) / 255, Double(blau) / 255)
+    }
+
+    /// Ob dunkle Schrift auf dieser Farbe besser zu lesen ist als weiße: relative Helligkeit (WCAG)
+    /// über 0,5. Die Vorschläge bleiben darunter und tragen weiße Schrift wie bisher.
+    public var istHell: Bool {
+        func linear(_ kanal: Double) -> Double {
+            kanal <= 0.04045 ? kanal / 12.92 : pow((kanal + 0.055) / 1.055, 2.4)
+        }
+        let (r, g, b) = anteile
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > 0.5
     }
 
     private static func begrenzt(_ wert: Int) -> Int { min(max(wert, 0), 255) }
@@ -102,6 +121,17 @@ public enum Akzentfarbe: Sendable, Hashable {
         case let .vorschlag(vorschlag): vorschlag.farbwert
         case let .eigene(farbwert): farbwert
         }
+    }
+
+    /// Die Farbe, wie sie im Hellen bzw. Dunkeln erscheint. „Schwarz“ wird im Dunkeln hell, sonst
+    /// verschwänden Knöpfe und Balken auf dem dunklen Grund; alle anderen bleiben, wie gewählt.
+    public func farbwert(dunkel: Bool) -> Farbwert {
+        dunkel && self == .vorschlag(.schwarz) ? Farbwert(rot: 0xF2, gruen: 0xF1, blau: 0xEE) : farbwert
+    }
+
+    /// Ob die Farbe aus dem Farbwähler kommt statt aus den Vorschlägen.
+    public var istEigene: Bool {
+        if case .eigene = self { true } else { false }
     }
 
     /// Eine eigene Farbe, die genau einem Vorschlag gleicht, gilt als dieser Vorschlag.
