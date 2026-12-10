@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Buch- und Titeldaten und Playlists in SwiftData. Das Modell ist CloudKit-tauglich (alle Felder mit Standardwert, keine
+/// Buch- und Titeldaten, Playlists und Einstellungen in SwiftData. Das Modell ist CloudKit-tauglich (alle Felder mit Standardwert, keine
 /// Eindeutigkeits-Regel), damit der spätere iCloud-Sync ohne Umbau kommt.
 @MainActor
 public final class SwiftDataSpeicher: BuchdatenSpeicher {
@@ -44,17 +44,23 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(letzterModus: Modus) {
-        let eintrag = einstellungen() ?? {
-            let neu = GespeicherteEinstellungen()
-            kontext.insert(neu)
-            return neu
-        }()
-        eintrag.letzterModus = letzterModus.rawValue
-        do {
-            try kontext.save()
-        } catch {
-            print("Letzter Modus konnte nicht gespeichert werden: \(error)")
-        }
+        einstellungenOderNeu().letzterModus = letzterModus.rawValue
+        sichern("Letzter Modus")
+    }
+
+    public func darstellung() -> Darstellung {
+        guard let eintrag = einstellungen() else { return .standard }
+        return Darstellung(
+            erscheinungsbild: eintrag.erscheinungsbild.flatMap(Erscheinungsbild.init(rawValue:)) ?? .system,
+            akzentfarbe: eintrag.akzentfarbe.flatMap(Akzentfarbe.init(gespeichert:)) ?? .standard
+        )
+    }
+
+    public func speichere(darstellung: Darstellung) {
+        let eintrag = einstellungenOderNeu()
+        eintrag.erscheinungsbild = darstellung.erscheinungsbild.rawValue
+        eintrag.akzentfarbe = darstellung.akzentfarbe.gespeichert
+        sichern("Darstellung")
     }
 
     public func alleTiteldaten() -> [Titeldaten] {
@@ -129,6 +135,15 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     /// Der eine Eintrag für Einstellungen; ohne Eindeutigkeits-Regel gilt der erste.
     private func einstellungen() -> GespeicherteEinstellungen? {
         (try? kontext.fetch(FetchDescriptor<GespeicherteEinstellungen>()))?.first
+    }
+
+    /// Der eine Eintrag für Einstellungen; legt ihn an, wenn es noch keinen gibt. Alle Einstellungen
+    /// gehen hier durch, damit es bei einem Eintrag bleibt.
+    private func einstellungenOderNeu() -> GespeicherteEinstellungen {
+        if let eintrag = einstellungen() { return eintrag }
+        let neu = GespeicherteEinstellungen()
+        kontext.insert(neu)
+        return neu
     }
 
     /// Gleicht die Lesezeichen des Eintrags mit `lesezeichen` ab: entfernte löschen, geänderte
@@ -337,6 +352,10 @@ final class GespeicherterPlaylisteintrag {
 final class GespeicherteEinstellungen {
     /// `Modus.rawValue`.
     var letzterModus: String?
+    /// `Erscheinungsbild.rawValue`; nil: System.
+    var erscheinungsbild: String?
+    /// Name des Vorschlags (`Akzentvorschlag.rawValue`) oder eigene Farbe als `#RRGGBB`; nil: Orange.
+    var akzentfarbe: String?
 
     init() {}
 }
