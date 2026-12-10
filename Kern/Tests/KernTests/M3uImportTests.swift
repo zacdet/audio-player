@@ -87,6 +87,18 @@ struct M3uImportTests {
         #expect(daten.titel(in: ergebnis.playlist, aus: alle).map(\.name) == ["Eins aus dem zweiten", "Eins aus dem ersten"])
     }
 
+    @Test("Mehrdeutig: passt nur der Dateiname und gibt es ihn mehrfach, zählt der Eintrag als nicht gefunden")
+    func mehrdeutigerDateiname() throws {
+        let alle = [titel("Erstes Album/01.mp3", name: "Eins aus dem ersten"), titel("Zweites Album/01.mp3", name: "Eins aus dem zweiten")]
+        let daten = Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher())
+        let datei = try m3u("/Users/jemand/Music/Drittes Album/01.mp3\n")
+
+        let ergebnis = try daten.importiere(m3u: datei, aus: alle)
+
+        #expect(daten.titel(in: ergebnis.playlist, aus: alle).isEmpty)
+        #expect(ergebnis.nichtGefunden == ["/Users/jemand/Music/Drittes Album/01.mp3"])
+    }
+
     @Test("Umlaute passen, ob zerlegt (wie auf dem Mac) oder nicht, und ohne Rücksicht auf Groß- und Kleinschreibung")
     func umlaute() throws {
         let alle = [titel("Märchen/Öde Straße.mp3", name: "Öde Straße")]

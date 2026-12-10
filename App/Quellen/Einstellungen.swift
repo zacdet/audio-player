@@ -14,6 +14,10 @@ struct Einstellungen: View {
     @State private var gefunden = 0
     @State private var fehler: String?
 
+    #if DEBUG
+    @MainActor private static var startimportErledigt = false
+    #endif
+
     private static let dateitypen: [UTType] = [.m3uPlaylist] + ["m3u", "m3u8"].compactMap { UTType(filenameExtension: $0) }
 
     var body: some View {
@@ -56,8 +60,10 @@ struct Einstellungen: View {
             #if DEBUG
             // Nur für die Bildschirmprüfung im Simulator, dessen Dateiauswahl sich nicht fernsteuern
             // lässt: Startargument `-m3uImport <Dateiname im Dokumente-Ordner>` importiert ohne Auswahl.
+            // Einmal je App-Start, nicht bei jedem Öffnen der Einstellungen.
             .task {
-                guard importiert == nil, let name = UserDefaults.standard.string(forKey: "m3uImport") else { return }
+                guard !Self.startimportErledigt, let name = UserDefaults.standard.string(forKey: "m3uImport") else { return }
+                Self.startimportErledigt = true
                 await importieren(.success(URL.documentsDirectory.appendingPathComponent(name)))
             }
             #endif
@@ -99,16 +105,25 @@ struct Einstellungen: View {
     /// Liest `Musik/` frisch ein, damit der Import auch aus dem Modus Hörbücher die ganze Musik kennt.
     private func importieren(_ auswahl: Result<URL, Error>) async {
         fehler = nil
+        importiert = nil
+        guard case .success(let datei) = auswahl else {
+            if case .failure(let error) = auswahl { fehler = "Die Datei konnte nicht gewählt werden: \(error.localizedDescription)" }
+            return
+        }
+        let musik: Musikbibliothek
         do {
-            let datei = try auswahl.get()
-            let freigegeben = datei.startAccessingSecurityScopedResource()
-            defer { if freigegeben { datei.stopAccessingSecurityScopedResource() } }
-            let musik = try await Bibliothek.musik(in: Quellordner.url(für: .musik, in: .documentsDirectory))
+            musik = try await Bibliothek.musik(in: Quellordner.url(für: .musik, in: .documentsDirectory))
+        } catch {
+            fehler = "Die Musikbibliothek konnte nicht gelesen werden: \(error.localizedDescription)"
+            return
+        }
+        let freigegeben = datei.startAccessingSecurityScopedResource()
+        defer { if freigegeben { datei.stopAccessingSecurityScopedResource() } }
+        do {
             let ergebnis = try daten.importiere(m3u: datei, aus: musik.titel)
             gefunden = daten.titel(in: ergebnis.playlist, aus: musik.titel).count
             importiert = ergebnis
         } catch {
-            importiert = nil
             fehler = "Die Datei konnte nicht gelesen werden: \(error.localizedDescription)"
         }
     }

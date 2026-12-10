@@ -234,9 +234,13 @@ struct PlaylistWahl: View {
                                 Text(playlist.name)
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
-                                Text(schonDrin ? "enthält diesen Titel" : umfangText(anzahl: playlist.eintraege.count, ausM3u: false))
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                // Ohne Titelzahl: hier ist die Bibliothek nicht zur Hand, und die gespeicherten
+                                // Einträge zählten auch fehlende Dateien mit, anders als unter „Playlists“.
+                                if schonDrin {
+                                    Text("enthält diesen Titel")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             Spacer(minLength: 0)
                             if schonDrin {

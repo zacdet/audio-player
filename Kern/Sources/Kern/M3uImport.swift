@@ -11,7 +11,7 @@ public struct M3uImport: Sendable, Hashable {
 extension Bibliotheksdaten {
     /// Importiert eine `.m3u`- bzw. `.m3u8`-Datei einmalig als Playlist, benannt nach der Datei. Jeder
     /// Eintrag wird unter `titel` (der Bibliothek) gesucht: über den Pfad, so weit er von hinten
-    /// übereinstimmt, mindestens im Dateinamen. Liest nur die Datei; Audiodateien werden nicht kopiert.
+    /// übereinstimmt, mindestens im Dateinamen; mehrdeutige Einträge gelten als nicht gefunden. Liest nur die Datei; Audiodateien werden nicht kopiert.
     public func importiere(m3u datei: URL, aus titel: [Titel], erstellt: Date = .now) throws -> M3uImport {
         let zeilen = M3u.eintraege(in: try M3u.text(von: datei))
         let suche = M3u.Suche(titel: titel)
@@ -65,15 +65,17 @@ enum M3u {
         }
 
         /// Der Titel, dessen Pfad von hinten am weitesten mit dem Eintrag übereinstimmt; mindestens der
-        /// Dateiname muss passen. Bei Gleichstand der mit dem kleineren Pfad.
+        /// Dateiname muss passen. Passen mehrere gleich weit, ist der Eintrag mehrdeutig und bleibt
+        /// ungefunden, statt still einen von ihnen zu nehmen.
         func titel(zu eintrag: String) -> Titel? {
             let teile = M3u.teile(M3u.pfad(aus: eintrag))
             guard let datei = teile.last else { return nil }
             let passende = (jeDateiname[datei] ?? []).map { index in
                 (index, Self.gemeinsamesEnde(teile, kandidaten[index].teile))
             }
-            let bester = passende.max { $0.1 == $1.1 ? $0.0 > $1.0 : $0.1 < $1.1 }
-            return bester.map { kandidaten[$0.0].titel }
+            guard let laengste = passende.map(\.1).max() else { return nil }
+            let beste = passende.filter { $0.1 == laengste }
+            return beste.count == 1 ? kandidaten[beste[0].0].titel : nil
         }
 
         private static func gemeinsamesEnde(_ links: [String], _ rechts: [String]) -> Int {
