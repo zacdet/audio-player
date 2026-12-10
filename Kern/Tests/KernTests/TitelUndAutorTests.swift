@@ -68,6 +68,8 @@ struct TitelUndAutorTests {
         ("Emil Erzähler - Gespräche im Wald (Hörbuch)", "Gespräche im Wald", "Emil Erzähler"),
         ("Gespräche im Wald [Hörbuch]", "Gespräche im Wald", nil),
         ("Bindestrich-Titel ohne Autor", "Bindestrich-Titel ohne Autor", nil),
+        ("01 - Band eins", "01 - Band eins", nil),
+        ("Emil Erzähler - Gespräche im Wald Hörbuch", "Gespräche im Wald", "Emil Erzähler"),
     ] as [(String, String, String?)])
     func dateinamen(dateiname: String, titel: String, autor: String?) async throws {
         let ordner = FileManager.default.temporaryDirectory

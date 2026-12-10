@@ -21,7 +21,8 @@ Alle Zeilen zeigen oben den Titel, darunter „Autor · Dauer“.
 
 3. „…“-Menü (langes Drücken) mit dem neuen Eintrag „Autor ändern…“.
 4. Abfrage, vorbelegt mit dem heutigen Autor; der Hinweis nennt den Autor aus der Datei.
-5. Nach „Sichern“ steht „Hans Horn“ unter „Der stille See“.
+5. Direkt nach „Sichern“, ohne weitere Eingabe: „Ida Ingwer“ unter „Das Buch im Album“ (davor ebenso
+   „Hans Horn“ unter „Der stille See“).
 6. Die Suche nach „horn“ findet das Buch über den korrigierten Autor.
 
 Nicht im Simulator geprüft: das Übernehmen alter Daten unter der früheren Kennung. Das deckt

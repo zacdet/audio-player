@@ -161,9 +161,12 @@ enum Buchname {
     /// „(128 kbps)“ und YouTube-IDs fallen weg.
     static func ausDateiname(_ dateiname: String) -> Erkannt {
         let bereinigt = ohneLeerraum(ohneZusaetze(ohneYouTubeID(dateiname)))
-        if let erkannt = trenneAnHoerbuch(bereinigt) ?? trenneAnBindestrich(bereinigt) {
+        if let erkannt = trenneAnHoerbuch(bereinigt) {
+            // „Autor - Titel Hörbuch“: links von „Hörbuch“ steht noch der Autor.
+            if erkannt.autor == nil, let mitAutor = trenneAnBindestrich(erkannt.titel) { return mitAutor }
             return erkannt
         }
+        if let erkannt = trenneAnBindestrich(bereinigt) { return erkannt }
         return Erkannt(titel: bereinigt.isEmpty ? dateiname : bereinigt, autor: nil)
     }
 
@@ -205,12 +208,13 @@ enum Buchname {
         return Erkannt(titel: titel, autor: autor.isEmpty ? nil : autor)
     }
 
-    /// „Autor - Titel“: nur ein Bindestrich mit Leerzeichen davor und danach trennt.
+    /// „Autor - Titel“: nur ein Bindestrich mit Leerzeichen davor und danach trennt, und nur, wenn
+    /// links Buchstaben stehen; „01 - Band eins“ ist eine Nummer, kein Autor.
     private static func trenneAnBindestrich(_ text: String) -> Erkannt? {
         guard let strich = text.range(of: " - ") else { return nil }
         let autor = ohneRandstriche(String(text[..<strich.lowerBound]))
         let titel = ohneRandstriche(String(text[strich.upperBound...]))
-        guard !autor.isEmpty, !titel.isEmpty else { return nil }
+        guard autor.contains(where: \.isLetter), !titel.isEmpty else { return nil }
         return Erkannt(titel: titel, autor: autor)
     }
 
