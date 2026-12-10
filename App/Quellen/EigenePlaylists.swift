@@ -1,4 +1,5 @@
 import Kern
+import PhotosUI
 import SwiftUI
 
 /// Ziel der Navigation zu einer eigenen Playlist. Nur die Kennung: Die Ansicht liest Name und Titel
@@ -8,19 +9,20 @@ struct PlaylistZiel: Hashable {
 }
 
 /// Eine eigene Playlist in der Liste unter „Eigene“: Bild, Name, Umfang; lange drücken zum
-/// Umbenennen und Löschen.
+/// Umbenennen, Cover wählen oder entfernen und Löschen.
 struct EigenePlaylistzeile: View {
     let playlist: Playlist
     let musik: Musikbibliothek
     let daten: Bibliotheksdaten
     @State private var umbenennen = false
     @State private var loeschenFragen = false
+    @State private var coverWaehlen = false
 
     var body: some View {
         let anzahl = daten.titel(in: playlist, aus: musik.titel).count
         NavigationLink(value: PlaylistZiel(id: playlist.id)) {
             HStack(spacing: 14) {
-                EigenesPlaylistbild(playlist: playlist, groesse: 52)
+                EigenesPlaylistbild(playlist: playlist, daten: daten, groesse: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.name)
                         .font(.body.weight(.semibold))
@@ -42,13 +44,16 @@ struct EigenePlaylistzeile: View {
         .accessibilityElement(children: .combine)
         .contextMenu {
             Button("Umbenennen", systemImage: "pencil") { umbenennen = true }
+            Coverknoepfe(playlist: playlist, daten: daten, waehlen: $coverWaehlen)
             Button("Löschen", systemImage: "trash", role: .destructive) { loeschenFragen = true }
         }
         .accessibilityAction(named: "Umbenennen") { umbenennen = true }
+        .accessibilityAction(named: "Cover wählen") { coverWaehlen = true }
         .accessibilityAction(named: "Löschen") { loeschenFragen = true }
         .namensabfrage("Playlist umbenennen", isPresented: $umbenennen, vorschlag: playlist.name) { name in
             daten.benenne(playlist, um: name)
         }
+        .coverwahl(playlist, isPresented: $coverWaehlen, daten: daten)
         .loeschabfrage(playlist, isPresented: $loeschenFragen, daten: daten)
     }
 }
@@ -59,9 +64,11 @@ func umfangText(anzahl: Int, ausM3u: Bool) -> String {
     return ausM3u ? "\(titel) · aus .m3u importiert" : titel
 }
 
-/// Das Bild einer eigenen Playlist: eine ruhige Farbfläche je Playlist mit Notensymbol.
+/// Das Bild einer eigenen Playlist: ihr eigenes Cover, sonst eine ruhige Farbfläche je Playlist mit
+/// Notensymbol.
 struct EigenesPlaylistbild: View {
     let playlist: Playlist
+    let daten: Bibliotheksdaten
     let groesse: CGFloat
 
     /// Gedeckte Töne wie im Mockup; die Kennung wählt einen, damit er beim Umbenennen bleibt.
@@ -73,21 +80,31 @@ struct EigenesPlaylistbild: View {
 
     var body: some View {
         let stelle = playlist.id.uuid.0 % UInt8(Self.farben.count)
+        // Liest bei jeder Änderung der Bibliotheksdaten neu, also auch nach „Cover wählen…“ und
+        // „Cover entfernen“; die Datei ist höchstens 600 × 600 groß.
+        let cover = daten.cover(von: playlist).flatMap(UIImage.init(data:))
         RoundedRectangle(cornerRadius: groesse > 80 ? 8 : 6)
             .fill(Self.farben[Int(stelle)])
             .frame(width: groesse, height: groesse)
             .overlay {
-                Image(systemName: "music.note.list")
-                    .font(.system(size: groesse * 0.38))
-                    .foregroundStyle(.white.opacity(0.85))
+                if let cover {
+                    Image(uiImage: cover)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(systemName: "music.note.list")
+                        .font(.system(size: groesse * 0.38))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
             }
+            .clipShape(.rect(cornerRadius: groesse > 80 ? 8 : 6))
             .accessibilityHidden(true)
     }
 }
 
 /// Eine eigene Playlist wie ein Album: Bild, Name, Umfang, „Abspielen“ und „Zufällig“, darunter die
 /// Titel in der Reihenfolge der Playlist. „Bearbeiten“ sortiert und entfernt Titel; das „…“-Menü
-/// benennt um und löscht.
+/// benennt um, wählt oder entfernt das Cover und löscht.
 struct EigenePlaylistansicht: View {
     let id: UUID
     let musik: Musikbibliothek
@@ -98,6 +115,7 @@ struct EigenePlaylistansicht: View {
     @Environment(\.dismiss) private var schliessen
     @State private var umbenennen = false
     @State private var loeschenFragen = false
+    @State private var coverWaehlen = false
     @State private var bearbeiten: EditMode = .inactive
 
     private static let rand = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
@@ -117,7 +135,7 @@ struct EigenePlaylistansicht: View {
         return List {
             Group {
                 HStack(alignment: .bottom, spacing: 16) {
-                    EigenesPlaylistbild(playlist: playlist, groesse: 132)
+                    EigenesPlaylistbild(playlist: playlist, daten: steuerung.daten, groesse: 132)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(playlist.name)
                             .font(.title3.weight(.bold))
@@ -172,6 +190,7 @@ struct EigenePlaylistansicht: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Umbenennen", systemImage: "pencil") { umbenennen = true }
+                    Coverknoepfe(playlist: playlist, daten: steuerung.daten, waehlen: $coverWaehlen)
                     Button("Löschen", systemImage: "trash", role: .destructive) { loeschenFragen = true }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -191,6 +210,7 @@ struct EigenePlaylistansicht: View {
         .namensabfrage("Playlist umbenennen", isPresented: $umbenennen, vorschlag: playlist.name) { name in
             steuerung.daten.benenne(playlist, um: name)
         }
+        .coverwahl(playlist, isPresented: $coverWaehlen, daten: steuerung.daten)
         .loeschabfrage(playlist, isPresented: $loeschenFragen, daten: steuerung.daten) {
             schliessen()
         }
@@ -229,7 +249,7 @@ struct PlaylistWahl: View {
                         schliessen()
                     } label: {
                         HStack(spacing: 14) {
-                            EigenesPlaylistbild(playlist: playlist, groesse: 44)
+                            EigenesPlaylistbild(playlist: playlist, daten: daten, groesse: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(playlist.name)
                                     .foregroundStyle(.primary)
@@ -299,6 +319,60 @@ extension View {
         } message: {
             Text("Die Titel bleiben in der Bibliothek.")
         }
+    }
+}
+
+/// „Cover wählen…“ und, wenn eines gesetzt ist, „Cover entfernen“; für Kontextmenü und „…“-Menü.
+struct Coverknoepfe: View {
+    let playlist: Playlist
+    let daten: Bibliotheksdaten
+    @Binding var waehlen: Bool
+
+    var body: some View {
+        Button("Cover wählen…", systemImage: "photo") { waehlen = true }
+        if daten.cover(von: playlist) != nil {
+            Button("Cover entfernen", systemImage: "xmark.square") { daten.entferneCover(von: playlist) }
+        }
+    }
+}
+
+extension View {
+    /// Öffnet die Fotoauswahl des Systems; das gewählte Bild wird das Cover der Playlist.
+    func coverwahl(_ playlist: Playlist, isPresented: Binding<Bool>, daten: Bibliotheksdaten) -> some View {
+        modifier(Coverwahl(playlist: playlist, offen: isPresented, daten: daten))
+    }
+}
+
+private struct Coverwahl: ViewModifier {
+    let playlist: Playlist
+    @Binding var offen: Bool
+    let daten: Bibliotheksdaten
+    @State private var auswahl: PhotosPickerItem?
+    @State private var fehlgeschlagen = false
+
+    func body(content: Content) -> some View {
+        content
+            .photosPicker(isPresented: $offen, selection: $auswahl, matching: .images)
+            .onChange(of: auswahl) { _, gewaehlt in
+                guard let gewaehlt else { return }
+                auswahl = nil
+                Task {
+                    do {
+                        guard let bild = try await gewaehlt.loadTransferable(type: Data.self) else {
+                            fehlgeschlagen = true
+                            return
+                        }
+                        try daten.setzeCover(bild, für: playlist)
+                    } catch {
+                        fehlgeschlagen = true
+                    }
+                }
+            }
+            .alert("Cover nicht gesetzt", isPresented: $fehlgeschlagen) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Das Bild ließ sich nicht laden.")
+            }
     }
 }
 

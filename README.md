@@ -65,6 +65,10 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - **Cover:** eingebettet, bei Musik sonst `cover.jpg`/`folder.jpg` im Ordner, sonst eine ruhige Farbfläche
   mit dem Titel. Beim Album-Cover hat das Ordnercover Vorrang: Eine Kompilation zeigt so ein gemeinsames
   Bild, und jeder Titel behält im Player sein eigenes.
+- **Playlist-Cover:** Eine eigene Playlist bekommt über „Cover wählen…“ (Kontextmenü, „…“-Menü) ein Bild
+  aus der Fotoauswahl. Es wird quadratisch zugeschnitten, auf höchstens 600 × 600 verkleinert und im
+  Speicher der App abgelegt, nicht im Quellordner. „Cover entfernen“ zeigt wieder die Farbfläche; mit der
+  Playlist verschwindet auch ihr Cover. Ob Playlist-Cover mitsynchronisiert werden, entscheidet der Sync.
 - **Korrekturen** (Serie, Umbenennen, …) liegen in den Bibliotheksdaten der App, die Dateien bleiben
   unverändert. Als Name eines Buchs gilt das Titel-Tag der Datei, sonst der Dateiname ohne YouTube-IDs in eckigen
   Klammern.
