@@ -183,6 +183,7 @@ final class AVEngine: AudioEngine {
         // `actionAtItemEnd` setzt erst die nächste Vormerkung; hier könnte es das Weiterrücken stören.
         vorgemerkt = nil
         endeBeobachten(naechster)
+        Self.protokoll.debug("Lückenlos weiter")
         beiWechsel?()
     }
 
