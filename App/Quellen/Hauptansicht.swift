@@ -2,8 +2,8 @@ import Kern
 import SwiftUI
 
 /// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus,
-/// ohne die Wiedergabe anzuhalten. Rechts die Lupe für die Suche im aktiven Modus, unten der
-/// Mini-Player.
+/// ohne die Wiedergabe anzuhalten. Links das Zahnrad für die Einstellungen, rechts die Lupe für die
+/// Suche im aktiven Modus, unten der Mini-Player.
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
 
@@ -11,6 +11,7 @@ struct Hauptansicht: View {
     @State private var musik: Musikbibliothek = .leer
     @State private var playerOffen = false
     @State private var sucht = false
+    @State private var einstellungenOffen = false
     @Environment(\.scenePhase) private var phase
 
     private var modus: Modus { steuerung.aktiverModus }
@@ -22,6 +23,14 @@ struct Hauptansicht: View {
                 .toolbar {
                     ToolbarItem(placement: .principal) {
                         ModusUmschalter(modus: Binding(get: { modus }, set: steuerung.wechsleModus(zu:)))
+                    }
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            einstellungenOffen = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityLabel("Einstellungen")
                     }
                     if !sucht {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -42,6 +51,9 @@ struct Hauptansicht: View {
                     playerOffen = true
                 }
             }
+        }
+        .sheet(isPresented: $einstellungenOffen) {
+            Einstellungen(daten: steuerung.daten)
         }
         .fullScreenCover(isPresented: $playerOffen) {
             switch steuerung.modus {

@@ -27,7 +27,7 @@ public struct Buchdaten: Sendable, Hashable {
     }
 }
 
-/// Speicher für Buchdaten, Titeldaten und den letzten Modus, ohne eigene Logik. Welcher Eintrag zu
+/// Speicher für Buchdaten, Titeldaten, Playlists und den letzten Modus, ohne eigene Logik. Welcher Eintrag zu
 /// welchem Buch bzw. Titel gehört, entscheidet `Bibliotheksdaten`.
 @MainActor
 public protocol BuchdatenSpeicher: AnyObject {
@@ -40,10 +40,15 @@ public protocol BuchdatenSpeicher: AnyObject {
     func alleTiteldaten() -> [Titeldaten]
     /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
     func speichere(_ daten: Titeldaten, statt alt: Titelkennung?)
+    func allePlaylists() -> [Playlist]
+    /// Ersetzt die Playlist mit derselben `id` oder legt sie an.
+    func speichere(_ playlist: Playlist)
+    func loeschePlaylist(_ id: UUID)
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
-/// die Bewertung je Titel, wiedererkannt über die Titelkennung, dazu der zuletzt benutzte Modus.
+/// die Bewertung je Titel und die eigenen Playlists, wiedererkannt über die Titelkennung, dazu der
+/// zuletzt benutzte Modus.
 ///
 /// Beobachtbar: Ansichten, die hier lesen, erneuern sich nach jeder Änderung.
 @MainActor
@@ -202,6 +207,113 @@ public final class Bibliotheksdaten {
         stand += 1
     }
 
+    // MARK: - Eigene Playlists
+
+    /// Die eigenen Playlists, nach Name.
+    public var playlists: [Playlist] {
+        alleGespeichertenPlaylists().sorted {
+            let vergleich = $0.name.localizedStandardCompare($1.name)
+            return vergleich == .orderedSame ? $0.erstellt < $1.erstellt : vergleich == .orderedAscending
+        }
+    }
+
+    /// Der heutige Stand einer Playlist; nil, wenn sie gelöscht ist.
+    public func playlist(_ id: UUID) -> Playlist? {
+        alleGespeichertenPlaylists().first { $0.id == id }
+    }
+
+    /// Legt eine Playlist an; ein leerer Name wird zu „Neue Playlist“. `titel` kommen in dieser
+    /// Reihenfolge hinein, doppelte nur einmal.
+    @discardableResult
+    public func legePlaylistAn(name: String, titel: [Titel] = [], ausM3u: Bool = false, erstellt: Date = .now) -> Playlist {
+        var neu = Playlist(name: Self.bereinigterName(name), ausM3u: ausM3u, erstellt: erstellt)
+        for eintrag in titel where !neu.eintraege.contains(where: { $0.kennung.passt(zu: eintrag.kennung) }) {
+            neu.eintraege.append(Playlisteintrag(kennung: eintrag.kennung))
+        }
+        speicher.speichere(neu)
+        stand += 1
+        return neu
+    }
+
+    /// Ein leerer Name lässt den alten stehen.
+    public func benenne(_ playlist: Playlist, um name: String) {
+        guard Self.bereinigterName(name, sonst: "") != "" else { return }
+        aendere(playlist) { $0.name = Self.bereinigterName(name) }
+    }
+
+    public func loesche(_ playlist: Playlist) {
+        speicher.loeschePlaylist(playlist.id)
+        stand += 1
+    }
+
+    /// Hängt den Titel ans Ende an; steht er schon darin, bleibt alles, wie es ist (Rückgabe false).
+    @discardableResult
+    public func fuegeHinzu(_ titel: Titel, zu playlist: Playlist) -> Bool {
+        guard let heute = self.playlist(playlist.id), !Self.enthaelt(heute, titel) else { return false }
+        aendere(heute) { $0.eintraege.append(Playlisteintrag(kennung: titel.kennung)) }
+        return true
+    }
+
+    /// Ob der Titel schon in der Playlist steht, auch unter altem Pfad.
+    public func enthaelt(_ playlist: Playlist, _ titel: Titel) -> Bool {
+        self.playlist(playlist.id).map { Self.enthaelt($0, titel) } ?? false
+    }
+
+    /// Die Titel der Playlist, die es in `titel` (der Bibliothek) gibt, in der Reihenfolge der Playlist.
+    public func titel(in playlist: Playlist, aus titel: [Titel]) -> [Titel] {
+        zeilen(in: playlist, aus: titel).map(\.titel)
+    }
+
+    /// Wie `titel(in:aus:)`, dazu der Eintrag je Titel zum Umsortieren und Entfernen. Einträge, deren
+    /// Datei gerade fehlt, erscheinen nicht, bleiben aber gespeichert.
+    public func zeilen(in playlist: Playlist, aus titel: [Titel]) -> [Playlistzeile] {
+        guard let heute = self.playlist(playlist.id) else { return [] }
+        let jeName = Dictionary(grouping: titel, by: \.kennung.name)
+        return heute.eintraege.compactMap { eintrag in
+            let passende = (jeName[eintrag.kennung.name] ?? []).filter { $0.kennung.passt(zu: eintrag.kennung) }
+            let naechster = passende.min { abs($0.dauer - eintrag.kennung.dauer) < abs($1.dauer - eintrag.kennung.dauer) }
+            return naechster.map { Playlistzeile(eintrag: eintrag, titel: $0) }
+        }
+    }
+
+    /// Bringt die Einträge in die Reihenfolge von `reihenfolge` (die sichtbaren, umsortiert). Einträge,
+    /// die darin fehlen, behalten ihren Platz.
+    public func ordne(_ playlist: Playlist, neu reihenfolge: [Playlisteintrag]) {
+        aendere(playlist) { heute in
+            let ids = Set(reihenfolge.map(\.id))
+            var neue = reihenfolge.filter { eintrag in heute.eintraege.contains { $0.id == eintrag.id } }.makeIterator()
+            heute.eintraege = heute.eintraege.map { ids.contains($0.id) ? (neue.next() ?? $0) : $0 }
+        }
+    }
+
+    public func entferne(_ eintrag: Playlisteintrag, aus playlist: Playlist) {
+        aendere(playlist) { $0.eintraege.removeAll { $0.id == eintrag.id } }
+    }
+
+    private static func enthaelt(_ playlist: Playlist, _ titel: Titel) -> Bool {
+        playlist.eintraege.contains { $0.kennung.passt(zu: titel.kennung) }
+    }
+
+    private static func bereinigterName(_ name: String, sonst ersatz: String = "Neue Playlist") -> String {
+        let text = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? ersatz : text
+    }
+
+    /// Ändert den heutigen Stand der Playlist; gelöschte bleiben gelöscht.
+    private func aendere(_ playlist: Playlist, _ aenderung: (inout Playlist) -> Void) {
+        guard let alt = self.playlist(playlist.id) else { return }
+        var neu = alt
+        aenderung(&neu)
+        guard neu != alt else { return }
+        speicher.speichere(neu)
+        stand += 1
+    }
+
+    private func alleGespeichertenPlaylists() -> [Playlist] {
+        _ = stand
+        return speicher.allePlaylists()
+    }
+
     private func alleTiteleintraege() -> [Titeldaten] {
         _ = stand
         return speicher.alleTiteldaten()
@@ -247,6 +359,7 @@ public final class Bibliotheksdaten {
 public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     private var eintraege: [Buchdaten] = []
     private var titeleintraege: [Titeldaten] = []
+    private var playlisteintraege: [Playlist] = []
     private var modus: Modus?
 
     public init() {}
@@ -272,5 +385,19 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
         } else {
             titeleintraege.append(daten)
         }
+    }
+
+    public func allePlaylists() -> [Playlist] { playlisteintraege }
+
+    public func speichere(_ playlist: Playlist) {
+        if let index = playlisteintraege.firstIndex(where: { $0.id == playlist.id }) {
+            playlisteintraege[index] = playlist
+        } else {
+            playlisteintraege.append(playlist)
+        }
+    }
+
+    public func loeschePlaylist(_ id: UUID) {
+        playlisteintraege.removeAll { $0.id == id }
     }
 }

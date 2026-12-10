@@ -69,6 +69,11 @@ struct Musikansicht: View {
                     bewertung: bewertung, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
                 )
             }
+            .navigationDestination(for: PlaylistZiel.self) { ziel in
+                EigenePlaylistansicht(
+                    id: ziel.id, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
+                )
+            }
         }
     }
 }
@@ -279,7 +284,7 @@ struct AbspielenUndZufaellig: View {
 /// Ein Titel in einer Liste: in Albumansicht mit Nummer, sonst mit kleinem Cover. Der laufende Titel
 /// steht in der Akzentfarbe; nicht abspielbare und abgelehnte sind grau, nicht abspielbare lassen sich
 /// nicht wählen. Rechts steht ein kleines Symbol für die Bewertung. Nach rechts gewischt, hängt er sich
-/// an „Als Nächstes“ an; das wirkt nur in einer `List`.
+/// an „Als Nächstes“ an, nach links gewischt öffnet er „Zu Playlist“; beides wirkt nur in einer `List`.
 struct Titelzeile: View {
     enum Unterzeile { case keine, kuenstler, kuenstlerUndAlbum }
 
@@ -288,6 +293,7 @@ struct Titelzeile: View {
     let unterzeile: Unterzeile
     var nummer: Int?
     let abspielen: () -> Void
+    @State private var playlistWahlOffen = false
 
     var body: some View {
         let laeuft = steuerung.titel?.id == titel.id
@@ -341,8 +347,22 @@ struct Titelzeile: View {
                 .tint(.accentColor)
             }
         }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button {
+                playlistWahlOffen = true
+            } label: {
+                Label("Zu Playlist", systemImage: "text.badge.plus")
+            }
+            .tint(.indigo)
+        }
         .accessibilityAction(named: "An „Als Nächstes“ anhängen") {
             steuerung.anhaengen(titel)
+        }
+        .accessibilityAction(named: "Zu Playlist hinzufügen") {
+            playlistWahlOffen = true
+        }
+        .sheet(isPresented: $playlistWahlOffen) {
+            PlaylistWahl(titel: titel, daten: steuerung.daten)
         }
     }
 

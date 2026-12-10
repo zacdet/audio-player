@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Buch- und Titeldaten in SwiftData. Das Modell ist CloudKit-tauglich (alle Felder mit Standardwert, keine
+/// Buch- und Titeldaten und Playlists in SwiftData. Das Modell ist CloudKit-tauglich (alle Felder mit Standardwert, keine
 /// Eindeutigkeits-Regel), damit der spätere iCloud-Sync ohne Umbau kommt.
 @MainActor
 public final class SwiftDataSpeicher: BuchdatenSpeicher {
@@ -14,7 +14,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         let konfiguration = ablage.map { ModelConfiguration(url: $0) } ?? ModelConfiguration()
         let container = try ModelContainer(
             for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, GespeicherteEinstellungen.self,
-            GespeicherteTiteldaten.self,
+            GespeicherteTiteldaten.self, GespeichertePlaylist.self, GespeicherterPlaylisteintrag.self,
             configurations: konfiguration)
         kontext = ModelContext(container)
     }
@@ -78,6 +78,48 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         } catch {
             print("Titeldaten konnten nicht gespeichert werden: \(error)")
         }
+    }
+
+    public func allePlaylists() -> [Playlist] {
+        playlisteintraege().compactMap(\.playlist)
+    }
+
+    public func speichere(_ playlist: Playlist) {
+        let eintrag = playlisteintraege().first { $0.kennung == playlist.id.uuidString }
+            ?? {
+                let neu = GespeichertePlaylist()
+                kontext.insert(neu)
+                return neu
+            }()
+        eintrag.uebernehmen(playlist)
+        // Einträge neu schreiben: so stimmt die Reihenfolge (`stelle`) ohne Abgleich.
+        for alt in eintrag.eintraege ?? [] { kontext.delete(alt) }
+        for (stelle, neu) in playlist.eintraege.enumerated() {
+            let gespeichert = GespeicherterPlaylisteintrag()
+            gespeichert.uebernehmen(neu, stelle: stelle)
+            kontext.insert(gespeichert)
+            gespeichert.playlist = eintrag
+        }
+        sichern("Playlist")
+    }
+
+    public func loeschePlaylist(_ id: UUID) {
+        for eintrag in playlisteintraege() where eintrag.kennung == id.uuidString {
+            kontext.delete(eintrag)
+        }
+        sichern("Playlist")
+    }
+
+    private func sichern(_ was: String) {
+        do {
+            try kontext.save()
+        } catch {
+            print("\(was) konnte nicht gespeichert werden: \(error)")
+        }
+    }
+
+    private func playlisteintraege() -> [GespeichertePlaylist] {
+        (try? kontext.fetch(FetchDescriptor<GespeichertePlaylist>())) ?? []
     }
 
     private func titeleintraege() -> [GespeicherteTiteldaten] {
@@ -200,6 +242,67 @@ final class GespeicherteTiteldaten {
         name = daten.kennung.name
         dauer = daten.kennung.dauer
         bewertung = daten.bewertung?.rawValue
+    }
+}
+
+/// Eine eigene Playlist; die Einträge tragen ihre Stelle, weil Beziehungen keine Reihenfolge haben.
+@Model
+final class GespeichertePlaylist {
+    /// `Playlist.id` als Text.
+    var kennung: String = ""
+    var name: String = ""
+    var ausM3u: Bool = false
+    var erstellt: Date = Date.distantPast
+    @Relationship(deleteRule: .cascade, inverse: \GespeicherterPlaylisteintrag.playlist)
+    var eintraege: [GespeicherterPlaylisteintrag]? = []
+
+    init() {}
+
+    var playlist: Playlist? {
+        guard let id = UUID(uuidString: kennung) else { return nil }
+        let sortiert = (eintraege ?? []).sorted { $0.stelle < $1.stelle }
+        return Playlist(id: id, name: name, eintraege: sortiert.compactMap(\.eintrag), ausM3u: ausM3u, erstellt: erstellt)
+    }
+
+    func uebernehmen(_ playlist: Playlist) {
+        kennung = playlist.id.uuidString
+        name = playlist.name
+        ausM3u = playlist.ausM3u
+        erstellt = playlist.erstellt
+    }
+}
+
+/// Ein Titel in einer Playlist; die Felder bilden die `Titelkennung`, schon normalisiert.
+@Model
+final class GespeicherterPlaylisteintrag {
+    /// `Playlisteintrag.id` als Text.
+    var kennung: String = ""
+    var stelle: Int = 0
+    var kuenstler: String = ""
+    var album: String = ""
+    var titelnummer: Int?
+    var name: String = ""
+    var dauer: Double = 0
+    var playlist: GespeichertePlaylist?
+
+    init() {}
+
+    var eintrag: Playlisteintrag? {
+        guard let id = UUID(uuidString: kennung) else { return nil }
+        return Playlisteintrag(
+            id: id,
+            kennung: Titelkennung(kuenstler: kuenstler, album: album, titelnummer: titelnummer, name: name, dauer: dauer)
+        )
+    }
+
+    func uebernehmen(_ eintrag: Playlisteintrag, stelle: Int) {
+        kennung = eintrag.id.uuidString
+        self.stelle = stelle
+        kuenstler = eintrag.kennung.kuenstler
+        album = eintrag.kennung.album
+        titelnummer = eintrag.kennung.titelnummer
+        name = eintrag.kennung.name
+        dauer = eintrag.kennung.dauer
     }
 }
 

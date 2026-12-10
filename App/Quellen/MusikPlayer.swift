@@ -5,11 +5,12 @@ import SwiftUI
 /// Der Musik-Player nach Mockup (Seite „Player“): oben das Album, Cover, Titel und Künstler, Balken
 /// zum Spulen im Titel, Shuffle, Zurück, Play/Pause, Weiter, Wiederholen; unten links das
 /// Ausgabegerät, rechts „Als Nächstes“. Neben dem Titel „Gefällt mir“, „Gefällt mir nicht“ und
-/// „Zu Playlist“; Letzteres bekommt sein Ziel mit den eigenen Playlists und ist bis dahin gesperrt.
+/// „Zu Playlist“, das die Auswahl der eigenen Playlists öffnet.
 struct MusikPlayer: View {
     let steuerung: Abspielsteuerung
     @Environment(\.dismiss) private var schliessen
     @State private var alsNaechstesOffen = false
+    @State private var playlistWahlOffen = false
     /// Wie weit der Player nach unten gezogen ist; ab `schliessweg` schließt er beim Loslassen.
     @State private var zug: CGFloat = 0
     private static let schliessweg: CGFloat = 120
@@ -134,15 +135,17 @@ struct MusikPlayer: View {
                 .accessibilityLabel(gesetzt ? "\(bewertung.playlistname) entfernen" : bewertung.playlistname)
                 .accessibilityAddTraits(gesetzt ? .isSelected : [])
             }
-            Button {} label: {
+            Button {
+                playlistWahlOffen = true
+            } label: {
                 Image(systemName: "text.badge.plus")
                     .font(.system(size: 20))
-                    .foregroundStyle(.tertiary)
                     .frame(width: 34, height: 44)
             }
-            .disabled(true)
             .accessibilityLabel("Zu Playlist hinzufügen")
-            .accessibilityHint("Kommt mit eigenen Playlists")
+            .sheet(isPresented: $playlistWahlOffen) {
+                PlaylistWahl(titel: titel, daten: steuerung.daten)
+            }
         }
         .foregroundStyle(.primary)
     }
