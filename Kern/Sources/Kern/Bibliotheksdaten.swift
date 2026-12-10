@@ -65,11 +65,18 @@ public protocol BuchdatenSpeicher: AnyObject {
 @Observable
 public final class Bibliotheksdaten {
     @ObservationIgnored private let speicher: BuchdatenSpeicher
+    @ObservationIgnored private let playlistcover: Playlistcover
     /// Zählt Änderungen, damit Lesende sie beobachten; der Inhalt liegt im Speicher.
     private var stand = 0
 
-    public init(speicher: BuchdatenSpeicher) {
+    /// `coverordner`: wo die Cover eigener Playlists liegen, im Speicher der App, nicht in einem
+    /// Quellordner. Ohne Angabe ein eigener Ordner im temporären Verzeichnis (Tests, Vorschau).
+    public init(speicher: BuchdatenSpeicher, coverordner: URL? = nil) {
         self.speicher = speicher
+        playlistcover = Playlistcover(
+            ordner: coverordner
+                ?? FileManager.default.temporaryDirectory.appendingPathComponent("Playlistcover-\(UUID().uuidString)")
+        )
     }
 
     /// Die gemerkte Position eines Buchs, auch wenn die Datei inzwischen anders heißt oder liegt.
@@ -339,8 +346,31 @@ public final class Bibliotheksdaten {
         aendere(playlist) { $0.name = Self.bereinigterName(name) }
     }
 
+    /// Mit der Playlist verschwindet auch ihr Cover.
     public func loesche(_ playlist: Playlist) {
         speicher.loeschePlaylist(playlist.id)
+        playlistcover.entferne(für: playlist.id)
+        stand += 1
+    }
+
+    /// Das eigene Cover der Playlist als JPEG; nil ohne Cover.
+    public func cover(von playlist: Playlist) -> Data? {
+        _ = stand
+        return playlistcover.daten(für: playlist.id)
+    }
+
+    /// Setzt das Bild als Cover der Playlist und ersetzt ein altes; das Bild wird mittig quadratisch
+    /// zugeschnitten und auf höchstens 600 × 600 verkleinert. Ist die Playlist gelöscht, geschieht
+    /// nichts. Wirft, wenn `bild` kein lesbares Bild ist; ein altes Cover bleibt dann.
+    public func setzeCover(_ bild: Data, für playlist: Playlist) throws {
+        guard self.playlist(playlist.id) != nil else { return }
+        try playlistcover.lege(bild, für: playlist.id)
+        stand += 1
+    }
+
+    /// Danach zeigt die Playlist wieder ihr Farbbild.
+    public func entferneCover(von playlist: Playlist) {
+        playlistcover.entferne(für: playlist.id)
         stand += 1
     }
 

@@ -10,7 +10,7 @@ struct AudioPlayerApp: App {
     init() {
         Self.quellordnerAnlegen()
         Self.audioSitzungEinrichten()
-        let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher()))
+        let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher(), coverordner: Self.coverordner))
         _steuerung = State(initialValue: steuerung)
         sperrbildschirm = Sperrbildschirm(steuerung: steuerung)
     }
@@ -40,6 +40,9 @@ struct AudioPlayerApp: App {
             print("Audio-Sitzung konnte nicht eingerichtet werden: \(error)")
         }
     }
+
+    /// Cover eigener Playlists im Speicher der App (Application Support), nicht im Quellordner `Musik/`.
+    private static let coverordner = URL.applicationSupportDirectory.appendingPathComponent("Playlistcover")
 
     /// Bibliotheksdaten in SwiftData (Standardort der App, nicht im Dokumente-Ordner). Scheitert das
     /// Öffnen, läuft die App mit Daten nur im Arbeitsspeicher weiter, statt abzustürzen.
