@@ -5,13 +5,16 @@ import Foundation
 public struct Buchkorrektur: Sendable, Hashable {
     /// Der Name in der App statt des Originalnamens.
     public var name: String?
+    /// Der Autor in der App statt des Autors aus Tags oder Dateiname.
+    public var autor: String?
     /// Die Serie statt `SERIES`-Tag und Ordner.
     public var serie: Serienzuordnung?
     /// Die Stelle in der Serie statt `PART`-Tag und Nummer im Dateinamen, ab 1.
     public var teil: Double?
 
-    public init(name: String? = nil, serie: Serienzuordnung? = nil, teil: Double? = nil) {
+    public init(name: String? = nil, autor: String? = nil, serie: Serienzuordnung? = nil, teil: Double? = nil) {
         self.name = name
+        self.autor = autor
         self.serie = serie
         self.teil = teil
     }

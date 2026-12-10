@@ -6,9 +6,16 @@ public struct Buch: Sendable, Hashable, Identifiable {
     public let url: URL
     /// Pfad relativ zum Quellordner, z. B. `Die Testreihe/Band 2.m4b`.
     public let pfad: String
-    /// Name ohne Korrektur: Titel-Tag, sonst Dateiname ohne YouTube-ID.
+    /// Name ohne Korrektur: Album-Tag, sonst Titel-Tag (wenn es nicht der Autor ist), sonst der
+    /// bereinigte Dateiname (`Buchname.ausDateiname`).
     public let originalname: String
-    public let autor: String?
+    /// Der Originalname, wie Lauscher ihn vor #56 gebildet hat (Titel-Tag, sonst Dateiname ohne
+    /// YouTube-ID); nil, wenn er mit `originalname` übereinstimmt. Daten aus der Zeit davor hängen
+    /// an der Kennung mit diesem Namen (`fruehereKennung`).
+    public let fruehererOriginalname: String?
+    /// Autor ohne Korrektur: Interpret, sonst Albuminterpret, sonst Autor, sonst Komponist, sonst
+    /// aus dem Dateinamen.
+    public let originalautor: String?
     /// Gesamtlänge in Sekunden; 0, wenn die Datei nicht abspielbar ist.
     public let dauer: TimeInterval
     public let hatCover: Bool
@@ -23,14 +30,18 @@ public struct Buch: Sendable, Hashable, Identifiable {
     public var korrektur: Buchkorrektur
 
     public init(
-        url: URL, pfad: String, originalname: String, autor: String? = nil, dauer: TimeInterval,
+        url: URL, pfad: String, originalname: String, fruehererOriginalname: String? = nil,
+        autor: String? = nil, dauer: TimeInterval,
         hatCover: Bool = false, abspielbar: Bool = true, kapitel: [Kapitel]? = nil,
         serieAusTag: String? = nil, teilAusTag: String? = nil, korrektur: Buchkorrektur = .keine
     ) {
         self.url = url
         self.pfad = pfad
         self.originalname = originalname
-        self.autor = autor
+        self.fruehererOriginalname = fruehererOriginalname.flatMap {
+            Buchkennung.normalisiert($0) == Buchkennung.normalisiert(originalname) ? nil : $0
+        }
+        self.originalautor = autor
         self.dauer = dauer
         self.hatCover = hatCover
         self.abspielbar = abspielbar
@@ -52,6 +63,9 @@ public struct Buch: Sendable, Hashable, Identifiable {
     /// Wie das Buch in der App heißt: deine Korrektur, sonst der Originalname.
     public var name: String { korrektur.name ?? originalname }
 
+    /// Wer das Buch geschrieben hat: deine Korrektur, sonst der Autor aus der Datei.
+    public var autor: String? { korrektur.autor ?? originalautor }
+
     /// Die Serie: deine Korrektur, sonst `SERIES`-Tag, sonst der Ordner, in dem die Datei direkt liegt.
     /// Bücher direkt im Quellordner haben ohne Tag und Korrektur keine Serie.
     public var serienname: String? {
@@ -67,6 +81,11 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
     /// Woran das Buch wiedererkannt wird, auch nach Umbenennen oder Verschieben.
     public var kennung: Buchkennung { Buchkennung(originalname: originalname, dauer: dauer) }
+
+    /// Die Kennung vor #56, falls sie anders war; Daten von damals werden darüber noch gefunden.
+    public var fruehereKennung: Buchkennung? {
+        fruehererOriginalname.map { Buchkennung(originalname: $0, dauer: dauer) }
+    }
 
     /// Ob die Datei Kapitelmarken hat; ohne sie ist das ganze Buch ein Kapitel.
     public var hatKapitelmarken: Bool { kapitel.count > 1 }

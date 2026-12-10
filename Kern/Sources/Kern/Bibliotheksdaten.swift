@@ -84,7 +84,7 @@ public final class Bibliotheksdaten {
 
     /// Die gemerkte Position eines Buchs, auch wenn die Datei inzwischen anders heißt oder liegt.
     public func position(für buch: Buch) -> TimeInterval? {
-        eintrag(für: buch.kennung)?.position
+        eintrag(für: buch)?.position
     }
 
     /// `zuletztGehoert`: Das Buch lief bis zu diesem Zeitpunkt; ohne Angabe bleibt der alte Wert.
@@ -170,7 +170,7 @@ public final class Bibliotheksdaten {
 
     /// Der Status eines Buchs; ohne Daten neu.
     public func status(für buch: Buch) -> Buchstatus {
-        eintrag(für: buch.kennung).map { Self.status(von: $0, buch: buch) } ?? .neu
+        eintrag(für: buch).map { Self.status(von: $0, buch: buch) } ?? .neu
     }
 
     /// Gespeicherter Status; Daten von vor dem Status leiten ihn aus der Position ab.
@@ -199,12 +199,12 @@ public final class Bibliotheksdaten {
 
     /// Wann das Buch zuletzt lief.
     public func zuletztGehoert(_ buch: Buch) -> Date? {
-        eintrag(für: buch.kennung)?.zuletztGehoert
+        eintrag(für: buch)?.zuletztGehoert
     }
 
     /// Das gemerkte Tempo eines Buchs.
     public func tempo(für buch: Buch) -> Double? {
-        eintrag(für: buch.kennung)?.tempo
+        eintrag(für: buch)?.tempo
     }
 
     public func merke(tempo: Double, für buch: Buch) {
@@ -218,7 +218,7 @@ public final class Bibliotheksdaten {
     public func weiterhoeren(aus buecher: [Buch]) -> Buch? {
         let alle = alleEintraege()
         let kandidaten = buecher.compactMap { buch -> (Buch, Date)? in
-            guard let daten = Self.eintrag(für: buch.kennung, in: alle),
+            guard let daten = Self.eintrag(für: buch, in: alle),
                   Self.status(von: daten, buch: buch) == .angefangen,
                   let zuletzt = daten.zuletztGehoert else { return nil }
             return (buch, zuletzt)
@@ -230,7 +230,7 @@ public final class Bibliotheksdaten {
 
     /// Die Lesezeichen eines Buchs, nach Position.
     public func lesezeichen(für buch: Buch) -> [Lesezeichen] {
-        (eintrag(für: buch.kennung)?.lesezeichen ?? []).sorted { $0.position < $1.position }
+        (eintrag(für: buch)?.lesezeichen ?? []).sorted { $0.position < $1.position }
     }
 
     /// Setzt ein Lesezeichen bei `position`; eine leere Notiz zählt als keine.
@@ -257,7 +257,7 @@ public final class Bibliotheksdaten {
         let alle = alleEintraege()
         return buecher.map { buch in
             var neu = buch
-            neu.korrektur = Self.eintrag(für: buch.kennung, in: alle)?.korrektur ?? .keine
+            neu.korrektur = Self.eintrag(für: buch, in: alle)?.korrektur ?? .keine
             return neu
         }
     }
@@ -267,6 +267,13 @@ public final class Bibliotheksdaten {
     public func benenne(_ buch: Buch, um name: String) {
         let text = name.trimmingCharacters(in: .whitespacesAndNewlines)
         aendere(buch) { $0.korrektur.name = text.isEmpty || text == buch.originalname ? nil : text }
+    }
+
+    /// Ändert den Autor des Buchs in der App. Leer oder gleich dem Autor aus der Datei hebt die
+    /// Korrektur auf. Die Kennung bleibt, die Datei unverändert.
+    public func setzeAutor(_ autor: String, für buch: Buch) {
+        let text = autor.trimmingCharacters(in: .whitespacesAndNewlines)
+        aendere(buch) { $0.korrektur.autor = text.isEmpty || text == buch.originalautor ? nil : text }
     }
 
     /// Stellt das Buch ans Ende der Serie `name`; gibt es sie in `bibliothek` (den Büchern mit
@@ -478,7 +485,7 @@ public final class Bibliotheksdaten {
     /// Ändert den Eintrag des Buchs (oder legt ihn an) und behält, was die Änderung nicht berührt.
     /// Der Eintrag bekommt dabei die heutige Kennung des Buchs.
     private func aendere(_ buch: Buch, _ aenderung: (inout Buchdaten) -> Void) {
-        let alt = eintrag(für: buch.kennung)
+        let alt = eintrag(für: buch)
         var neu = alt ?? Buchdaten(kennung: buch.kennung)
         neu.kennung = buch.kennung
         aenderung(&neu)
@@ -494,7 +501,7 @@ public final class Bibliotheksdaten {
     /// auch ihr und bleiben stehen.
     func vergiss(_ buch: Buch, bleibende: [Buch]) {
         guard !bleibende.contains(where: { $0.kennung.passt(zu: buch.kennung) }),
-              let alt = eintrag(für: buch.kennung) else { return }
+              let alt = eintrag(für: buch) else { return }
         speicher.loescheBuchdaten(alt.kennung)
         stand += 1
     }
@@ -518,8 +525,15 @@ public final class Bibliotheksdaten {
         stand += 1
     }
 
-    private func eintrag(für kennung: Buchkennung) -> Buchdaten? {
-        Self.eintrag(für: kennung, in: alleEintraege())
+    private func eintrag(für buch: Buch) -> Buchdaten? {
+        Self.eintrag(für: buch, in: alleEintraege())
+    }
+
+    /// Der Eintrag des Buchs unter seiner Kennung, sonst unter der Kennung von vor #56. Die nächste
+    /// Änderung (`aendere`) zieht einen alten Eintrag auf die heutige Kennung um.
+    private static func eintrag(für buch: Buch, in eintraege: [Buchdaten]) -> Buchdaten? {
+        if let heute = eintrag(für: buch.kennung, in: eintraege) { return heute }
+        return buch.fruehereKennung.flatMap { eintrag(für: $0, in: eintraege) }
     }
 
     /// Alle Einträge; registriert die Ansicht, die hier liest, für spätere Änderungen.

@@ -2,10 +2,10 @@ import Kern
 import SwiftUI
 
 /// Inhalt des „…“-Menüs eines Buchs: in der Hörbuchliste über langes Drücken, im Player über „…“.
-/// Hier wird der Status von Hand gesetzt, das Buch umbenannt und einer Serie zugeordnet oder aus
-/// ihr genommen; außerhalb des Players lässt es sich löschen. Umbenennen und „Zur Serie
-/// hinzufügen…“ öffnen ihre Abfrage über `buchaktionen` der umgebenden Ansicht; ohne sie fehlen die
-/// beiden Einträge.
+/// Hier wird der Status von Hand gesetzt, das Buch umbenannt, sein Autor geändert und es einer Serie
+/// zugeordnet oder aus ihr genommen; außerhalb des Players lässt es sich löschen. Umbenennen, „Autor
+/// ändern…“ und „Zur Serie hinzufügen…“ öffnen ihre Abfrage über `buchaktionen` der umgebenden
+/// Ansicht; ohne sie fehlen die drei Einträge.
 struct Buchmenue: View {
     let buch: Buch
     let steuerung: Abspielsteuerung
@@ -31,6 +31,7 @@ struct Buchmenue: View {
         Section {
             if let buchaktion {
                 Button("Umbenennen", systemImage: "pencil") { buchaktion(.umbenennen(buch)) }
+                Button("Autor ändern…", systemImage: "person") { buchaktion(.autorAendern(buch)) }
                 Button("Zur Serie hinzufügen…", systemImage: "books.vertical") { buchaktion(.zurSerie(buch)) }
             }
             if buch.serienname != nil {
@@ -48,6 +49,7 @@ struct Buchmenue: View {
 /// Was das „…“-Menü eines Buchs bei der umgebenden Ansicht auslöst.
 enum Buchaktion {
     case umbenennen(Buch)
+    case autorAendern(Buch)
     case zurSerie(Buch)
 }
 
@@ -63,7 +65,7 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Zeigt die Abfragen für Umbenennen und „Zur Serie hinzufügen…“, die ein `Buchmenue` darin
+    /// Zeigt die Abfragen für Umbenennen, „Autor ändern…“ und „Zur Serie hinzufügen…“, die ein `Buchmenue` darin
     /// auslöst. `buecher`: alle Bücher, für die Liste der Serien.
     func buchaktionen(steuerung: Abspielsteuerung, buecher: [Buch]) -> some View {
         modifier(Buchaktionen(steuerung: steuerung, buecher: buecher))
@@ -75,6 +77,8 @@ private struct Buchaktionen: ViewModifier {
     let buecher: [Buch]
     @State private var umbenennen: Buch?
     @State private var name = ""
+    @State private var autorAendern: Buch?
+    @State private var autor = ""
     @State private var serienwahl: Buch?
 
     func body(content: Content) -> some View {
@@ -84,6 +88,9 @@ private struct Buchaktionen: ViewModifier {
                 case let .umbenennen(buch):
                     name = buch.name
                     umbenennen = buch
+                case let .autorAendern(buch):
+                    autor = buch.autor ?? ""
+                    autorAendern = buch
                 case let .zurSerie(buch):
                     serienwahl = buch
                 }
@@ -100,6 +107,24 @@ private struct Buchaktionen: ViewModifier {
                 Button("Sichern") { steuerung.benenne(buch, um: name) }
             } message: { buch in
                 Text("Die Datei bleibt unverändert. Leer lassen für „\(buch.originalname)“.")
+            }
+            .alert(
+                "Autor ändern",
+                isPresented: Binding(get: { autorAendern != nil }, set: { if !$0 { autorAendern = nil } }),
+                presenting: autorAendern
+            ) { buch in
+                // Namen von Menschen: keine Autokorrektur.
+                TextField("Autor", text: $autor)
+                    .autocorrectionDisabled()
+                    .textContentType(.name)
+                Button("Abbrechen", role: .cancel) {}
+                Button("Sichern") { steuerung.setzeAutor(autor, für: buch) }
+            } message: { buch in
+                if let original = buch.originalautor {
+                    Text("Die Datei bleibt unverändert. Leer lassen für „\(original)“.")
+                } else {
+                    Text("Die Datei bleibt unverändert.")
+                }
             }
             .sheet(item: $serienwahl) { buch in
                 Serienwahl(buch: buch, buecher: buecher, daten: steuerung.daten)

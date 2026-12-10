@@ -332,6 +332,14 @@ public final class Abspielsteuerung {
         if let geparkt = geparktesBuch, geparkt.kennung == buch.kennung { geparktesBuch = daten.korrigiert(geparkt) }
     }
 
+    /// Ändert den Autor eines Buchs in der App (`Bibliotheksdaten.setzeAutor`); Player, Mini-Player
+    /// und Sperrbildschirm zeigen danach den neuen Autor.
+    public func setzeAutor(_ autor: String, für buch: Buch) {
+        daten.setzeAutor(autor, für: buch)
+        if let geladen = self.buch, geladen.kennung == buch.kennung { self.buch = daten.korrigiert(geladen) }
+        if let geparkt = geparktesBuch, geparkt.kennung == buch.kennung { geparktesBuch = daten.korrigiert(geparkt) }
+    }
+
     // MARK: - Tempo
 
     /// Wie lange das Buch ab der Position beim aktuellen Tempo noch dauert.

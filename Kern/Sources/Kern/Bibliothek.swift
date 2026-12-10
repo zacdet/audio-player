@@ -52,8 +52,13 @@ public enum Bibliothek {
     }
 
     private static func buch(aus datei: URL, pfad: String) async -> Buch {
-        let ausDateiname = Buchname.ausDateiname(datei.deletingPathExtension().lastPathComponent)
-        let nichtAbspielbar = Buch(url: datei, pfad: pfad, originalname: ausDateiname, dauer: 0, abspielbar: false)
+        let dateiname = datei.deletingPathExtension().lastPathComponent
+        let ausDateiname = Buchname.ausDateiname(dateiname)
+        let nichtAbspielbar = Buch(
+            url: datei, pfad: pfad, originalname: ausDateiname.titel,
+            fruehererOriginalname: Buchname.ohneYouTubeID(dateiname), autor: ausDateiname.autor, dauer: 0,
+            abspielbar: false
+        )
         guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else { return nichtAbspielbar }
 
         let asset = AVURLAsset(url: datei)
@@ -61,16 +66,25 @@ public enum Bibliothek {
             return nichtAbspielbar
         }
         let metadaten = (try? await asset.load(.commonMetadata)) ?? []
+        let album = await text(.commonIdentifierAlbumName, in: metadaten)
         let titel = await text(.commonIdentifierTitle, in: metadaten)
-        var autor = await text(.commonIdentifierArtist, in: metadaten)
-        if autor == nil { autor = await text(.commonIdentifierAuthor, in: metadaten) }
-        let name = titel ?? ausDateiname
         let alleMetadaten = (try? await asset.load(.metadata)) ?? []
+        // Interpret, sonst Albuminterpret, sonst Autor, sonst Komponist.
+        var autor = await text(.commonIdentifierArtist, in: metadaten)
+        if autor == nil { autor = await text(Tag.albumkuenstler, in: alleMetadaten) }
+        if autor == nil { autor = await text(.commonIdentifierAuthor, in: metadaten) }
+        if autor == nil { autor = await text(Tag.komponist, in: alleMetadaten) }
+        if autor == nil { autor = ausDateiname.autor }
+        let titelIstAutor = titel.map { titel in
+            autor.map { Buchkennung.normalisiert($0) == Buchkennung.normalisiert(titel) } ?? false
+        } ?? false
+        let name = album ?? (titelIstAutor ? nil : titel) ?? ausDateiname.titel
 
         return Buch(
             url: datei,
             pfad: pfad,
             originalname: name,
+            fruehererOriginalname: titel ?? Buchname.ohneYouTubeID(dateiname),
             autor: autor,
             dauer: dauer,
             hatCover: await coverDaten(in: metadaten) != nil,
@@ -135,12 +149,76 @@ public enum Bibliothek {
     }
 }
 
-/// Wie ein Buch ohne Titel-Tag heißt.
+/// Was der Dateiname eines Buchs über Titel und Autor sagt, für Dateien ohne Tags.
 enum Buchname {
+    struct Erkannt: Equatable {
+        let titel: String
+        let autor: String?
+    }
+
+    /// Bereinigt den Dateinamen (ohne Endung) und trennt den Autor ab, wo er zu erkennen ist:
+    /// „Autor - Titel“ und „Titel Hörbuch Autor“. Zusätze in Klammern wie „(Hörbuch)“ oder
+    /// „(128 kbps)“ und YouTube-IDs fallen weg.
+    static func ausDateiname(_ dateiname: String) -> Erkannt {
+        let bereinigt = ohneLeerraum(ohneZusaetze(ohneYouTubeID(dateiname)))
+        if let erkannt = trenneAnHoerbuch(bereinigt) {
+            // „Autor - Titel Hörbuch“: links von „Hörbuch“ steht noch der Autor.
+            if erkannt.autor == nil, let mitAutor = trenneAnBindestrich(erkannt.titel) { return mitAutor }
+            return erkannt
+        }
+        if let erkannt = trenneAnBindestrich(bereinigt) { return erkannt }
+        return Erkannt(titel: bereinigt.isEmpty ? dateiname : bereinigt, autor: nil)
+    }
+
+    /// Der Name, den Lauscher bis #56 aus dem Dateinamen gebildet hat: nur ohne YouTube-ID. Bleibt
+    /// unverändert, weil frühere Buchkennungen daran hängen (`Buch.fruehereKennung`).
     /// YouTube-IDs: elf Zeichen aus Buchstaben, Ziffern, `-` und `_` in eckigen Klammern.
-    static func ausDateiname(_ dateiname: String) -> String {
+    static func ohneYouTubeID(_ dateiname: String) -> String {
         let ohneID = dateiname.replacing(/\s*\[[A-Za-z0-9_-]{11}\]/, with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return ohneID.isEmpty ? dateiname : ohneID
+    }
+
+    /// Wörter, an denen ein Klammerzusatz als Zusatz erkannt wird, nicht als Teil des Titels.
+    private static let zusatzwoerter = ["hörbuch", "audiobook", "kbps", "ungekürzt", "gekürzt"]
+
+    private static func ohneZusaetze(_ text: String) -> String {
+        text.replacing(/\s*[\(\[][^\)\]]*[\)\]]/) { treffer in
+            let inhalt = String(treffer.output)
+            let istZusatz = zusatzwoerter.contains {
+                inhalt.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+            return istZusatz ? "" : inhalt
+        }
+    }
+
+    private static func ohneLeerraum(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// „Titel Hörbuch Autor“: das Wort „Hörbuch“ trennt; links der Titel, rechts der Autor.
+    private static func trenneAnHoerbuch(_ text: String) -> Erkannt? {
+        let woerter = text.split(separator: " ").map(String.init)
+        guard let stelle = woerter.firstIndex(where: {
+            $0.compare("hörbuch", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }) else { return nil }
+        let titel = ohneRandstriche(woerter[..<stelle].joined(separator: " "))
+        let autor = ohneRandstriche(woerter[(stelle + 1)...].joined(separator: " "))
+        guard !titel.isEmpty else { return nil }
+        return Erkannt(titel: titel, autor: autor.isEmpty ? nil : autor)
+    }
+
+    /// „Autor - Titel“: nur ein Bindestrich mit Leerzeichen davor und danach trennt, und nur, wenn
+    /// links Buchstaben stehen; „01 - Band eins“ ist eine Nummer, kein Autor.
+    private static func trenneAnBindestrich(_ text: String) -> Erkannt? {
+        guard let strich = text.range(of: " - ") else { return nil }
+        let autor = ohneRandstriche(String(text[..<strich.lowerBound]))
+        let titel = ohneRandstriche(String(text[strich.upperBound...]))
+        guard autor.contains(where: \.isLetter), !titel.isEmpty else { return nil }
+        return Erkannt(titel: titel, autor: autor)
+    }
+
+    private static func ohneRandstriche(_ text: String) -> String {
+        text.trimmingCharacters(in: CharacterSet(charactersIn: "-–— ").union(.whitespaces))
     }
 }

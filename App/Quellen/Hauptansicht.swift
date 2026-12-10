@@ -83,7 +83,7 @@ struct Hauptansicht: View {
         }
         // „Gehe zu Künstler“ und „Gehe zu Album“ aus dem Kontextmenü eines Titels: darüberlegen.
         .environment(\.geheZu, GeheZu(musik: musik, kuenstler: { pfad.append($0) }, album: { pfad.append($0) }))
-        // Umbenennen und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
+        // Umbenennen, „Autor ändern…“ und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
         .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
         // „Löschen“ aus den Kontextmenüs von Büchern, Titeln und Alben, auch in Serie, Album und Suche.
         .loeschaktionen(steuerung: steuerung, buecher: buecher, musik: musik, geloescht: geloeschteAusblenden)
