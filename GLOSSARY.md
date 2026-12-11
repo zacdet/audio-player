@@ -65,7 +65,7 @@ Ein einzelnes Musikstück.
 _Avoid_: Song, Track
 
 **Album**:
-Die Titel mit gleichem Album-Tag und gleichem Albumkünstler, geordnet nach CD- und Titelnummer. Ohne Album-Tag gilt der Ordner, in dem die Datei liegt.
+Die Titel mit gleichem Album-Tag und gleichem Albumkünstler, geordnet nach CD- und Titelnummer. Ohne Album-Tag gilt der Ordner, in dem die Datei liegt. Sein **Erscheinungsjahr** ist das früheste Jahr aus dem Datums-Tag seiner Titel; ohne Tag hat es keins.
 _Avoid_: Platte, Release
 
 **Künstler**:

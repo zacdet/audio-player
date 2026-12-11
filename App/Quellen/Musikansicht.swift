@@ -12,6 +12,7 @@ struct Musikansicht: View {
     let zufaellig: (_ titel: [Titel]) -> Void
 
     @State private var auswahl: Auswahl = .alben
+    @AppStorage(Albendarstellung.schluessel) private var darstellung: Albendarstellung = .raster
 
     enum Auswahl: String, CaseIterable, Identifiable {
         case alben = "Alben", kuenstler = "Künstler", titel = "Titel", playlists = "Playlists"
@@ -44,9 +45,13 @@ struct Musikansicht: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
-                            Chips(auswahl: $auswahl)
+                            HStack {
+                                Chips(auswahl: $auswahl)
+                                Spacer(minLength: 8)
+                                if auswahl == .alben { Darstellungsknopf(darstellung: $darstellung) }
+                            }
                             switch auswahl {
-                            case .alben: Albenraster(alben: musik.alben)
+                            case .alben: Albenuebersicht(alben: musik.alben, darstellung: darstellung, unterzeile: .kuenstler)
                             case .kuenstler: Kuenstlerliste(kuenstler: musik.kuenstler)
                             case .playlists: Playlistliste(musik: musik, daten: steuerung.daten)
                             // Der Titel-Tab ist oben eine `List`.
@@ -105,17 +110,22 @@ private struct Chips: View {
 struct Kuenstleransicht: View {
     let kuenstler: Kuenstler
     let musik: Musikbibliothek
+    @AppStorage(Albendarstellung.schluessel) private var darstellung: Albendarstellung = .raster
     @Environment(\.dismiss) private var schliessen
 
     var body: some View {
         if let aktuell = musik.kuenstler.first(where: { $0.id == kuenstler.id }) {
             ScrollView {
-                Albenraster(alben: aktuell.alben)
+                // Der Künstler steht schon im Titel; unter dem Album steht das Jahr.
+                Albenuebersicht(alben: aktuell.alben, darstellung: darstellung, unterzeile: .jahr)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
             }
             .navigationTitle(aktuell.name)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Darstellungsknopf(darstellung: $darstellung) }
+            }
         } else {
             ContentUnavailableView("Keine Alben mehr", systemImage: "music.mic")
                 .navigationTitle(kuenstler.name)
@@ -125,9 +135,104 @@ struct Kuenstleransicht: View {
     }
 }
 
-/// Alben in zwei Spalten: Cover, Name, Künstler.
+/// Wie Alben erscheinen: große Cover im Raster oder kleine Cover in einer Liste. Gilt im Tab „Alben“
+/// und beim Künstler gleich und bleibt erhalten.
+enum Albendarstellung: String {
+    case raster, liste
+    static let schluessel = "albendarstellung"
+}
+
+/// Was unter dem Albumnamen steht.
+enum Albumunterzeile {
+    /// „Künstler · 2003“, im Tab „Alben“.
+    case kuenstler
+    /// „2003“, beim Künstler.
+    case jahr
+
+    func text(_ album: Album) -> String {
+        switch self {
+        case .kuenstler: [album.kuenstler, album.jahr.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+        case .jahr: album.jahr.map(String.init) ?? ""
+        }
+    }
+}
+
+/// Schaltet zwischen Raster und Liste um; das Symbol zeigt, wohin es geht.
+private struct Darstellungsknopf: View {
+    @Binding var darstellung: Albendarstellung
+
+    var body: some View {
+        Button {
+            darstellung = darstellung == .raster ? .liste : .raster
+        } label: {
+            Image(systemName: darstellung == .raster ? "list.bullet" : "square.grid.2x2")
+                .font(.body.weight(.medium))
+                .frame(minWidth: 34, minHeight: 34)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(darstellung == .raster ? "Als Liste zeigen" : "Als Raster zeigen")
+    }
+}
+
+private struct Albenuebersicht: View {
+    let alben: [Album]
+    let darstellung: Albendarstellung
+    let unterzeile: Albumunterzeile
+
+    var body: some View {
+        switch darstellung {
+        case .raster: Albenraster(alben: alben, unterzeile: unterzeile)
+        case .liste: Albenliste(alben: alben, unterzeile: unterzeile)
+        }
+    }
+}
+
+/// Alben untereinander: kleines Cover, Name, darunter Künstler und Jahr bzw. nur das Jahr.
+private struct Albenliste: View {
+    let alben: [Album]
+    let unterzeile: Albumunterzeile
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(alben) { album in
+                NavigationLink(value: album) {
+                    HStack(spacing: 14) {
+                        Cover(album: album, radius: 6)
+                            .frame(width: 56, height: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(album.name)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            let zeile = unterzeile.text(album)
+                            if !zeile.isEmpty {
+                                Text(zeile)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .contextMenu { Loeschknopf(auftrag: .album(album)) }
+                Divider()
+            }
+        }
+    }
+}
+
+/// Alben in zwei Spalten: Cover, Name, darunter Künstler und Jahr bzw. nur das Jahr.
 private struct Albenraster: View {
     let alben: [Album]
+    let unterzeile: Albumunterzeile
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
@@ -140,7 +245,8 @@ private struct Albenraster: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                        Text(album.kuenstler)
+                        // Leerzeichen statt leerer Zeile, damit alle Kacheln gleich hoch sind.
+                        Text(unterzeile.text(album).isEmpty ? " " : unterzeile.text(album))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -272,10 +378,11 @@ struct Albumansicht: View {
         }
     }
 
-    /// „6 Titel · 22 min“
+    /// „2003 · 6 Titel · 22 min“, ohne Jahr nur „6 Titel · 22 min“.
     private func umfang(_ album: Album) -> String {
         let anzahl = album.titel.count == 1 ? "1 Titel" : "\(album.titel.count) Titel"
-        return "\(anzahl) · \(Zeitangabe.dauer(album.dauer))"
+        return [album.jahr.map(String.init), anzahl, Zeitangabe.dauer(album.dauer)]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 }
 

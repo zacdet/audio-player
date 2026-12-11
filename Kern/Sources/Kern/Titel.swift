@@ -19,6 +19,8 @@ public struct Titel: Sendable, Hashable, Identifiable {
     public let album: String
     public let titelnummer: Int?
     public let cdNummer: Int?
+    /// Erscheinungsjahr aus dem Datums-Tag, nil ohne Tag.
+    public let jahr: Int?
     /// Länge in Sekunden; 0, wenn die Datei nicht abspielbar ist.
     public let dauer: TimeInterval
     public let abspielbar: Bool
@@ -29,7 +31,7 @@ public struct Titel: Sendable, Hashable, Identifiable {
 
     public init(
         url: URL, pfad: String, name: String, kuenstler: String = Titel.unbekannt, albumkuenstler: String? = nil,
-        album: String = Titel.unbekannt, titelnummer: Int? = nil, cdNummer: Int? = nil, dauer: TimeInterval,
+        album: String = Titel.unbekannt, titelnummer: Int? = nil, cdNummer: Int? = nil, jahr: Int? = nil, dauer: TimeInterval,
         abspielbar: Bool = true, hatEingebettetesCover: Bool = false, ordnercover: URL? = nil
     ) {
         self.url = url
@@ -40,6 +42,7 @@ public struct Titel: Sendable, Hashable, Identifiable {
         self.album = album
         self.titelnummer = titelnummer
         self.cdNummer = cdNummer
+        self.jahr = jahr
         self.dauer = dauer
         self.abspielbar = abspielbar
         self.hatEingebettetesCover = hatEingebettetesCover
@@ -105,6 +108,9 @@ public struct Album: Sendable, Hashable, Identifiable {
 
     /// Ob ein Titel des Albums ein Cover hat.
     public var hatCover: Bool { titel.contains(where: \.hatCover) }
+
+    /// Erscheinungsjahr: das früheste seiner Titel, nil wenn keiner eins nennt.
+    public var jahr: Int? { titel.compactMap(\.jahr).min() }
 
     /// Gesamtlänge aller Titel; nicht abspielbare zählen mit 0.
     public var dauer: TimeInterval { titel.reduce(0) { $0 + $1.dauer } }
