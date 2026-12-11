@@ -107,6 +107,55 @@ extension Bibliothek {
     }
 }
 
+/// Ein Autor mit seinen Werken: Bücher und Serien, die er geschrieben hat.
+public struct Autor: Sendable, Hashable, Identifiable {
+    public let name: String
+    /// Nach Titel; eine Serie zählt beim Autor ihres ersten Bands.
+    public let eintraege: [Hoerbucheintrag]
+
+    public init(name: String, eintraege: [Hoerbucheintrag]) {
+        self.name = name
+        self.eintraege = eintraege
+    }
+
+    public var id: String { Buchkennung.normalisiert(name) }
+
+    /// Alle Bücher, auch die Bände der Serien, in Reihenfolge der Einträge.
+    public var buecher: [Buch] {
+        eintraege.flatMap { eintrag -> [Buch] in
+            switch eintrag {
+            case let .serie(serie): serie.buecher
+            case let .buch(buch): [buch]
+            }
+        }
+    }
+}
+
+extension Bibliothek {
+    /// Die Autoren der Hörbuchliste nach Name; Bücher ohne Autor stehen am Ende unter „Unbekannt“.
+    public static func autoren(aus buecher: [Buch]) -> [Autor] {
+        var reihenfolge: [String] = []
+        var jeAutor: [String: (name: String, eintraege: [Hoerbucheintrag])] = [:]
+        for eintrag in eintraege(aus: buecher) {
+            let name = eintrag.autor ?? Titel.unbekannt
+            let schluessel = eintrag.autor.map(Buchkennung.normalisiert) ?? ""
+            if jeAutor[schluessel] == nil {
+                reihenfolge.append(schluessel)
+                jeAutor[schluessel] = (name, [])
+            }
+            jeAutor[schluessel]!.eintraege.append(eintrag)
+        }
+        return reihenfolge
+            .compactMap { jeAutor[$0].map { Autor(name: $0.name, eintraege: $0.eintraege) } }
+            .sorted { links, rechts in
+                // Ohne Autor (Schlüssel leer) ans Ende.
+                let linksOhne = links.eintraege.first?.autor == nil, rechtsOhne = rechts.eintraege.first?.autor == nil
+                if linksOhne != rechtsOhne { return rechtsOhne }
+                return links.name.localizedStandardCompare(rechts.name) == .orderedAscending
+            }
+    }
+}
+
 /// Wie die Hörbuchliste sortiert ist: nach Titel (Name des Buchs oder der Serie) oder nach Autor.
 public enum Hoerbuchsortierung: String, CaseIterable, Sendable {
     case titel, autor

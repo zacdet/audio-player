@@ -45,9 +45,8 @@ struct Musikansicht: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Chips(auswahl: $auswahl)
-                                Spacer(minLength: 8)
                                 if auswahl == .alben { Darstellungsknopf(darstellung: $darstellung) }
                             }
                             switch auswahl {
@@ -80,19 +79,32 @@ struct Musikansicht: View {
     }
 }
 
-/// Alben, Künstler, Titel als Chips; der gewählte ist dunkel hinterlegt.
-private struct Chips: View {
-    @Binding var auswahl: Musikansicht.Auswahl
+/// Die Ansichten eines Modus als Chips, etwa Alben, Künstler, Titel; der gewählte ist dunkel
+/// hinterlegt. Die Chips bleiben einzeilig; passen sie nicht (große Schrift), lässt sich die Zeile
+/// seitlich wischen.
+struct Chips<Auswahl>: View
+where Auswahl: CaseIterable & Identifiable & Hashable & RawRepresentable<String>,
+      Auswahl.AllCases: RandomAccessCollection {
+    @Binding var auswahl: Auswahl
 
     var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            leiste
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private var leiste: some View {
         HStack(spacing: 8) {
-            ForEach(Musikansicht.Auswahl.allCases) { chip in
+            ForEach(Auswahl.allCases) { chip in
                 let gewaehlt = chip == auswahl
                 Button {
                     auswahl = chip
                 } label: {
                     Text(chip.rawValue)
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, 14)
                         .frame(minHeight: 34)
                         .foregroundStyle(gewaehlt ? Color(.systemBackground) : .primary)

@@ -147,4 +147,22 @@ struct SerienTests {
         #expect(eintraege.map(\.name) == ["Mitte.mp3", "Zebra.mp3", "Reihe", "Anfang.mp3", "Ohne Autor.mp3"])
         #expect(eintraege.map(\.autor) == ["anna", "Anna", "Bert", "Carla", nil])
     }
+
+    @Test("Autoren: Werke je Autor nach Titel, Serien beim Autor des ersten Bands, ohne Autor am Ende")
+    func autoren() {
+        let autoren = Bibliothek.autoren(aus: [
+            buch("Zebra.mp3", autor: "Anna"),
+            buch("Ohne Autor.mp3"),
+            buch("Reihe/1 Eins.mp3", autor: "Bert"),
+            buch("Reihe/2 Zwei.mp3", autor: "Bert"),
+            buch("Anfang.mp3", autor: "Anna"),
+            buch("Mitte.mp3", autor: "Bert"),
+        ])
+
+        #expect(autoren.map(\.name) == ["Anna", "Bert", "Unbekannt"])
+        #expect(autoren[0].eintraege.map(\.name) == ["Anfang.mp3", "Zebra.mp3"])
+        #expect(autoren[1].eintraege.map(\.id) == ["buch:Mitte.mp3", "serie:Reihe"])
+        #expect(autoren[1].buecher.count == 3)
+        #expect(autoren[2].eintraege.map(\.name) == ["Ohne Autor.mp3"])
+    }
 }
