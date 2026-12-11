@@ -57,7 +57,7 @@ Das Buch, das zuletzt lief und angefangen ist, oben in der Hörbuchliste.
 _Avoid_: Zuletzt gehört, Fortsetzen
 
 **Serie**:
-Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe. Jeder Unterordner in `Hörbücher/`, der Bücher enthält, ist eine Serie; das `SERIES`-Tag oder deine Korrektur gehen dem Ordner vor.
+Mehrere Bücher in fester Reihenfolge, z. B. die Bände einer Reihe. Jeder Unterordner in `Hörbücher/`, der Bücher enthält, ist eine Serie; das `SERIES`-Tag oder deine Korrektur gehen dem Ordner vor. Hat eine Serie nur einen Band, zeigt die Hörbuchliste ihn als einzelnes Buch.
 _Avoid_: Reihe, Sammlung
 
 **Titel**:

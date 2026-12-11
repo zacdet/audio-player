@@ -62,6 +62,14 @@ public enum Hoerbucheintrag: Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Wer es geschrieben hat; bei einer Serie der Autor des ersten Bands.
+    public var autor: String? {
+        switch self {
+        case let .serie(serie): serie.buecher.first?.autor
+        case let .buch(buch): buch.autor
+        }
+    }
+
     public var id: String {
         switch self {
         case let .serie(serie): "serie:\(serie.id)"
@@ -78,10 +86,28 @@ extension Bibliothek {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// Was die Hörbuchliste zeigt: jede Serie einmal und jedes Buch ohne Serie, nach Name sortiert.
-    public static func eintraege(aus buecher: [Buch]) -> [Hoerbucheintrag] {
-        let serien = serien(aus: buecher).map(Hoerbucheintrag.serie)
-        let einzeln = buecher.filter { $0.serienname == nil }.map(Hoerbucheintrag.buch)
-        return (serien + einzeln).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    /// Was die Hörbuchliste zeigt: jede Serie mit mehr als einem Band einmal und jedes übrige Buch
+    /// einzeln, auch den einzigen Band einer Serie (etwa ein Autorenordner mit einem Buch).
+    public static func eintraege(aus buecher: [Buch], sortiert: Hoerbuchsortierung = .titel) -> [Hoerbucheintrag] {
+        let eintraege = serien(aus: buecher).flatMap { serie in
+            serie.buecher.count > 1 ? [Hoerbucheintrag.serie(serie)] : serie.buecher.map(Hoerbucheintrag.buch)
+        } + buecher.filter { $0.serienname == nil }.map(Hoerbucheintrag.buch)
+        return eintraege.sorted { links, rechts in
+            if sortiert == .autor {
+                switch (links.autor, rechts.autor) {
+                case let (l?, r?) where l.localizedStandardCompare(r) != .orderedSame:
+                    return l.localizedStandardCompare(r) == .orderedAscending
+                case (.some, nil): return true
+                case (nil, .some): return false
+                default: break
+                }
+            }
+            return links.name.localizedStandardCompare(rechts.name) == .orderedAscending
+        }
     }
+}
+
+/// Wie die Hörbuchliste sortiert ist: nach Titel (Name des Buchs oder der Serie) oder nach Autor.
+public enum Hoerbuchsortierung: String, CaseIterable, Sendable {
+    case titel, autor
 }

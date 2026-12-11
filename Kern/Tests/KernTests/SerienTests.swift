@@ -26,10 +26,10 @@ struct SerienTests {
         return ordner
     }
 
-    private func buch(_ pfad: String, serie: String? = nil, teil: String? = nil) -> Buch {
+    private func buch(_ pfad: String, serie: String? = nil, teil: String? = nil, autor: String? = nil) -> Buch {
         Buch(
             url: URL(fileURLWithPath: "/Hörbücher/\(pfad)"), pfad: pfad,
-            originalname: (pfad as NSString).lastPathComponent, dauer: 60,
+            originalname: (pfad as NSString).lastPathComponent, autor: autor, dauer: 60,
             serieAusTag: serie, teilAusTag: teil
         )
     }
@@ -113,8 +113,38 @@ struct SerienTests {
             buch("Reihe/2 Zwei.mp3"),
             buch("Anfang.mp3"),
             buch("Ohne Ordner.mp3", serie: "Mittelreihe"),
+            buch("Mehr Ohne Ordner.mp3", serie: "Mittelreihe"),
         ])
 
         #expect(eintraege.map(\.name) == ["Anfang.mp3", "Mittelreihe", "Reihe", "Zebra.mp3"])
+    }
+
+    @Test("Eine Serie mit nur einem Band erscheint in der Hörbuchliste als Buch")
+    func einBandIstKeineSerie() {
+        let eintraege = Bibliothek.eintraege(aus: [
+            buch("Dante Alighieri/Die göttliche Komödie.mp3"),
+            buch("Allein.mp3", serie: "Tagreihe"),
+            buch("Reihe/1 Eins.mp3"),
+            buch("Reihe/2 Zwei.mp3"),
+        ])
+
+        #expect(eintraege.map(\.id) == [
+            "buch:Allein.mp3", "buch:Dante Alighieri/Die göttliche Komödie.mp3", "serie:Reihe",
+        ])
+    }
+
+    @Test("Nach Autor: Autor, dann Name; Serien nach dem Autor des ersten Bands; ohne Autor am Ende")
+    func nachAutor() {
+        let eintraege = Bibliothek.eintraege(aus: [
+            buch("Zebra.mp3", autor: "Anna"),
+            buch("Ohne Autor.mp3"),
+            buch("Reihe/1 Eins.mp3", autor: "Bert"),
+            buch("Reihe/2 Zwei.mp3", autor: "Bert"),
+            buch("Anfang.mp3", autor: "Carla"),
+            buch("Mitte.mp3", autor: "anna"),
+        ], sortiert: .autor)
+
+        #expect(eintraege.map(\.name) == ["Mitte.mp3", "Zebra.mp3", "Reihe", "Anfang.mp3", "Ohne Autor.mp3"])
+        #expect(eintraege.map(\.autor) == ["anna", "Anna", "Bert", "Carla", nil])
     }
 }
