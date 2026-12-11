@@ -83,7 +83,8 @@ struct KorrekturVorrangTests {
         let nachher = daten.korrigiert(try await Bibliothek.buecher(in: ordner))
         #expect(Bibliothek.serien(aus: nachher).map(\.name) == ["Ordnerreihe"])
         #expect(Bibliothek.serien(aus: nachher).first?.buecher.map(\.pfad) == ["Ordnerreihe/2 Zwei.mp3"])
-        #expect(Bibliothek.eintraege(aus: nachher).map(\.name) == ["1 Eins", "Die lose Folge", "Ordnerreihe"])
+        // „Ordnerreihe“ hat nur noch einen Band und erscheint deshalb als Buch.
+        #expect(Bibliothek.eintraege(aus: nachher).map(\.name) == ["1 Eins", "2 Zwei", "Die lose Folge"])
     }
 
     @Test("Reihenfolge: deine Reihenfolge vor PART-Tag vor Nummer im Dateinamen")

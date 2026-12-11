@@ -8,6 +8,7 @@ struct Hoerbuchliste: View {
     let buecher: [Buch]
     let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void
+    @AppStorage("hoerbuchsortierung") private var sortierung: Hoerbuchsortierung = .titel
 
     var body: some View {
         if buecher.isEmpty {
@@ -28,7 +29,7 @@ struct Hoerbuchliste: View {
                     }
                 }
                 Section {
-                    ForEach(Bibliothek.eintraege(aus: buecher)) { eintrag in
+                    ForEach(Bibliothek.eintraege(aus: buecher, sortiert: sortierung)) { eintrag in
                         switch eintrag {
                         case let .serie(serie):
                             NavigationLink(value: serie) {
@@ -39,7 +40,11 @@ struct Hoerbuchliste: View {
                         }
                     }
                 } header: {
-                    Listenkopf(text: "Bibliothek")
+                    HStack {
+                        Listenkopf(text: "Bibliothek")
+                        Spacer()
+                        Sortierknopf(sortierung: $sortierung)
+                    }
                 }
             }
             .listStyle(.plain)
@@ -142,6 +147,24 @@ private struct Listenkopf: View {
             .font(.caption.weight(.semibold))
             .textCase(.uppercase)
             .tracking(0.6)
+    }
+}
+
+/// Schaltet die Hörbuchliste zwischen „nach Titel“ und „nach Autor“ um; zeigt die aktuelle Wahl.
+private struct Sortierknopf: View {
+    @Binding var sortierung: Hoerbuchsortierung
+
+    var body: some View {
+        Button {
+            sortierung = sortierung == .titel ? .autor : .titel
+        } label: {
+            Label(sortierung == .titel ? "Titel" : "Autor", systemImage: "arrow.up.arrow.down")
+                .font(.caption.weight(.semibold))
+                .textCase(nil)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(sortierung == .titel ? "Sortiert nach Titel" : "Sortiert nach Autor")
+        .accessibilityHint("Wechselt die Sortierung")
     }
 }
 
