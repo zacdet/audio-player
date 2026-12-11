@@ -90,21 +90,22 @@ ff $(still 2) -map_metadata -1 -c:a libmp3lame -b:a 32k \
 
 # --- Musik: M4A-Album über zwei CDs, Cover nur als cover.jpg im Ordner. Die Dateinamen sortieren
 # bewusst anders als CD- und Titelnummer, damit Tests sehen, dass die Tags die Reihenfolge bestimmen.
-doppel() { # <datei> <titel> <cd> <nummer>
+# Jahr: verschieden je Titel (auch als volles Datum, einer ohne), damit Tests das früheste sehen.
+doppel() { # <datei> <titel> <cd> <nummer> <datum>
   # shellcheck disable=SC2046
   ff $(still 1) -map_metadata -1 -c:a aac -b:a 24k \
     -metadata title="$2" -metadata artist="Solistin" -metadata album_artist="Verschiedene" \
-    -metadata album="Doppelalbum" -metadata disc="$3/2" -metadata track="$4" \
+    -metadata album="Doppelalbum" -metadata disc="$3/2" -metadata track="$4" -metadata date="$5" \
     "${genau[@]}" -f ipod "$ziel/Musik/Doppelalbum/$1"
 }
-doppel "a.m4a" "Drei" 2 1
-doppel "b.m4a" "Zwei" 1 2
-doppel "c.m4a" "Eins" 1 1
+doppel "a.m4a" "Drei" 2 1 "2003-05-01"
+doppel "b.m4a" "Zwei" 1 2 ""
+doppel "c.m4a" "Eins" 1 1 "2001"
 # FLAC mit Vorbis-Kommentaren: Albumkünstler, CD- und Titelnummer stehen dort anders als in ID3 und MP4.
 # shellcheck disable=SC2046
 ff $(still 1) -map_metadata -1 -c:a flac \
   -metadata title="Vier" -metadata artist="Solistin" -metadata album_artist="Verschiedene" \
-  -metadata album="Doppelalbum" -metadata disc="2/2" -metadata track="2" \
+  -metadata album="Doppelalbum" -metadata disc="2/2" -metadata track="2" -metadata date=2002 \
   "${genau[@]}" "$ziel/Musik/Doppelalbum/d.flac"
 ff -f lavfi -i color=c=0x46607A:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact \
   "$ziel/Musik/Doppelalbum/cover.jpg"

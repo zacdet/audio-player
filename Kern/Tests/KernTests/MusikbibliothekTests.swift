@@ -41,6 +41,22 @@ struct MusikbibliothekTests {
         #expect(test.titel.map(\.name) == ["Erster Titel", "Zweiter Titel"])
     }
 
+    @Test("Erscheinungsjahr aus ID3, iTunes und Vorbis; das Album hat das früheste seiner Titel")
+    func erscheinungsjahr() async throws {
+        let bibliothek = try await Bibliothek.musik(in: musik)
+
+        let jahre = Dictionary(uniqueKeysWithValues: bibliothek.titel.map { ($0.name, $0.jahr) })
+        #expect(jahre["Erster Titel"] == 2024, "ID3")
+        #expect(jahre["Zweiter Titel"] == .some(nil), "ohne Tag")
+        #expect(jahre["Drei"] == 2003, "iTunes, volles Datum")
+        #expect(jahre["Eins"] == 2001, "iTunes")
+        #expect(jahre["Vier"] == 2002, "Vorbis")
+
+        #expect(try album("Testalbum", in: bibliothek).jahr == 2024)
+        #expect(try album("Doppelalbum", in: bibliothek).jahr == 2001)
+        #expect(try album("Kompilation", in: bibliothek).jahr == nil)
+    }
+
     @Test("Ein Titel kennt Künstler und Albumkünstler getrennt")
     func kuenstlerJeTitel() async throws {
         let bibliothek = try await Bibliothek.musik(in: musik)

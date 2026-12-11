@@ -82,6 +82,7 @@ extension Bibliothek {
             album: album ?? albumAusOrdner,
             titelnummer: await nummer(Tag.titelnummer, in: alle),
             cdNummer: await nummer(Tag.cdNummer, in: alle),
+            jahr: await jahr(in: allgemein, alle),
             dauer: dauer,
             abspielbar: true,
             hatEingebettetesCover: await coverDaten(in: allgemein) != nil,
@@ -99,6 +100,20 @@ extension Bibliothek {
         static let titelnummer = ["id3/TRCK", "itsk/trkn", "vorb/TRACKNUMBER"]
         static let cdNummer = ["id3/TPOS", "itsk/disk", "vorb/DISCNUMBER"]
         static let komponist = ["id3/TCOM", "itsk/%A9wrt", "vorb/COMPOSER"]
+        static let datum = ["id3/TDRC", "id3/TYER", "id3/TDRL", "itsk/%A9day", "vorb/DATE", "vorb/YEAR"]
+    }
+
+    /// Die Jahreszahl vorn im Datums-Tag („2003“, „2003-05-01“); nil ohne Tag oder bei anderem Text.
+    private static func jahr(in allgemein: [AVMetadataItem], _ alle: [AVMetadataItem]) async -> Int? {
+        let texte = [await text(.commonIdentifierCreationDate, in: allgemein), await text(Tag.datum, in: alle)]
+        for text in texte.compactMap({ $0 }) {
+            let ziffern = text.prefix(4)
+            if ziffern.count == 4, ziffern.allSatisfy(\.isASCII), ziffern.allSatisfy(\.isNumber),
+               let zahl = Int(ziffern), zahl > 0 {
+                return zahl
+            }
+        }
+        return nil
     }
 
     /// Ein gemeinsamer Tag, sonst einer der formatabhängigen.
