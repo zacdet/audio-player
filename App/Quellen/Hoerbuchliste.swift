@@ -9,6 +9,12 @@ struct Hoerbuchliste: View {
     let steuerung: Abspielsteuerung
     let abspielen: (Buch) -> Void
     @AppStorage("hoerbuchsortierung") private var sortierung: Hoerbuchsortierung = .titel
+    @State private var auswahl: Auswahl = .buecher
+
+    enum Auswahl: String, CaseIterable, Identifiable {
+        case buecher = "Bücher", autoren = "Autoren"
+        var id: Self { self }
+    }
 
     var body: some View {
         if buecher.isEmpty {
@@ -19,6 +25,9 @@ struct Hoerbuchliste: View {
             )
         } else {
             List {
+                Chips(auswahl: $auswahl)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 4, trailing: 20))
                 if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
                     Section {
                         Weiterhoeren(buch: weiter, daten: steuerung.daten) { abspielen(weiter) }
@@ -28,26 +37,36 @@ struct Hoerbuchliste: View {
                         Listenkopf(text: "Weiterhören")
                     }
                 }
-                Section {
-                    ForEach(Bibliothek.eintraege(aus: buecher, sortiert: sortierung)) { eintrag in
-                        switch eintrag {
-                        case let .serie(serie):
-                            NavigationLink(value: serie) {
-                                Serienzeile(serie: serie)
-                            }
-                        case let .buch(buch):
-                            Buchzeile(buch: buch, steuerung: steuerung, abspielen: abspielen)
+                switch auswahl {
+                case .buecher:
+                    Section {
+                        ForEach(Bibliothek.eintraege(aus: buecher, sortiert: sortierung)) { eintrag in
+                            Hoerbucheintragszeile(eintrag: eintrag, steuerung: steuerung, abspielen: abspielen)
+                        }
+                    } header: {
+                        HStack {
+                            Listenkopf(text: "Bibliothek")
+                            Spacer()
+                            Sortierknopf(sortierung: $sortierung)
                         }
                     }
-                } header: {
-                    HStack {
-                        Listenkopf(text: "Bibliothek")
-                        Spacer()
-                        Sortierknopf(sortierung: $sortierung)
+                case .autoren:
+                    Section {
+                        ForEach(Bibliothek.autoren(aus: buecher)) { autor in
+                            NavigationLink(value: autor) {
+                                Autorzeile(autor: autor)
+                            }
+                        }
+                    } header: {
+                        Listenkopf(text: "Autoren")
                     }
                 }
             }
             .listStyle(.plain)
+            .navigationDestination(for: Autor.self) { autor in
+                Autorenansicht(autor: autor, buecher: buecher, steuerung: steuerung, abspielen: abspielen)
+                    .platzFuerMiniPlayer()
+            }
             .navigationDestination(for: Serie.self) { serie in
                 Serienansicht(name: serie.name, buecher: buecher, steuerung: steuerung, abspielen: abspielen)
                     .platzFuerMiniPlayer()
@@ -147,6 +166,76 @@ private struct Listenkopf: View {
             .font(.caption.weight(.semibold))
             .textCase(.uppercase)
             .tracking(0.6)
+    }
+}
+
+/// Eine Zeile der Hörbuchliste: eine Serie öffnet die Serienansicht, ein Buch spielt.
+private struct Hoerbucheintragszeile: View {
+    let eintrag: Hoerbucheintrag
+    let steuerung: Abspielsteuerung
+    let abspielen: (Buch) -> Void
+
+    var body: some View {
+        switch eintrag {
+        case let .serie(serie):
+            NavigationLink(value: serie) {
+                Serienzeile(serie: serie)
+            }
+        case let .buch(buch):
+            Buchzeile(buch: buch, steuerung: steuerung, abspielen: abspielen)
+        }
+    }
+}
+
+/// Ein Autor in der Liste „Autoren“: Coverstapel seiner Bücher, Name, Anzahl der Bücher.
+private struct Autorzeile: View {
+    let autor: Autor
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Coverstapel(buecher: autor.buecher)
+                .frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(autor.name)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(2)
+                Text(autor.buecher.count == 1 ? "1 Buch" : "\(autor.buecher.count) Bücher")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .contentShape(.rect)
+    }
+}
+
+/// Die Werke eines Autors nach Titel: Bücher spielen, Serien öffnen die Serienansicht. Der Autor wird
+/// aus den heutigen Büchern neu gebildet; ist keins mehr von ihm da, geht es zurück.
+private struct Autorenansicht: View {
+    let autor: Autor
+    /// Alle Bücher der Bibliothek, mit Korrekturen.
+    let buecher: [Buch]
+    let steuerung: Abspielsteuerung
+    let abspielen: (Buch) -> Void
+    @Environment(\.dismiss) private var schliessen
+
+    var body: some View {
+        if let aktuell = Bibliothek.autoren(aus: buecher).first(where: { $0.id == autor.id }) {
+            List {
+                ForEach(aktuell.eintraege) { eintrag in
+                    Hoerbucheintragszeile(eintrag: eintrag, steuerung: steuerung, abspielen: abspielen)
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle(aktuell.name)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            ContentUnavailableView("Keine Bücher mehr", systemImage: "person")
+                .navigationTitle(autor.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .onAppear { schliessen() }
+        }
     }
 }
 
