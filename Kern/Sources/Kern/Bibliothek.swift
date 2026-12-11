@@ -108,7 +108,7 @@ public enum Bibliothek {
     /// Ein iTunes-Freiform-Tag (`----:<Namensraum>:<name>`) aus beliebigem Namensraum, etwa
     /// `com.pilabor.tone:SERIES`. AVFoundation liefert ihn im Schlüsselraum `itlk` (iTunes Long Form)
     /// mit dem Schlüssel `<Namensraum>.<name>`.
-    private static func freiform(_ name: String, in metadaten: [AVMetadataItem]) async -> String? {
+    static func freiform(_ name: String, in metadaten: [AVMetadataItem]) async -> String? {
         for eintrag in metadaten where eintrag.keySpace?.rawValue == "itlk" {
             guard let schluessel = eintrag.key as? String,
                   schluessel.split(separator: ".").last?.caseInsensitiveCompare(name) == .orderedSame,

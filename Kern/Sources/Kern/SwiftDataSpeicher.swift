@@ -8,6 +8,8 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     private let kontext: ModelContext
     /// Titeldaten liest jede Titelzeile; daher einmal geholt und erst nach dem Speichern neu.
     private var titelzwischenspeicher: [Titeldaten]?
+    /// Liest jede Albenliste; daher einmal geholt und erst nach dem Speichern neu.
+    private var albumartzwischenspeicher: [String: Albumart]?
 
     /// `ablage`: Datei der Datenbank; ohne Angabe der Standardort der App.
     public init(ablage: URL? = nil) throws {
@@ -15,6 +17,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         let container = try ModelContainer(
             for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, GespeicherteEinstellungen.self,
             GespeicherteTiteldaten.self, GespeichertePlaylist.self, GespeicherterPlaylisteintrag.self,
+            GespeicherteAlbumart.self,
             configurations: konfiguration)
         kontext = ModelContext(container)
     }
@@ -139,6 +142,34 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
             kontext.delete(eintrag)
         }
         sichern("Playlist")
+    }
+
+    public func albumarten() -> [String: Albumart] {
+        if let albumartzwischenspeicher { return albumartzwischenspeicher }
+        let alle = Dictionary(
+            albumarteintraege().compactMap { eintrag in Albumart(rawValue: eintrag.art).map { (eintrag.albumID, $0) } },
+            uniquingKeysWith: { erste, _ in erste }
+        )
+        albumartzwischenspeicher = alle
+        return alle
+    }
+
+    public func speichere(albumart: Albumart?, fuer albumID: String) {
+        for eintrag in albumarteintraege() where eintrag.albumID == albumID {
+            kontext.delete(eintrag)
+        }
+        if let albumart {
+            let neu = GespeicherteAlbumart()
+            neu.albumID = albumID
+            neu.art = albumart.rawValue
+            kontext.insert(neu)
+        }
+        albumartzwischenspeicher = nil
+        sichern("Albumart")
+    }
+
+    private func albumarteintraege() -> [GespeicherteAlbumart] {
+        (try? kontext.fetch(FetchDescriptor<GespeicherteAlbumart>())) ?? []
     }
 
     private func sichern(_ was: String) {
@@ -387,6 +418,17 @@ final class GespeicherteEinstellungen {
     var akzentfarbe: String?
     /// Überblenden zwischen Musiktiteln in Sekunden; nil: aus.
     var ueberblenden: Int?
+
+    init() {}
+}
+
+/// Deine Wahl Single oder Album für ein Album.
+@Model
+final class GespeicherteAlbumart {
+    /// `Album.id`: normalisierter Albumkünstler und Albumname.
+    var albumID: String = ""
+    /// `Albumart.rawValue`.
+    var art: String = ""
 
     init() {}
 }

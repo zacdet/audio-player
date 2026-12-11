@@ -15,7 +15,7 @@ struct Musikansicht: View {
     @AppStorage(Albendarstellung.schluessel) private var darstellung: Albendarstellung = .raster
 
     enum Auswahl: String, CaseIterable, Identifiable {
-        case alben = "Alben", kuenstler = "Künstler", titel = "Titel", playlists = "Playlists"
+        case alben = "Alben", singles = "Singles", kuenstler = "Künstler", titel = "Titel", playlists = "Playlists"
         var id: Self { self }
     }
 
@@ -47,11 +47,23 @@ struct Musikansicht: View {
                         VStack(alignment: .leading, spacing: 18) {
                             HStack(spacing: 8) {
                                 Chips(auswahl: $auswahl)
-                                if auswahl == .alben { Darstellungsknopf(darstellung: $darstellung) }
+                                if auswahl == .alben || auswahl == .singles { Darstellungsknopf(darstellung: $darstellung) }
                             }
                             switch auswahl {
-                            case .alben: Albenuebersicht(alben: musik.alben, darstellung: darstellung, unterzeile: .kuenstler)
-                            case .kuenstler: Kuenstlerliste(kuenstler: musik.kuenstler)
+                            case .alben, .singles:
+                                let teile = steuerung.daten.getrennt(musik.alben, nachJahr: false)
+                                let alben = auswahl == .alben ? teile.alben : teile.singles
+                                if alben.isEmpty {
+                                    Text(auswahl == .alben ? "Keine Alben." : "Keine Singles.")
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 40)
+                                } else {
+                                    Albenuebersicht(
+                                        alben: alben, darstellung: darstellung, unterzeile: .kuenstler, daten: steuerung.daten
+                                    )
+                                }
+                            case .kuenstler: Kuenstlerliste(kuenstler: musik.kuenstler, daten: steuerung.daten)
                             case .playlists: Playlistliste(musik: musik, daten: steuerung.daten)
                             // Der Titel-Tab ist oben eine `List`.
                             case .titel: EmptyView()
@@ -122,16 +134,28 @@ where Auswahl: CaseIterable & Identifiable & Hashable & RawRepresentable<String>
 struct Kuenstleransicht: View {
     let kuenstler: Kuenstler
     let musik: Musikbibliothek
+    let daten: Bibliotheksdaten
     @AppStorage(Albendarstellung.schluessel) private var darstellung: Albendarstellung = .raster
     @Environment(\.dismiss) private var schliessen
 
     var body: some View {
         if let aktuell = musik.kuenstler.first(where: { $0.id == kuenstler.id }) {
             ScrollView {
-                // Der Künstler steht schon im Titel; unter dem Album steht das Jahr.
-                Albenuebersicht(alben: aktuell.alben, darstellung: darstellung, unterzeile: .jahr)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
+                // Der Künstler steht schon im Titel; unter dem Album steht das Jahr. Erst Alben, dann
+                // Singles, je nach Jahr.
+                let teile = daten.getrennt(aktuell.alben, nachJahr: true)
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach([("Alben", teile.alben), ("Singles", teile.singles)], id: \.0) { titel, alben in
+                        if !alben.isEmpty {
+                            Text(titel)
+                                .font(.title3.weight(.bold))
+                                .padding(.top, titel == "Singles" && !teile.alben.isEmpty ? 14 : 0)
+                            Albenuebersicht(alben: alben, darstellung: darstellung, unterzeile: .jahr, daten: daten)
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
             }
             .navigationTitle(aktuell.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -190,11 +214,26 @@ private struct Albenuebersicht: View {
     let alben: [Album]
     let darstellung: Albendarstellung
     let unterzeile: Albumunterzeile
+    let daten: Bibliotheksdaten
 
     var body: some View {
         switch darstellung {
-        case .raster: Albenraster(alben: alben, unterzeile: unterzeile)
-        case .liste: Albenliste(alben: alben, unterzeile: unterzeile)
+        case .raster: Albenraster(alben: alben, unterzeile: unterzeile, daten: daten)
+        case .liste: Albenliste(alben: alben, unterzeile: unterzeile, daten: daten)
+        }
+    }
+}
+
+/// „Als Single einordnen“ bzw. „Als Album einordnen“; gilt vor der Regel.
+struct Einordnenknopf: View {
+    let album: Album
+    let daten: Bibliotheksdaten
+
+    var body: some View {
+        if daten.art(von: album) == .album {
+            Button("Als Single einordnen", systemImage: "music.note") { daten.setze(art: .single, von: album) }
+        } else {
+            Button("Als Album einordnen", systemImage: "square.stack") { daten.setze(art: .album, von: album) }
         }
     }
 }
@@ -203,6 +242,7 @@ private struct Albenuebersicht: View {
 private struct Albenliste: View {
     let alben: [Album]
     let unterzeile: Albumunterzeile
+    let daten: Bibliotheksdaten
 
     var body: some View {
         LazyVStack(spacing: 0) {
@@ -234,7 +274,10 @@ private struct Albenliste: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
-                .contextMenu { Loeschknopf(auftrag: .album(album)) }
+                .contextMenu {
+                    Einordnenknopf(album: album, daten: daten)
+                    Loeschknopf(auftrag: .album(album))
+                }
                 Divider()
             }
         }
@@ -245,6 +288,7 @@ private struct Albenliste: View {
 private struct Albenraster: View {
     let alben: [Album]
     let unterzeile: Albumunterzeile
+    let daten: Bibliotheksdaten
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
@@ -267,7 +311,10 @@ private struct Albenraster: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
-                .contextMenu { Loeschknopf(auftrag: .album(album)) }
+                .contextMenu {
+                    Einordnenknopf(album: album, daten: daten)
+                    Loeschknopf(auftrag: .album(album))
+                }
             }
         }
     }
@@ -275,6 +322,7 @@ private struct Albenraster: View {
 
 private struct Kuenstlerliste: View {
     let kuenstler: [Kuenstler]
+    let daten: Bibliotheksdaten
 
     var body: some View {
         LazyVStack(spacing: 0) {
@@ -290,7 +338,7 @@ private struct Kuenstlerliste: View {
                             Text(eintrag.name)
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text(eintrag.alben.count == 1 ? "1 Album" : "\(eintrag.alben.count) Alben")
+                            Text(umfang(eintrag))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -306,6 +354,18 @@ private struct Kuenstlerliste: View {
                 Divider()
             }
         }
+    }
+}
+
+extension Kuenstlerliste {
+    /// „2 Alben · 3 Singles“; was fehlt, entfällt.
+    fileprivate func umfang(_ eintrag: Kuenstler) -> String {
+        let teile = daten.getrennt(eintrag.alben, nachJahr: false)
+        let alben = teile.alben.count, singles = teile.singles.count
+        return [
+            alben == 0 ? nil : alben == 1 ? "1 Album" : "\(alben) Alben",
+            singles == 0 ? nil : singles == 1 ? "1 Single" : "\(singles) Singles",
+        ].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -381,6 +441,7 @@ struct Albumansicht: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Einordnenknopf(album: album, daten: steuerung.daten)
                     Loeschknopf(auftrag: .album(album))
                 } label: {
                     Image(systemName: "ellipsis")
