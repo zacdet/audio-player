@@ -83,6 +83,7 @@ extension Bibliothek {
             titelnummer: await nummer(Tag.titelnummer, in: alle),
             cdNummer: await nummer(Tag.cdNummer, in: alle),
             jahr: await jahr(in: allgemein, alle),
+            veroeffentlichungstyp: await veroeffentlichungstyp(in: alle),
             dauer: dauer,
             abspielbar: true,
             hatEingebettetesCover: await coverDaten(in: allgemein) != nil,
@@ -100,7 +101,24 @@ extension Bibliothek {
         static let titelnummer = ["id3/TRCK", "itsk/trkn", "vorb/TRACKNUMBER"]
         static let cdNummer = ["id3/TPOS", "itsk/disk", "vorb/DISCNUMBER"]
         static let komponist = ["id3/TCOM", "itsk/%A9wrt", "vorb/COMPOSER"]
+        static let veroeffentlichungstyp = ["vorb/RELEASETYPE", "vorb/MUSICBRAINZ_ALBUMTYPE"]
         static let datum = ["id3/TDRC", "id3/TYER", "id3/TDRL", "itsk/%A9day", "vorb/DATE", "vorb/YEAR"]
+    }
+
+    /// MusicBrainz-Typ: Vorbis-Kommentar, iTunes-Freiform-Tag oder ID3 `TXXX` mit dieser Beschreibung.
+    private static func veroeffentlichungstyp(in alle: [AVMetadataItem]) async -> String? {
+        if let wert = await text(Tag.veroeffentlichungstyp, in: alle) { return wert }
+        if let wert = await freiform("MusicBrainz Album Type", in: alle) { return wert }
+        for eintrag in eintraege(["id3/TXXX"], in: alle) {
+            let zusatz = (try? await eintrag.load(.extraAttributes)) ?? [:]
+            guard let beschreibung = zusatz[.info] as? String,
+                  ["musicbrainz album type", "releasetype"].contains(beschreibung.lowercased()),
+                  let wert = try? await eintrag.load(.stringValue)?.trimmingCharacters(in: .whitespaces),
+                  !wert.isEmpty
+            else { continue }
+            return wert
+        }
+        return nil
     }
 
     /// Die Jahreszahl vorn im Datums-Tag („2003“, „2003-05-01“); nil ohne Tag oder bei anderem Text.

@@ -57,6 +57,10 @@ public protocol BuchdatenSpeicher: AnyObject {
     /// Ersetzt die Playlist mit derselben `id` oder legt sie an.
     func speichere(_ playlist: Playlist)
     func loeschePlaylist(_ id: UUID)
+    /// Deine Wahl Single oder Album je `Album.id`.
+    func albumarten() -> [String: Albumart]
+    /// Merkt die Wahl für das Album; nil vergisst sie.
+    func speichere(albumart: Albumart?, fuer albumID: String)
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
@@ -144,6 +148,19 @@ public final class Bibliotheksdaten {
         aenderung(&neu)
         guard neu != alt else { return }
         speicher.speichere(darstellung: neu)
+        stand += 1
+    }
+
+    // MARK: - Albumart
+
+    func gemerkteAlbumart(_ albumID: String) -> Albumart? {
+        _ = stand
+        return speicher.albumarten()[albumID]
+    }
+
+    func merke(albumart: Albumart?, fuer albumID: String) {
+        guard speicher.albumarten()[albumID] != albumart else { return }
+        speicher.speichere(albumart: albumart, fuer: albumID)
         stand += 1
     }
 
@@ -558,8 +575,12 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     private var modus: Modus?
     private var gemerkteDarstellung = Darstellung.standard
     private var gemerktesUeberblenden: Int?
+    private var gemerkteAlbumarten: [String: Albumart] = [:]
 
     public init() {}
+
+    public func albumarten() -> [String: Albumart] { gemerkteAlbumarten }
+    public func speichere(albumart: Albumart?, fuer albumID: String) { gemerkteAlbumarten[albumID] = albumart }
 
     public func letzterModus() -> Modus? { modus }
     public func speichere(letzterModus: Modus) { modus = letzterModus }

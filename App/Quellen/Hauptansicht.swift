@@ -58,7 +58,7 @@ struct Hauptansicht: View {
                     .platzFuerMiniPlayer()
                 }
                 .navigationDestination(for: Kuenstler.self) { kuenstler in
-                    Kuenstleransicht(kuenstler: kuenstler, musik: musik)
+                    Kuenstleransicht(kuenstler: kuenstler, musik: musik, daten: steuerung.daten)
                         .platzFuerMiniPlayer()
                 }
                 .navigationBarTitleDisplayMode(.inline)

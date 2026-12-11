@@ -167,6 +167,31 @@ mp3 "Albuminterpret.mp3" -metadata album="Fremde Ufer" -metadata album_artist="F
 # M4B: Autor nur als Komponist.
 m4b "Komponist.m4b" -metadata title="Gesang der Steine" -metadata composer="Greta Gräber"
 
+# --- Musik für die Einordnung als Single oder Album (#65), eigener Ordner neben dem Quellordner.
+# Je Album zwei verschiedene Titel, damit nur der Tag es zur Single macht; „Tag Album“ hat einen
+# Titel, damit nur der Tag es zum Album macht.
+art="$hier/../../Kern/Tests/KernTests/Fixtures/Albumart"
+rm -rf "$art"
+mkdir -p "$art/Tag Single MP3" "$art/Tag Single FLAC" "$art/Tag Single M4A" "$art/Tag Album"
+for t in Eins Zwei; do
+  # shellcheck disable=SC2046
+  ff $(still 1) -map_metadata -1 -c:a libmp3lame -b:a 32k -metadata title="$t" -metadata artist="Band" \
+    -metadata album="Tag Single MP3" -metadata "MusicBrainz Album Type=single" \
+    -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$art/Tag Single MP3/$t.mp3"
+  # shellcheck disable=SC2046
+  ff $(still 1) -map_metadata -1 -c:a flac -metadata title="$t" -metadata artist="Band" \
+    -metadata album="Tag Single FLAC" -metadata RELEASETYPE=single "${genau[@]}" "$art/Tag Single FLAC/$t.flac"
+  # shellcheck disable=SC2046
+  ff $(still 1) -map_metadata -1 -c:a aac -b:a 24k -metadata title="$t" -metadata artist="Band" \
+    -metadata album="Tag Single M4A" "${genau[@]}" -f ipod "$art/Tag Single M4A/$t.m4a"
+  python3 -I "$hier/freeform.py" "$art/Tag Single M4A/$t.m4a" com.apple.iTunes "MusicBrainz Album Type=single"
+done
+# shellcheck disable=SC2046
+ff $(still 1) -map_metadata -1 -c:a libmp3lame -b:a 32k -metadata title="Song" -metadata artist="Band" \
+  -metadata album="Tag Album" -metadata "MusicBrainz Album Type=album" \
+  -id3v2_version 3 -write_id3v1 0 "${genau[@]}" "$art/Tag Album/Song.mp3"
+
 echo "Fixtures erzeugt in Kern/Tests/KernTests/Fixtures/Quellordner und Fixtures/Tags:"
 (cd "$ziel" && find . -type f | LC_ALL=C sort)
 (cd "$tags" && find . -type f | LC_ALL=C sort)
+(cd "$art" && find . -type f | LC_ALL=C sort)

@@ -21,6 +21,8 @@ public struct Titel: Sendable, Hashable, Identifiable {
     public let cdNummer: Int?
     /// Erscheinungsjahr aus dem Datums-Tag, nil ohne Tag.
     public let jahr: Int?
+    /// MusicBrainz-Typ der Veröffentlichung („single“, „album“, „ep“ …), nil ohne Tag.
+    public let veroeffentlichungstyp: String?
     /// Länge in Sekunden; 0, wenn die Datei nicht abspielbar ist.
     public let dauer: TimeInterval
     public let abspielbar: Bool
@@ -31,7 +33,7 @@ public struct Titel: Sendable, Hashable, Identifiable {
 
     public init(
         url: URL, pfad: String, name: String, kuenstler: String = Titel.unbekannt, albumkuenstler: String? = nil,
-        album: String = Titel.unbekannt, titelnummer: Int? = nil, cdNummer: Int? = nil, jahr: Int? = nil, dauer: TimeInterval,
+        album: String = Titel.unbekannt, titelnummer: Int? = nil, cdNummer: Int? = nil, jahr: Int? = nil, veroeffentlichungstyp: String? = nil, dauer: TimeInterval,
         abspielbar: Bool = true, hatEingebettetesCover: Bool = false, ordnercover: URL? = nil
     ) {
         self.url = url
@@ -43,6 +45,7 @@ public struct Titel: Sendable, Hashable, Identifiable {
         self.titelnummer = titelnummer
         self.cdNummer = cdNummer
         self.jahr = jahr
+        self.veroeffentlichungstyp = veroeffentlichungstyp
         self.dauer = dauer
         self.abspielbar = abspielbar
         self.hatEingebettetesCover = hatEingebettetesCover
