@@ -99,4 +99,14 @@ struct TempoTests {
         steuerung.setzeTempo(3)
         #expect(steuerung.restzeitBeiTempo == 100)
     }
+
+    @Test("Restzeit eines Buchs, das gerade nicht läuft, beim gemerkten Tempo")
+    func restzeitOhneWiedergabe() {
+        let effi = buch("Effi Briest", dauer: 600)
+        #expect(daten.restzeit(von: effi, ab: 300) == 300, "ohne gemerktes Tempo 1×")
+
+        daten.merke(tempo: 1.5, für: effi)
+        #expect(daten.restzeit(von: effi, ab: 300) == 200)
+        #expect(daten.restzeit(von: effi, ab: 700) == 0, "nie negativ")
+    }
 }

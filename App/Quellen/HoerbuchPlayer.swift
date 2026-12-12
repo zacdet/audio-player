@@ -204,7 +204,7 @@ struct HoerbuchPlayer: View {
     }
 
     private func buchrest(_ buch: Buch) -> String {
-        "Buch: noch \(Zeitangabe.dauer(buch.dauer - steuerung.position)) · \(steuerung.prozentGehoert) %"
+        "Buch: noch \(Zeitangabe.dauer(steuerung.restzeitBeiTempo)) · \(steuerung.prozentGehoert) %"
     }
 
     /// Kapitel vor/zurück; ohne Kapitelmarken bleibt nur der Platz, damit die Mitte nicht springt.
@@ -308,7 +308,8 @@ private struct Kapitelbalken: View {
                 HStack {
                     Text(Zeitangabe.uhr(imKapitel))
                     Spacer()
-                    Text("−" + Zeitangabe.uhr(kapitel.dauer - imKapitel))
+                    // Restzeit des Kapitels beim gewählten Tempo, wie die des Buchs.
+                    Text("−" + Zeitangabe.uhr(max(kapitel.dauer - imKapitel, 0) / steuerung.tempo))
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)

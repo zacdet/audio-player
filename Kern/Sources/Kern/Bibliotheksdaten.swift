@@ -224,6 +224,11 @@ public final class Bibliotheksdaten {
         eintrag(für: buch)?.tempo
     }
 
+    /// Wie lange das Buch ab `position` beim gemerkten Tempo noch dauert (ohne gemerktes Tempo 1×).
+    public func restzeit(von buch: Buch, ab position: TimeInterval) -> TimeInterval {
+        max(buch.dauer - position, 0) / (tempo(für: buch) ?? 1)
+    }
+
     public func merke(tempo: Double, für buch: Buch) {
         aendere(buch) { $0.tempo = tempo }
     }
