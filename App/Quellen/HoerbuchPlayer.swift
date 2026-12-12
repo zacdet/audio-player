@@ -34,6 +34,12 @@ struct HoerbuchPlayer: View {
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                if let sprecher = buch.sprecher {
+                    Text("gelesen von \(sprecher)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 if let kapitelangabe = steuerung.kapitelangabe {
                     Button {
                         fenster = .kapitel

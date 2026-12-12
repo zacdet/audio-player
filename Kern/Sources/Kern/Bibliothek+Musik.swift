@@ -101,6 +101,7 @@ extension Bibliothek {
         static let titelnummer = ["id3/TRCK", "itsk/trkn", "vorb/TRACKNUMBER"]
         static let cdNummer = ["id3/TPOS", "itsk/disk", "vorb/DISCNUMBER"]
         static let komponist = ["id3/TCOM", "itsk/%A9wrt", "vorb/COMPOSER"]
+        static let sprecher = ["itsk/%A9nrt", "vorb/NARRATOR"]
         static let veroeffentlichungstyp = ["vorb/RELEASETYPE", "vorb/MUSICBRAINZ_ALBUMTYPE"]
         static let datum = ["id3/TDRC", "id3/TYER", "id3/TDRL", "itsk/%A9day", "vorb/DATE", "vorb/YEAR"]
     }

@@ -7,7 +7,7 @@ import Kern
 struct SucheTests {
     private let buecher = [
         Buch(url: URL(fileURLWithPath: "/tmp/Nacht.m4b"), pfad: "Die lange Nacht.m4b", originalname: "Die lange Nacht", autor: "Erika Muster", dauer: 600),
-        Buch(url: URL(fileURLWithPath: "/tmp/Effi.m4b"), pfad: "Effi Briest.m4b", originalname: "Effi Briest", autor: "Theodor Fontane", dauer: 600),
+        Buch(url: URL(fileURLWithPath: "/tmp/Effi.m4b"), pfad: "Effi Briest.m4b", originalname: "Effi Briest", autor: "Theodor Fontane", sprecher: "Gert Westphal", dauer: 600),
     ]
 
     private let musik = Musikbibliothek(titel: [
@@ -26,6 +26,11 @@ struct SucheTests {
             kuenstler: [], alben: [musik.alben.first { $0.name == "Nachtmusik" }!],
             titel: [musik.titel.first { $0.name == "Nachtlied" }!, musik.titel.first { $0.name == "Stille" }!]
         ))
+    }
+
+    @Test("Bücher werden auch über den Sprecher gefunden")
+    func sprecher() {
+        #expect(Suche.treffer(für: "westphal", im: .hoerbuecher, buecher: buecher, musik: musik) == .hoerbuecher(buecher: [buecher[1]]))
     }
 
     @Test("Mehrere Wörter müssen alle vorkommen, gleich in welchem Feld; Groß- und Kleinschreibung und Akzente zählen nicht")

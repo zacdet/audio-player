@@ -1,10 +1,12 @@
-"""Schreibt iTunes-Freiform-Tags (`----:<mean>:<name>`) in eine MP4/M4B-Datei.
+"""Schreibt iTunes-Freiform-Tags (`----:<mean>:<name>`) oder einfache iTunes-Atome in eine MP4/M4B-Datei.
 
 ffmpeg schreibt eigene Schlüssel nur als QuickTime-`mdta`-Tags; Hörbuch-Exporte (tone, Audible)
 nutzen dagegen Freiform-Atome wie `----:com.pilabor.tone:SERIES`. Dieses Skript hängt sie an das
 vorhandene `moov/udta/meta/ilst` an. Es braucht nur die Standardbibliothek.
 
 Aufruf: python3 -I freeform.py <datei> <mean> NAME=WERT [NAME=WERT ...]
+Mit <mean> = `-` entstehen statt Freiform-Atomen einfache iTunes-Atome, NAME ist dann der
+Atomname (z. B. `©nrt` für den Sprecher).
 """
 
 import struct
@@ -61,7 +63,13 @@ def main():
     neu = b""
     for paar in paare:
         name, _, wert = paar.partition("=")
-        neu += freiform(mean, name, wert)
+        if mean == "-":
+            typ = name.encode("latin-1")
+            if len(typ) != 4:
+                raise SystemExit(f"Atomname {name!r} muss genau 4 Zeichen haben")
+            neu += atom(typ, atom(b"data", struct.pack(">II", 1, 0) + wert.encode()))
+        else:
+            neu += freiform(mean, name, wert)
 
     ende_ilst = ilst + ilst_g
     daten[ende_ilst:ende_ilst] = neu

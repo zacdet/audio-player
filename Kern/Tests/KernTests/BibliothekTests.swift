@@ -40,6 +40,14 @@ struct BibliothekTests {
         #expect(ohneTitel.abspielbar)
     }
 
+    @Test("Der Sprecher kommt aus dem Tag ©nrt; ohne Tag hat ein Buch keinen")
+    func sprecherAusTag() async throws {
+        let buecher = try await Bibliothek.buecher(in: hoerbuecher)
+
+        #expect(try buch("Der zweite Band", in: buecher).sprecher == "Max Leser")
+        #expect(try buch("Die lose Folge", in: buecher).sprecher == nil)
+    }
+
     @Test("Ohne Titel-Tag gilt der Dateiname ohne [YouTube-ID]")
     func nameAusDateiname() async throws {
         let buecher = try await Bibliothek.buecher(in: hoerbuecher)

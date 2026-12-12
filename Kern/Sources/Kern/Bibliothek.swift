@@ -86,6 +86,7 @@ public enum Bibliothek {
             originalname: name,
             fruehererOriginalname: titel ?? Buchname.ohneYouTubeID(dateiname),
             autor: autor,
+            sprecher: await sprecher(in: alleMetadaten),
             dauer: dauer,
             hatCover: await coverDaten(in: metadaten) != nil,
             abspielbar: true,
@@ -93,6 +94,12 @@ public enum Bibliothek {
             serieAusTag: await freiform("SERIES", in: alleMetadaten),
             teilAusTag: await freiform("PART", in: alleMetadaten)
         )
+    }
+
+    /// iTunes-Atom `©nrt`, sonst Vorbis-Kommentar oder Freiform-Tag `NARRATOR`.
+    private static func sprecher(in metadaten: [AVMetadataItem]) async -> String? {
+        if let wert = await text(Tag.sprecher, in: metadaten) { return wert }
+        return await freiform("NARRATOR", in: metadaten)
     }
 
     static func text(_ kennung: AVMetadataIdentifier, in metadaten: [AVMetadataItem]) async -> String? {

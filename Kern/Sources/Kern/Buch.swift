@@ -16,6 +16,8 @@ public struct Buch: Sendable, Hashable, Identifiable {
     /// Autor ohne Korrektur: Interpret, sonst Albuminterpret, sonst Autor, sonst Komponist, sonst
     /// aus dem Dateinamen.
     public let originalautor: String?
+    /// Wer das Buch liest: Tag `©nrt` (wie Apple Books), sonst `NARRATOR`; nil ohne Tag.
+    public let sprecher: String?
     /// Gesamtlänge in Sekunden; 0, wenn die Datei nicht abspielbar ist.
     public let dauer: TimeInterval
     public let hatCover: Bool
@@ -31,7 +33,7 @@ public struct Buch: Sendable, Hashable, Identifiable {
 
     public init(
         url: URL, pfad: String, originalname: String, fruehererOriginalname: String? = nil,
-        autor: String? = nil, dauer: TimeInterval,
+        autor: String? = nil, sprecher: String? = nil, dauer: TimeInterval,
         hatCover: Bool = false, abspielbar: Bool = true, kapitel: [Kapitel]? = nil,
         serieAusTag: String? = nil, teilAusTag: String? = nil, korrektur: Buchkorrektur = .keine
     ) {
@@ -42,6 +44,7 @@ public struct Buch: Sendable, Hashable, Identifiable {
             Buchkennung.normalisiert($0) == Buchkennung.normalisiert(originalname) ? nil : $0
         }
         self.originalautor = autor
+        self.sprecher = sprecher
         self.dauer = dauer
         self.hatCover = hatCover
         self.abspielbar = abspielbar
