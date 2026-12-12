@@ -39,6 +39,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   `PART`-Tag, sonst Nummer am Anfang des Dateinamens, sonst natürliche Sortierung. Vorrang: Korrektur in
   der App (Serie zuordnen, aus Serie nehmen, umsortieren), dann `SERIES`-Tag, dann Ordner.
 - **Musik:** geordnet nur nach Tags (Album, Albumkünstler, Künstler, Titelnummer, eingebettetes Cover).
+  Gemeinschaftsalben („Tom MacDonald & Adam Calhoun“, „Serj Tankian; Serart“) stehen bei jedem
+  Beteiligten; Bandnamen mit „&“ bleiben ganz, solange keiner der Teile ein eigenes Album hat.
   Ohne Tags: Dateiname als Titel, Künstler „Unbekannt“, Ordnername als Album. Playlists werden in der App
   angelegt. Eine `.m3u`-Datei lässt sich einmalig als Playlist importieren: Die App sucht die Titel in der
   vorhandenen Bibliothek (relativer Pfad, sonst Dateiname) und kopiert dabei keine Audiodateien; danach
