@@ -102,3 +102,32 @@ private struct Albumzeile: View {
         }
     }
 }
+
+extension EnvironmentValues {
+    /// Springt zurück an den Anfang und öffnet die Suche; setzt die Hauptansicht.
+    @Entry var suchen: (() -> Void)?
+}
+
+extension View {
+    /// Die Lupe oben rechts: von jeder Ansicht aus mit einem Tipp zur Suche.
+    func mitLupe() -> some View {
+        modifier(Lupe())
+    }
+}
+
+private struct Lupe: ViewModifier {
+    @Environment(\.suchen) private var suchen
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if let suchen {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: suchen) {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Suchen")
+                }
+            }
+        }
+    }
+}
