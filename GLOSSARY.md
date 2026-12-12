@@ -73,8 +73,12 @@ Ein Album, das unter „Singles“ statt „Alben“ steht: wenn der MusicBrainz
 _Avoid_: Einzeltitel
 
 **Künstler**:
-Wer einen Titel singt oder spielt, aus dem Künstler-Tag; ohne Tag „Unbekannt“. Der **Albumkünstler** steht für das ganze Album; unter ihm erscheint ein Album in der Bibliothek, ohne ihn unter dem Künstler. Ein **Gemeinschaftsalbum** hat mehrere Albumkünstler („A & B“, „A; B“) und erscheint unter jedem von ihnen: `;` trennt immer, `&`, `,`, `feat.`, `x` und `/` nur, wenn einer der Teile selbst Albumkünstler eines anderen Albums ist; sonst gilt der Name als ein Künstler (Bandname wie „Angus & Julia Stone“).
+Wer einen Titel singt oder spielt, aus dem Künstler-Tag; ohne Tag „Unbekannt“. Der **Albumkünstler** steht für das ganze Album; unter ihm erscheint ein Album in der Bibliothek, ohne ihn unter dem Künstler.
 _Avoid_: Interpret, Artist
+
+**Gemeinschaftsalbum**:
+Ein Album mehrerer Albumkünstler („A & B“, „A; B“); es erscheint unter jedem von ihnen, der zusammengesetzte Name ist kein eigener Künstler. `;` trennt immer. `, `, ` & `, ` feat. `, ` ft. `, ` featuring `, ` x ` und ` / ` (nur mit Leerzeichen, Groß- und Kleinschreibung egal) trennen nur, wenn einer der Teile selbst Albumkünstler ist oder Teil nach `;` eines Albumkünstlers; sonst gilt der Name als ein Künstler (Bandname wie „Angus & Julia Stone“). Hat ein Bandmitglied ein eigenes Album, zerfällt auch der Bandname.
+_Avoid_: Kollaboration, Feature-Album
 
 **Playlist**:
 Eine Folge von Titeln in der App, selbst angelegt, einmalig aus einer `.m3u`-Datei importiert oder automatisch aus der Bewertung gebildet.

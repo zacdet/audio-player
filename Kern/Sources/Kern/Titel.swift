@@ -159,7 +159,9 @@ public struct Musikbibliothek: Sendable, Hashable {
         .sorted { $0.name == $1.name ? Self.vor($0.kuenstler, $1.kuenstler) : Self.vor($0.name, $1.name) }
 
         // Gemeinschaftsalben („A & B“) stehen bei jedem Beteiligten (`Kuenstlername.teile`).
-        let bekannt = Set(alben.map { Buchkennung.normalisiert($0.kuenstler) })
+        // Bekannt sind Albumkünstler und die Teile nach `;` („Serj T; Serart“ macht „Serj T“ bekannt).
+        let bekannt = Set(alben.flatMap { [$0.kuenstler] + Kuenstlername.harteTeile(von: $0.kuenstler) }
+            .map(Buchkennung.normalisiert))
         var jeKuenstler: [String: (name: String, alben: [Album])] = [:]
         for album in alben {
             for teil in Kuenstlername.teile(von: album.kuenstler, bekannt: bekannt) {
@@ -172,14 +174,15 @@ public struct Musikbibliothek: Sendable, Hashable {
     }
 
     /// Wohin „Gehe zu Künstler“ führt: zum Künstler des Titels; hat er kein eigenes Album, zum ersten
-    /// seiner Teile („A, B“, „A feat. B“), der eins hat; sonst ebenso zum Albumkünstler. Nil bei
+    /// seiner Teile („A, B“, „A feat. B“), der eins hat; sonst ebenso über den Albumkünstler und seine Teile. Nil bei
     /// Künstler „Unbekannt“ (auch wenn ein Albumkünstler bekannt ist), denn gezeigt wird der Künstler
     /// des Titels.
     public func kuenstler(von titel: Titel) -> Kuenstler? {
         let unbekannt = Buchkennung.normalisiert(Titel.unbekannt)
         guard Buchkennung.normalisiert(titel.kuenstler) != unbekannt else { return nil }
         for name in [titel.kuenstler, titel.kuenstlerDesAlbums] {
-            for kandidat in [name] + Kuenstlername.alleTeile(von: name) {
+            let teile = Kuenstlername.alleTeile(von: name)
+            for kandidat in teile.count > 1 ? [name] + teile : [name] {
                 let id = Buchkennung.normalisiert(kandidat)
                 guard id != unbekannt else { continue }
                 if let treffer = kuenstler.first(where: { $0.id == id }) { return treffer }

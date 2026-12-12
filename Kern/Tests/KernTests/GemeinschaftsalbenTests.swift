@@ -52,6 +52,25 @@ struct GemeinschaftsalbenTests {
         #expect(alben(musik, von: "Serart") == ["Projekt"])
     }
 
+    @Test("Ein Teil nach „;“ zählt als bekannt: „Serj T & Gast“ zerfällt, auch ohne Album nur von „Serj T“")
+    func semikolonTeilIstBekannt() {
+        let musik = Musikbibliothek(titel: [
+            titel("Lied", kuenstler: "Serj T", albumkuenstler: "Serj T; Serart", album: "Projekt"),
+            titel("Duett", kuenstler: "Serj T & Gast", album: "Zu zweit"),
+        ])
+
+        #expect(alben(musik, von: "Serj T") == ["Projekt", "Zu zweit"])
+        #expect(alben(musik, von: "Gast") == ["Zu zweit"])
+    }
+
+    @Test("Gehe zu Künstler bei „A feat. B“ findet B, wenn nur B Alben hat")
+    func geheZuBeiFeat() {
+        let gast = titel("Gast", kuenstler: "Neue Stimme feat. Eminem", albumkuenstler: "Verschiedene", album: "Charts")
+        let musik = Musikbibliothek(titel: [gast, titel("Solo", kuenstler: "Eminem", album: "Allein")])
+
+        #expect(musik.kuenstler(von: gast)?.name == "Eminem")
+    }
+
     @Test("Gehe zu Künstler bei „A, B“: der erste Teil, der ein Künstler der Bibliothek ist")
     func geheZuBeiMehrerenKuenstlern() {
         let gast = titel("Gast", kuenstler: "Gastsängerin, Eminem", albumkuenstler: "Verschiedene", album: "Charts")

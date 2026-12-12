@@ -17,12 +17,16 @@ enum Kuenstlername {
         harteTeile(von: name).flatMap(weicheTeile)
     }
 
-    private static func harteTeile(von name: String) -> [String] {
+    /// Die Teile nach `;`, dem Trenner von Mehrfachwert-Tags; er trennt immer.
+    static func harteTeile(von name: String) -> [String] {
         bereinigt(name.split(separator: ";").map(String.init), sonst: name)
     }
 
+    /// Die Teile nach `, `, ` & `, ` feat. `, ` ft. `, ` featuring `, ` x `, ` / ` (Groß- und
+    /// Kleinschreibung egal, nur mit Leerzeichen, damit „AC/DC“ ganz bleibt). Ob sie gelten, entscheidet
+    /// `teile(von:bekannt:)`.
     private static func weicheTeile(von name: String) -> [String] {
-        let teile = name.split(separator: /(?i)\s*,\s+|\s+(?:&|feat\.?|ft\.|featuring|x|\/)\s+/).map(String.init)
+        let teile = name.split(separator: /(?i)\s*,\s+|\s+(?:&|feat\.|ft\.|featuring|x|\/)\s+/).map(String.init)
         return bereinigt(teile, sonst: name)
     }
 
