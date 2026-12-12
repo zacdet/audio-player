@@ -339,7 +339,7 @@ private struct Weiterhoeren: View {
                     }
                     .frame(height: 4)
                     .padding(.top, 10)
-                    Text("noch \(Zeitangabe.dauer(buch.dauer - position))")
+                    Text("noch \(Zeitangabe.dauer(daten.restzeit(von: buch, ab: position)))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.top, 4)
@@ -353,7 +353,7 @@ private struct Weiterhoeren: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Weiterhören: \(buch.name)")
-        .accessibilityValue("\(unterzeile(bei: position)), \(Zeitangabe.prozent(anteil)) Prozent, noch \(Zeitangabe.dauer(buch.dauer - position))")
+        .accessibilityValue("\(unterzeile(bei: position)), \(Zeitangabe.prozent(anteil)) Prozent, noch \(Zeitangabe.dauer(daten.restzeit(von: buch, ab: position)))")
         .accessibilityAddTraits(.isButton)
     }
 

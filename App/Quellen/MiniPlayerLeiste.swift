@@ -95,11 +95,11 @@ struct MiniPlayerLeiste: View {
 
     private var name: String { mini.inhalt.name }
 
-    /// Buch: „Kapitel 14 von 36 · noch 4 h 12 min“; Titel: „Künstler · Album“.
+    /// Buch: „Kapitel 14 von 36 · noch 4 h 12 min“ (beim Tempo des Buchs); Titel: „Künstler · Album“.
     private var unterzeile: String {
         switch mini.inhalt {
         case let .buch(buch):
-            [Zeitangabe.kapitelangabe(mini.position, in: buch), "noch \(Zeitangabe.dauer(buch.dauer - mini.position))"]
+            [Zeitangabe.kapitelangabe(mini.position, in: buch), "noch \(Zeitangabe.dauer(steuerung.daten.restzeit(von: buch, ab: mini.position)))"]
                 .compactMap(\.self).joined(separator: " · ")
         case let .titel(titel):
             "\(titel.kuenstler) · \(titel.album)"
