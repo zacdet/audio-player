@@ -13,6 +13,7 @@ struct Musikansicht: View {
 
     @State private var auswahl: Auswahl = .alben
     @AppStorage(Albendarstellung.schluessel) private var darstellung: Albendarstellung = .raster
+    @AppStorage("albensortierung") private var sortierung: Albensortierung = .name
 
     enum Auswahl: String, CaseIterable, Identifiable {
         case alben = "Alben", singles = "Singles", kuenstler = "Künstler", titel = "Titel", playlists = "Playlists"
@@ -47,12 +48,15 @@ struct Musikansicht: View {
                         VStack(alignment: .leading, spacing: 18) {
                             HStack(spacing: 8) {
                                 Chips(auswahl: $auswahl)
-                                if auswahl == .alben || auswahl == .singles { Darstellungsknopf(darstellung: $darstellung) }
+                                if auswahl == .alben || auswahl == .singles {
+                                    Albensortierknopf(sortierung: $sortierung)
+                                    Darstellungsknopf(darstellung: $darstellung)
+                                }
                             }
                             switch auswahl {
                             case .alben, .singles:
                                 let teile = steuerung.daten.getrennt(musik.alben, nachJahr: false)
-                                let alben = auswahl == .alben ? teile.alben : teile.singles
+                                let alben = sortierung.sortiert(auswahl == .alben ? teile.alben : teile.singles)
                                 if alben.isEmpty {
                                     Text(auswahl == .alben ? "Keine Alben." : "Keine Singles.")
                                         .foregroundStyle(.secondary)
@@ -192,6 +196,28 @@ enum Albumunterzeile {
         case .kuenstler: [album.kuenstler, album.jahr.map(String.init)].compactMap { $0 }.joined(separator: " · ")
         case .jahr: album.jahr.map(String.init) ?? ""
         }
+    }
+}
+
+/// Sortiert Alben und Singles: A–Z, Interpret oder Jahr; die Wahl hat ein Häkchen.
+private struct Albensortierknopf: View {
+    @Binding var sortierung: Albensortierung
+
+    var body: some View {
+        Menu {
+            Picker("Sortieren", selection: $sortierung) {
+                ForEach(Albensortierung.allCases, id: \.self) { wahl in
+                    Text(wahl.bezeichnung).tag(wahl)
+                }
+            }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(.body.weight(.medium))
+                .frame(minWidth: 34, minHeight: 34)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Sortieren")
+        .accessibilityValue(sortierung.bezeichnung)
     }
 }
 
