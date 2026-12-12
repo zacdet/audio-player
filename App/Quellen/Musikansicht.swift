@@ -80,12 +80,14 @@ struct Musikansicht: View {
                     bewertung: bewertung, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
                 )
                     .platzFuerMiniPlayer()
+                    .mitLupe()
             }
             .navigationDestination(for: PlaylistZiel.self) { ziel in
                 EigenePlaylistansicht(
                     id: ziel.id, musik: musik, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig
                 )
                     .platzFuerMiniPlayer()
+                    .mitLupe()
             }
         }
     }

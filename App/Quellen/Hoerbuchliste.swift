@@ -66,10 +66,12 @@ struct Hoerbuchliste: View {
             .navigationDestination(for: Autor.self) { autor in
                 Autorenansicht(autor: autor, buecher: buecher, steuerung: steuerung, abspielen: abspielen)
                     .platzFuerMiniPlayer()
+                    .mitLupe()
             }
             .navigationDestination(for: Serie.self) { serie in
                 Serienansicht(name: serie.name, buecher: buecher, steuerung: steuerung, abspielen: abspielen)
                     .platzFuerMiniPlayer()
+                    .mitLupe()
             }
         }
     }

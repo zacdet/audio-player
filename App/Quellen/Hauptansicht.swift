@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 /// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus,
 /// ohne die Wiedergabe anzuhalten. Links das Zahnrad für die Einstellungen, rechts „+“ für den Import,
 /// unten der Mini-Player. Die Suche im aktiven Modus erscheint, wenn man die Liste oben herunterzieht,
-/// damit sie mit dem Daumen erreichbar ist; ohne Wischgeste über die VoiceOver-Aktion „Suchen“. An die
+/// damit sie mit dem Daumen erreichbar ist, und über die Lupe oben, die es auf jeder Ansicht gibt (`mitLupe`);
+/// ohne Wischgeste auch über die VoiceOver-Aktion „Suchen“. An die
 /// App geteilte Dateien („Öffnen in“) landen in derselben Abfrage „Musik oder Hörbuch?“ wie die über
 /// „+“ gewählten.
 struct Hauptansicht: View {
@@ -40,6 +41,7 @@ struct Hauptansicht: View {
         NavigationStack(path: $pfad) {
             inhalt
                 .platzFuerMiniPlayer()
+                .mitLupe()
                 // An der Startansicht, nicht am Stack: Album, Serie usw. bekommen keine eigene Suche.
                 // `automatic` versteckt das Feld beim Scrollen; es erscheint beim Herunterziehen.
                 .searchable(
@@ -56,10 +58,12 @@ struct Hauptansicht: View {
                         album: album, musik: musik, steuerung: steuerung, abspielen: titelAbspielen, zufaellig: zufaelligAbspielen
                     )
                     .platzFuerMiniPlayer()
+                    .mitLupe()
                 }
                 .navigationDestination(for: Kuenstler.self) { kuenstler in
                     Kuenstleransicht(kuenstler: kuenstler, musik: musik, daten: steuerung.daten)
                         .platzFuerMiniPlayer()
+                        .mitLupe()
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -86,6 +90,7 @@ struct Hauptansicht: View {
                     }
                 }
         }
+        .environment(\.suchen, sucheOeffnen)
         // „Gehe zu Künstler“ und „Gehe zu Album“ aus dem Kontextmenü eines Titels: darüberlegen.
         .environment(\.geheZu, GeheZu(musik: musik, kuenstler: { pfad.append($0) }, album: { pfad.append($0) }))
         // Umbenennen, „Autor ändern…“ und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
@@ -201,6 +206,20 @@ struct Hauptansicht: View {
         sucheBeenden()
         steuerung.wechsleModus(zu: .musik)
         pfad = NavigationPath([kuenstler])
+    }
+
+    /// Die Lupe: zurück an den Anfang, dann das Suchfeld mit Tastatur. Liegt etwas im Stack, erst
+    /// nach dem Zurückgehen, sonst erscheint das Feld nicht.
+    private func sucheOeffnen() {
+        guard !pfad.isEmpty else {
+            sucht = true
+            return
+        }
+        pfad = NavigationPath()
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            sucht = true
+        }
     }
 
     /// Wie „Abbrechen“ im Suchfeld: zurück zur Liste, der Suchbegriff ist weg.
