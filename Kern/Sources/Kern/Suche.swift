@@ -27,7 +27,7 @@ public enum Suche {
         }
         switch modus {
         case .hoerbuecher:
-            return .hoerbuecher(buecher: buecher.filter { passt([$0.name, $0.autor, $0.serienname]) })
+            return .hoerbuecher(buecher: buecher.filter { passt([$0.name, $0.autor, $0.sprecher, $0.serienname]) })
         case .musik:
             return .musik(
                 kuenstler: musik.kuenstler.filter { passt([$0.name]) },

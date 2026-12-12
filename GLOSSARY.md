@@ -36,6 +36,10 @@ _Avoid_: Buchtitel, Titel (für Bücher)
 Wer ein Buch geschrieben hat: aus dem Interpreten der Datei, sonst Albuminterpret, Autor-Tag oder Komponist, sonst aus dem Dateinamen, oder aus deiner Korrektur.
 _Avoid_: Künstler, Sprecher (für Bücher)
 
+**Sprecher**:
+Wer ein Buch liest: aus dem Tag `©nrt` der Datei (wie Apple Books), sonst `NARRATOR`. Ohne Tag hat ein Buch keinen Sprecher; er ist nicht der Autor.
+_Avoid_: Vorleser, Narrator, Erzähler
+
 **Kapitel**:
 Ein Abschnitt eines Buches, festgelegt durch die Kapitelmarken der Datei. Ein Buch ohne Kapitelmarken ist ein einziges Kapitel.
 _Avoid_: Track, Titel

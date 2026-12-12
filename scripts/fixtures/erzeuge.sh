@@ -21,7 +21,7 @@ mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/
 ff -f lavfi -i color=c=0xD9531E:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact "$tmp/cover.png"
 
 # --- Hörbuch im Serienordner „Die Testreihe“: M4B mit drei Kapiteln, Titel, Autor und Serien-Tags
-# (SERIES/PART als Freiform-Tags wie bei tone/Audible). Der Tag nennt bewusst eine andere Serie als
+# (SERIES/PART als Freiform-Tags wie bei tone/Audible) und Sprecher (©nrt). Der Tag nennt bewusst eine andere Serie als
 # der Ordner, damit Tests den Vorrang „Tag vor Ordner“ sehen.
 cat > "$tmp/kapitel.txt" <<'META'
 ;FFMETADATA1
@@ -52,6 +52,7 @@ buch="$ziel/Hörbücher/Die Testreihe/Band 2 [dQw4w9WgXcQ].m4b"
 ff $(still 3) -i "$tmp/kapitel.txt" -map 0:a -map_metadata 1 -map_chapters 1 \
   -c:a aac -b:a 24k "${genau[@]}" -f ipod "$buch"
 python3 -I "$hier/freeform.py" "$buch" com.pilabor.tone SERIES="Die Tagreihe" PART=2
+python3 -I "$hier/freeform.py" "$buch" - "©nrt=Max Leser"
 
 # --- Hörbuch ohne Ordner und ohne Kapitel: Serie nur aus den Tags.
 lose="$ziel/Hörbücher/Lose Folge.m4b"

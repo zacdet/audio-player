@@ -5,6 +5,8 @@ nutzen dagegen Freiform-Atome wie `----:com.pilabor.tone:SERIES`. Dieses Skript 
 vorhandene `moov/udta/meta/ilst` an. Es braucht nur die Standardbibliothek.
 
 Aufruf: python3 -I freeform.py <datei> <mean> NAME=WERT [NAME=WERT ...]
+Mit <mean> = `-` entstehen statt Freiform-Atomen einfache iTunes-Atome, NAME ist dann der
+Atomname (z. B. `©nrt` für den Sprecher).
 """
 
 import struct
@@ -61,7 +63,10 @@ def main():
     neu = b""
     for paar in paare:
         name, _, wert = paar.partition("=")
-        neu += freiform(mean, name, wert)
+        if mean == "-":
+            neu += atom(name.encode("latin-1"), atom(b"data", struct.pack(">II", 1, 0) + wert.encode()))
+        else:
+            neu += freiform(mean, name, wert)
 
     ende_ilst = ilst + ilst_g
     daten[ende_ilst:ende_ilst] = neu

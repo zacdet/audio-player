@@ -28,7 +28,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   einzelne Freunde. Kein App Store, solange es nicht ausdrücklich ansteht.
 - **Buch = eine Datei:** Jede Audiodatei in `Hörbücher/` ist ein Buch, M4B mit Kapitelmarken ist der
   Normalfall. Bücher aus vielen Dateien werden vorher in M4B umgewandelt. Buchangaben kommen aus den Tags
-  (Album bzw. Titel, Autor, Cover, `SERIES`, `PART`); keine Hilfsdateien.
+  (Album bzw. Titel, Autor, Sprecher `©nrt`, Cover, `SERIES`, `PART`); keine Hilfsdateien. Der Player
+  zeigt den Sprecher als „gelesen von …“ unter dem Titel, die Suche findet Bücher auch über ihn.
 - **Moduswechsel pausiert nichts.** Der Mini-Player zeigt immer, was gerade läuft, auch aus dem anderen
   Modus; läuft nichts, das zuletzt Gespielte des aktuellen Modus. Play im neuen Modus pausiert das andere.
 - **CarPlay:** zwei Tabs (Hörbücher, Musik), der zuletzt benutzte Modus vorn. Hörbücher mit
