@@ -14,6 +14,7 @@ struct Musikansicht: View {
     @State private var auswahl: Auswahl = .alben
     @AppStorage(Albendarstellung.schluessel) private var darstellung: Albendarstellung = .raster
     @AppStorage("albensortierung") private var sortierung: Albensortierung = .name
+    @Environment(\.linkshaender) private var linkshaender
 
     enum Auswahl: String, CaseIterable, Identifiable {
         case alben = "Alben", singles = "Singles", kuenstler = "Künstler", titel = "Titel", playlists = "Playlists"
@@ -46,12 +47,14 @@ struct Musikansicht: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
+                            // Für Linkshänder stehen die Knöpfe vor den Chips.
                             HStack(spacing: 8) {
-                                Chips(auswahl: $auswahl)
+                                if !linkshaender { Chips(auswahl: $auswahl) }
                                 if auswahl == .alben || auswahl == .singles {
                                     Albensortierknopf(sortierung: $sortierung)
                                     Darstellungsknopf(darstellung: $darstellung)
                                 }
+                                if linkshaender { Chips(auswahl: $auswahl) }
                             }
                             switch auswahl {
                             case .alben, .singles:
@@ -138,6 +141,7 @@ where Auswahl: CaseIterable & Identifiable & Hashable & RawRepresentable<String>
 /// Die Alben eines Künstlers im Raster, aus der heutigen Bibliothek: Gelöschte Alben verschwinden
 /// sofort; ist keins mehr da, geht es zurück.
 struct Kuenstleransicht: View {
+    @Environment(\.linkshaender) private var linkshaender
     let kuenstler: Kuenstler
     let musik: Musikbibliothek
     let daten: Bibliotheksdaten
@@ -166,7 +170,7 @@ struct Kuenstleransicht: View {
             .navigationTitle(aktuell.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Darstellungsknopf(darstellung: $darstellung) }
+                ToolbarItem(placement: .daumen(linkshaender)) { Darstellungsknopf(darstellung: $darstellung) }
             }
         } else {
             ContentUnavailableView("Keine Alben mehr", systemImage: "music.mic")
@@ -401,6 +405,7 @@ extension Kuenstlerliste {
 /// darunter die Titel in Albumreihenfolge. Oben rechts „…“ mit „Album löschen“. Das Album kommt aus
 /// der heutigen Bibliothek: Gelöschte Titel verschwinden sofort; ist das Album weg, geht es zurück.
 struct Albumansicht: View {
+    @Environment(\.linkshaender) private var linkshaender
     let album: Album
     let musik: Musikbibliothek
     let steuerung: Abspielsteuerung
@@ -467,7 +472,7 @@ struct Albumansicht: View {
         .navigationTitle(album.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .daumen(linkshaender)) {
                 Menu {
                     Einordnenknopf(album: album, daten: steuerung.daten)
                     Loeschknopf(auftrag: .album(album))

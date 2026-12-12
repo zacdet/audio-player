@@ -106,6 +106,7 @@ struct EigenesPlaylistbild: View {
 /// Titel in der Reihenfolge der Playlist. „Bearbeiten“ sortiert und entfernt Titel; das „…“-Menü
 /// benennt um, wählt oder entfernt das Cover und löscht.
 struct EigenePlaylistansicht: View {
+    @Environment(\.linkshaender) private var linkshaender
     let id: UUID
     let musik: Musikbibliothek
     let steuerung: Abspielsteuerung
@@ -187,7 +188,7 @@ struct EigenePlaylistansicht: View {
         .navigationTitle(playlist.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .daumen(linkshaender)) {
                 Menu {
                     Button("Umbenennen", systemImage: "pencil") { umbenennen = true }
                     Coverknoepfe(playlist: playlist, daten: steuerung.daten, waehlen: $coverWaehlen)
@@ -198,7 +199,7 @@ struct EigenePlaylistansicht: View {
                 .accessibilityLabel("Playlist-Menü")
             }
             if !titel.isEmpty || bearbeiten.isEditing {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .daumen(linkshaender)) {
                     // Eigener Knopf statt `EditButton`, damit er deutsch beschriftet ist.
                     Button(bearbeiten.isEditing ? "Fertig" : "Bearbeiten") {
                         withAnimation { bearbeiten = bearbeiten.isEditing ? .inactive : .active }
