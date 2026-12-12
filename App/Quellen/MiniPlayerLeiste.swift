@@ -8,6 +8,7 @@ struct MiniPlayerLeiste: View {
     let mini: MiniPlayer
     let steuerung: Abspielsteuerung
     let oeffnen: () -> Void
+    @Environment(\.linkshaender) private var linkshaender
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,7 +21,9 @@ struct MiniPlayerLeiste: View {
             .frame(height: 2)
             .accessibilityHidden(true)
 
+            // Für Linkshänder stehen die Knöpfe links.
             HStack(spacing: 4) {
+                if linkshaender { knoepfe }
                 Button(action: oeffnen) {
                     HStack(spacing: 12) {
                         cover
@@ -45,18 +48,10 @@ struct MiniPlayerLeiste: View {
                 .accessibilityLabel("\(name), \(unterzeile)")
                 .accessibilityHint("Öffnet den Player")
 
-                if case .buch = mini.inhalt {
-                    knopf("gobackward.15", "15 Sekunden zurück") { steuerung.zurueckspringen() }
-                }
-                knopf(mini.spielt ? "pause.fill" : "play.fill", mini.spielt ? "Pause" : "Abspielen") {
-                    steuerung.abspielenOderPausieren()
-                }
-                if case .titel = mini.inhalt {
-                    knopf("forward.end.fill", "Nächster Titel") { steuerung.naechsterTitel() }
-                }
+                if !linkshaender { knoepfe }
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 4)
+            .padding(.leading, linkshaender ? 4 : 10)
+            .padding(.trailing, linkshaender ? 10 : 4)
             .padding(.vertical, 8)
         }
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
@@ -64,6 +59,19 @@ struct MiniPlayerLeiste: View {
         .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
         .padding(.horizontal, 8)
         .padding(.bottom, 4)
+    }
+
+    /// 15 s zurück (Buch), Abspielen/Pause, Weiter (Musik).
+    @ViewBuilder private var knoepfe: some View {
+        if case .buch = mini.inhalt {
+            knopf("gobackward.15", "15 Sekunden zurück") { steuerung.zurueckspringen() }
+        }
+        knopf(mini.spielt ? "pause.fill" : "play.fill", mini.spielt ? "Pause" : "Abspielen") {
+            steuerung.abspielenOderPausieren()
+        }
+        if case .titel = mini.inhalt {
+            knopf("forward.end.fill", "Nächster Titel") { steuerung.naechsterTitel() }
+        }
     }
 
     /// Ein Knopf wirkt auf den gezeigten Inhalt: Ist er nicht geladen (zuletzt Gespieltes aus dem

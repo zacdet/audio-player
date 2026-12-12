@@ -10,6 +10,7 @@ struct Hoerbuchliste: View {
     let abspielen: (Buch) -> Void
     @AppStorage("hoerbuchsortierung") private var sortierung: Hoerbuchsortierung = .titel
     @State private var auswahl: Auswahl = .buecher
+    @Environment(\.linkshaender) private var linkshaender
 
     enum Auswahl: String, CaseIterable, Identifiable {
         case buecher = "Bücher", autoren = "Autoren"
@@ -45,9 +46,10 @@ struct Hoerbuchliste: View {
                         }
                     } header: {
                         HStack {
+                            if linkshaender { Sortierknopf(sortierung: $sortierung) }
                             Listenkopf(text: "Bibliothek")
                             Spacer()
-                            Sortierknopf(sortierung: $sortierung)
+                            if !linkshaender { Sortierknopf(sortierung: $sortierung) }
                         }
                     }
                 case .autoren:
@@ -81,6 +83,7 @@ struct Hoerbuchliste: View {
 /// gilt als deine Korrektur. Die Serie wird bei jeder Änderung aus den Büchern neu gebildet, damit
 /// Umbenennen, Umsortieren und Entfernen sofort sichtbar sind.
 struct Serienansicht: View {
+    @Environment(\.linkshaender) private var linkshaender
     let name: String
     /// Alle Bücher der Bibliothek.
     let buecher: [Buch]
@@ -139,7 +142,7 @@ struct Serienansicht: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if serie.buecher.count > 1 || bearbeiten.isEditing {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .daumen(linkshaender)) {
                     // Eigener Knopf statt `EditButton`, damit er deutsch beschriftet ist.
                     Button(bearbeiten.isEditing ? "Fertig" : "Bearbeiten") {
                         withAnimation { bearbeiten = bearbeiten.isEditing ? .inactive : .active }

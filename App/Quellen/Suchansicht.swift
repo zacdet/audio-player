@@ -106,6 +106,20 @@ private struct Albumzeile: View {
 extension EnvironmentValues {
     /// Springt zurück an den Anfang und öffnet die Suche; setzt die Hauptansicht.
     @Entry var suchen: (() -> Void)?
+    /// Einstellung „Linkshänder“: Knöpfe sitzen links statt rechts.
+    @Entry var linkshaender = false
+}
+
+/// Wo die Einstellung „Linkshänder“ liegt.
+enum Linkshaender {
+    static let schluessel = "linkshaender"
+}
+
+extension ToolbarItemPlacement {
+    /// Oben auf der Seite des Daumens: rechts, für Linkshänder links (hinter dem Zurück-Pfeil).
+    static func daumen(_ linkshaender: Bool) -> ToolbarItemPlacement {
+        linkshaender ? .topBarLeading : .topBarTrailing
+    }
 }
 
 extension View {
@@ -117,11 +131,12 @@ extension View {
 
 private struct Lupe: ViewModifier {
     @Environment(\.suchen) private var suchen
+    @Environment(\.linkshaender) private var linkshaender
 
     func body(content: Content) -> some View {
         content.toolbar {
             if let suchen {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .daumen(linkshaender)) {
                     Button(action: suchen) {
                         Image(systemName: "magnifyingglass")
                     }

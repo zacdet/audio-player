@@ -17,6 +17,7 @@ struct Einstellungen: View {
     let neuEinlesen: () async -> String
     @Environment(\.dismiss) private var schliessen
     @State private var dateiwahlOffen = false
+    @AppStorage(Linkshaender.schluessel) private var linkshaender = false
     @State private var importiert: M3uImport?
     @State private var gefunden = 0
     @State private var fehler: String?
@@ -41,6 +42,11 @@ struct Einstellungen: View {
                 }
                 Section("Vorschau") {
                     Darstellungsvorschau(akzentfarbe: daten.akzentfarbe)
+                }
+                Section {
+                    Toggle("Linkshänder", isOn: $linkshaender)
+                } footer: {
+                    Text("Knöpfe oben und im Mini-Player sitzen links, gut mit dem linken Daumen erreichbar.")
                 }
                 Section {
                     ueberblenden

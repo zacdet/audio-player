@@ -30,6 +30,7 @@ struct Hauptansicht: View {
     @State private var miniPlayerHoehe: CGFloat = 0
     /// Was im Stack über der Liste liegt; „Gehe zu Künstler“ aus dem Player ersetzt ihn.
     @State private var pfad = NavigationPath()
+    @AppStorage(Linkshaender.schluessel) private var linkshaender = false
     @Environment(\.scenePhase) private var phase
 
     private var modus: Modus { steuerung.aktiverModus }
@@ -72,7 +73,8 @@ struct Hauptansicht: View {
                             // Die Suche ohne Wischgeste: VoiceOver-Aktion am Element, das oben immer da ist.
                             .accessibilityAction(named: "Suchen") { sucht = true }
                     }
-                    ToolbarItem(placement: .topBarLeading) {
+                    // Für Linkshänder getauscht: „+“ links, Zahnrad rechts.
+                    ToolbarItem(placement: .daumen(!linkshaender)) {
                         Button {
                             einstellungenOffen = true
                         } label: {
@@ -80,7 +82,7 @@ struct Hauptansicht: View {
                         }
                         .accessibilityLabel("Einstellungen")
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .daumen(linkshaender)) {
                         Button {
                             dateiwahlOffen = true
                         } label: {
@@ -91,6 +93,7 @@ struct Hauptansicht: View {
                 }
         }
         .environment(\.suchen, sucheOeffnen)
+        .environment(\.linkshaender, linkshaender)
         // „Gehe zu Künstler“ und „Gehe zu Album“ aus dem Kontextmenü eines Titels: darüberlegen.
         .environment(\.geheZu, GeheZu(musik: musik, kuenstler: { pfad.append($0) }, album: { pfad.append($0) }))
         // Umbenennen, „Autor ändern…“ und „Zur Serie hinzufügen…“ aus dem „…“-Menü der Bücher, auch in Serie und Suche.
