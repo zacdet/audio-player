@@ -16,14 +16,14 @@ public struct Buch: Sendable, Hashable, Identifiable {
     /// Autor ohne Korrektur: Interpret, sonst Albuminterpret, sonst Autor, sonst Komponist, sonst
     /// aus dem Dateinamen.
     public let originalautor: String?
+    /// Wer das Buch liest: Tag `©nrt` (wie Apple Books), sonst `NARRATOR`; nil ohne Tag.
+    public let sprecher: String?
     /// Gesamtlänge in Sekunden; 0, wenn die Datei nicht abspielbar ist.
     public let dauer: TimeInterval
     public let hatCover: Bool
     public let abspielbar: Bool
     /// Mindestens ein Kapitel, wenn das Buch abspielbar ist.
     public let kapitel: [Kapitel]
-    /// Wer das Buch liest: Tag `©nrt` (wie Apple Books), sonst `NARRATOR`; nil ohne Tag.
-    public let sprecher: String?
     /// Freiform-Tag `SERIES` der Datei, gleich aus welchem Namensraum.
     public let serieAusTag: String?
     /// Freiform-Tag `PART` der Datei, so wie er dort steht (z. B. „2“ oder „1.5“).

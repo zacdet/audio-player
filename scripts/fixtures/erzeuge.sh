@@ -21,7 +21,8 @@ mkdir -p "$ziel/Hörbücher/Die Testreihe" "$ziel/Musik/Testalbum" "$ziel/Musik/
 ff -f lavfi -i color=c=0xD9531E:s=64x64 -frames:v 1 -fflags +bitexact -flags +bitexact "$tmp/cover.png"
 
 # --- Hörbuch im Serienordner „Die Testreihe“: M4B mit drei Kapiteln, Titel, Autor und Serien-Tags
-# (SERIES/PART als Freiform-Tags wie bei tone/Audible) und Sprecher (©nrt). Der Tag nennt bewusst eine andere Serie als
+# (SERIES/PART als Freiform-Tags wie bei tone/Audible) und Sprecher (©nrt). Der SERIES-Tag nennt
+# bewusst eine andere Serie als
 # der Ordner, damit Tests den Vorrang „Tag vor Ordner“ sehen.
 cat > "$tmp/kapitel.txt" <<'META'
 ;FFMETADATA1
