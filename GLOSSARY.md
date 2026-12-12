@@ -73,7 +73,7 @@ Ein Album, das unter „Singles“ statt „Alben“ steht: wenn der MusicBrainz
 _Avoid_: Einzeltitel
 
 **Künstler**:
-Wer einen Titel singt oder spielt, aus dem Künstler-Tag; ohne Tag „Unbekannt“. Der **Albumkünstler** steht für das ganze Album; unter ihm erscheint ein Album in der Bibliothek, ohne ihn unter dem Künstler.
+Wer einen Titel singt oder spielt, aus dem Künstler-Tag; ohne Tag „Unbekannt“. Der **Albumkünstler** steht für das ganze Album; unter ihm erscheint ein Album in der Bibliothek, ohne ihn unter dem Künstler. Ein **Gemeinschaftsalbum** hat mehrere Albumkünstler („A & B“, „A; B“) und erscheint unter jedem von ihnen: `;` trennt immer, `&`, `,`, `feat.`, `x` und `/` nur, wenn einer der Teile selbst Albumkünstler eines anderen Albums ist; sonst gilt der Name als ein Künstler (Bandname wie „Angus & Julia Stone“).
 _Avoid_: Interpret, Artist
 
 **Playlist**:

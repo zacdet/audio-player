@@ -158,25 +158,32 @@ public struct Musikbibliothek: Sendable, Hashable {
         }
         .sorted { $0.name == $1.name ? Self.vor($0.kuenstler, $1.kuenstler) : Self.vor($0.name, $1.name) }
 
-        var jeKuenstler: [String: [Album]] = [:]
+        // Gemeinschaftsalben („A & B“) stehen bei jedem Beteiligten (`Kuenstlername.teile`).
+        let bekannt = Set(alben.map { Buchkennung.normalisiert($0.kuenstler) })
+        var jeKuenstler: [String: (name: String, alben: [Album])] = [:]
         for album in alben {
-            jeKuenstler[Buchkennung.normalisiert(album.kuenstler), default: []].append(album)
+            for teil in Kuenstlername.teile(von: album.kuenstler, bekannt: bekannt) {
+                jeKuenstler[Buchkennung.normalisiert(teil), default: (teil, [])].alben.append(album)
+            }
         }
         kuenstler = jeKuenstler.values
-            .map { Kuenstler(name: $0[0].kuenstler, alben: $0) }
+            .map { Kuenstler(name: $0.name, alben: $0.alben) }
             .sorted { Self.vor($0.name, $1.name) }
     }
 
-    /// Wohin „Gehe zu Künstler“ führt: zum Künstler des Titels; hat er kein eigenes Album, zum
-    /// Albumkünstler. Nil bei Künstler „Unbekannt“ (auch wenn ein Albumkünstler bekannt ist), denn
-    /// gezeigt wird der Künstler des Titels.
+    /// Wohin „Gehe zu Künstler“ führt: zum Künstler des Titels; hat er kein eigenes Album, zum ersten
+    /// seiner Teile („A, B“, „A feat. B“), der eins hat; sonst ebenso zum Albumkünstler. Nil bei
+    /// Künstler „Unbekannt“ (auch wenn ein Albumkünstler bekannt ist), denn gezeigt wird der Künstler
+    /// des Titels.
     public func kuenstler(von titel: Titel) -> Kuenstler? {
         let unbekannt = Buchkennung.normalisiert(Titel.unbekannt)
         guard Buchkennung.normalisiert(titel.kuenstler) != unbekannt else { return nil }
         for name in [titel.kuenstler, titel.kuenstlerDesAlbums] {
-            let id = Buchkennung.normalisiert(name)
-            guard id != unbekannt else { continue }
-            if let treffer = kuenstler.first(where: { $0.id == id }) { return treffer }
+            for kandidat in [name] + Kuenstlername.alleTeile(von: name) {
+                let id = Buchkennung.normalisiert(kandidat)
+                guard id != unbekannt else { continue }
+                if let treffer = kuenstler.first(where: { $0.id == id }) { return treffer }
+            }
         }
         return nil
     }
