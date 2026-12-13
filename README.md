@@ -108,3 +108,13 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   stille Audiodateien nach `Kern/Tests/KernTests/Fixtures/Quellordner/`.
 
 Tickets: GitHub Issues in `zacdet/audio-player`.
+
+## Aufs iPhone (ohne bezahlten Developer-Account)
+
+Mit dem kostenlosen Apple-Konto gilt das Profil der App nur 7 Tage. `scripts/aufspielen/einrichten.sh`
+richtet einen launchd-Job ein, der täglich um 3 Uhr prüft, ob das Profil in höchstens 2 Tagen abläuft,
+und dann `origin/main` neu signiert und per WLAN aufs iPhone spielt (Log:
+`~/Library/Logs/lauscher-aufspielen.log`, Fehler als Mitteilung). Skript und ein eigener Klon liegen
+unter `~/Library/Application Support/lauscher/`, weil launchd-Jobs nicht in `~/Documents` lesen dürfen;
+nach Änderungen an `aufspielen.sh` das Einrichten wiederholen. Sofort neu aufspielen:
+`bash scripts/aufspielen/aufspielen.sh --jetzt`. Abschalten: `einrichten.sh --entfernen`.
