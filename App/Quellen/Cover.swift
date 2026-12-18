@@ -55,6 +55,8 @@ struct Cover: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.9))
                         .multilineTextAlignment(.center)
+                        // Kleine Kacheln und große Schrift: lieber kleiner als abgeschnitten.
+                        .minimumScaleFactor(0.5)
                         .padding(20)
                 }
             }

@@ -80,3 +80,43 @@ private struct DarstellungAnwenden: ViewModifier {
         }
     }
 }
+
+extension View {
+    /// Begrenzt einen Namen auf `normal` Zeilen; bei den Bedienungshilfen-Schriftgrößen auf `gross`,
+    /// damit er neben Cover und Zeitangabe nicht auf wenige Buchstaben schrumpft.
+    func zeilen(_ normal: Int = 1, gross: Int = 2) -> some View {
+        modifier(Zeilen(normal: normal, gross: gross))
+    }
+
+    /// Für Symbolknöpfe fester Größe (Player, Mini-Player): Bei den Bedienungshilfen-Schriftgrößen
+    /// zeigt langes Drücken Symbol und Namen groß in der Bildschirmmitte, wie bei den Leisten des Systems.
+    func grossanzeige(_ name: String, symbol: String) -> some View {
+        accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
+    }
+}
+
+private struct Zeilen: ViewModifier {
+    let normal: Int
+    let gross: Int
+    @Environment(\.dynamicTypeSize) private var schriftgroesse
+
+    func body(content: Content) -> some View {
+        content.lineLimit(schriftgroesse.isAccessibilitySize ? gross : normal)
+    }
+}
+
+/// Nebeneinander; bei den Bedienungshilfen-Schriftgrößen untereinander, damit Beschriftungen nicht
+/// umbrechen oder abgeschnitten werden.
+struct NebenOderUntereinander<Inhalt: View>: View {
+    var ausrichtung: VerticalAlignment = .center
+    var abstand: CGFloat = 10
+    @ViewBuilder let inhalt: Inhalt
+    @Environment(\.dynamicTypeSize) private var schriftgroesse
+
+    var body: some View {
+        let anordnung = schriftgroesse.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: abstand))
+            : AnyLayout(HStackLayout(alignment: ausrichtung, spacing: abstand))
+        anordnung { inhalt }
+    }
+}

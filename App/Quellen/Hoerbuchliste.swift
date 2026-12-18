@@ -28,7 +28,8 @@ struct Hoerbuchliste: View {
             List {
                 Chips(auswahl: $auswahl)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 4, trailing: 20))
+                    // Die Chips sind 44 hoch (Tippfläche), sichtbar 34: entsprechend weniger Rand.
+                    .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 0, trailing: 20))
                 if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
                     Section {
                         Weiterhoeren(buch: weiter, daten: steuerung.daten) { abspielen(weiter) }
@@ -255,6 +256,8 @@ private struct Sortierknopf: View {
             Label(sortierung == .titel ? "Titel" : "Autor", systemImage: "arrow.up.arrow.down")
                 .font(.caption.weight(.semibold))
                 .textCase(nil)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(sortierung == .titel ? "Sortiert nach Titel" : "Sortiert nach Autor")
@@ -276,7 +279,7 @@ private struct Serienzeile: View {
                 Text(serienangabe(serie))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .zeilen()
             }
             Spacer(minLength: 0)
         }
@@ -335,10 +338,10 @@ private struct Weiterhoeren: View {
                     Text(unterzeile(bei: position))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .zeilen()
                     GeometryReader { platz in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.secondary.opacity(0.25))
+                            Capsule().fill(Color(.systemFill))
                             Capsule().fill(.tint).frame(width: platz.size.width * anteil)
                         }
                     }
@@ -385,11 +388,11 @@ struct Buchzeile: View {
                     Text(buch.name)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(buch.abspielbar ? .primary : .secondary)
-                        .lineLimit(2)
+                        .zeilen(2, gross: 3)
                     Text(unterzeile)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .zeilen()
                 }
                 Spacer(minLength: 0)
                 if buch.abspielbar {

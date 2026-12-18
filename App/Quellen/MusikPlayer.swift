@@ -29,10 +29,11 @@ struct MusikPlayer: View {
                     .padding(.top, 24)
                     .padding(.bottom, 28)
                 HStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    // Der Künstlername ist 44 hoch (Tippfläche); der Abstand gleicht das aus.
+                    VStack(alignment: .leading, spacing: -6) {
                         Text(titel.name)
                             .font(.title3.weight(.bold))
-                            .lineLimit(1)
+                            .zeilen()
                         kuenstlername(titel)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -40,7 +41,7 @@ struct MusikPlayer: View {
                     bewertungsknoepfe(titel)
                 }
                 Titelbalken(steuerung: steuerung, titel: titel)
-                    .padding(.top, 22)
+                    .padding(.top, 4)
                 knoepfe
                     .padding(.top, 14)
                 Spacer(minLength: 0)
@@ -58,6 +59,7 @@ struct MusikPlayer: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.secondary)
                         .frame(minHeight: 44)
+                        .contentShape(.rect)
                     }
                     .accessibilityHint("Zeigt, was als Nächstes läuft")
                 }
@@ -72,6 +74,8 @@ struct MusikPlayer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.background)
             .offset(y: zug)
+            // Die Geste „Zurück“ von VoiceOver (Z mit zwei Fingern) schließt wie Herunterziehen.
+            .accessibilityAction(.escape) { schliessen() }
             .gesture(
                 DragGesture(minimumDistance: 20)
                     .onChanged { wert in
@@ -111,6 +115,7 @@ struct MusikPlayer: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Player schließen")
+                .grossanzeige("Player schließen", symbol: "chevron.down")
                 Spacer()
             }
         }
@@ -128,13 +133,13 @@ struct MusikPlayer: View {
             Button {
                 zuKuenstler(kuenstler)
             } label: {
-                text.frame(minHeight: 28, alignment: .leading)
+                text.frame(minHeight: 44, alignment: .leading)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Öffnet den Künstler")
         } else {
-            text
+            text.frame(minHeight: 44, alignment: .leading)
         }
     }
 
@@ -153,19 +158,21 @@ struct MusikPlayer: View {
                             !gesetzt ? AnyShapeStyle(.primary)
                                 : bewertung == .gefaelltMir ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
                         )
-                        .frame(width: 34, height: 44)
+                        .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(gesetzt ? "\(bewertung.playlistname) entfernen" : bewertung.playlistname)
                 .accessibilityAddTraits(gesetzt ? .isSelected : [])
+                .grossanzeige(bewertung.playlistname, symbol: bewertung.symbol(gefuellt: gesetzt))
             }
             Button {
                 playlistWahlOffen = true
             } label: {
                 Image(systemName: "text.badge.plus")
                     .font(.system(size: 20))
-                    .frame(width: 34, height: 44)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Zu Playlist hinzufügen")
+            .grossanzeige("Zu Playlist", symbol: "text.badge.plus")
             .sheet(isPresented: $playlistWahlOffen) {
                 PlaylistWahl(titel: titel, daten: steuerung.daten)
             }
@@ -185,6 +192,7 @@ struct MusikPlayer: View {
             }
             .accessibilityLabel("Zufallswiedergabe")
             .accessibilityValue(steuerung.shuffle ? "an" : "aus")
+            .grossanzeige("Zufallswiedergabe", symbol: "shuffle")
             Spacer(minLength: 0)
             Button {
                 steuerung.vorigerTitel()
@@ -193,6 +201,7 @@ struct MusikPlayer: View {
                     .frame(width: 56, height: 56)
             }
             .accessibilityLabel("Vorheriger Titel")
+            .grossanzeige("Vorheriger Titel", symbol: "backward.end.fill")
             Spacer(minLength: 0)
             Button {
                 steuerung.abspielenOderPausieren()
@@ -204,6 +213,7 @@ struct MusikPlayer: View {
                     .background(Circle().fill(Color.primary))
             }
             .accessibilityLabel(steuerung.spielt ? "Pause" : "Abspielen")
+            .grossanzeige(steuerung.spielt ? "Pause" : "Abspielen", symbol: steuerung.spielt ? "pause.fill" : "play.fill")
             Spacer(minLength: 0)
             Button {
                 steuerung.naechsterTitel()
@@ -212,6 +222,7 @@ struct MusikPlayer: View {
                     .frame(width: 56, height: 56)
             }
             .accessibilityLabel("Nächster Titel")
+            .grossanzeige("Nächster Titel", symbol: "forward.end.fill")
             Spacer(minLength: 0)
             Button {
                 steuerung.wiederholenUmschalten()
@@ -223,6 +234,7 @@ struct MusikPlayer: View {
             }
             .accessibilityLabel("Wiederholen")
             .accessibilityValue(wiederholenText)
+            .grossanzeige("Wiederholen: \(wiederholenText)", symbol: steuerung.wiederholen == .einer ? "repeat.1" : "repeat")
         }
         .foregroundStyle(.primary)
     }
@@ -242,7 +254,8 @@ struct MusikPlayer: View {
     }
 }
 
-/// Balken zum Spulen im Titel, mit verstrichener und verbleibender Zeit.
+/// Balken zum Spulen im Titel, mit verstrichener und verbleibender Zeit. Der Balken ist 4 hoch, die
+/// Fläche zum Greifen 44.
 private struct Titelbalken: View {
     let steuerung: Abspielsteuerung
     let titel: Titel
@@ -252,12 +265,12 @@ private struct Titelbalken: View {
     var body: some View {
         let dauer = max(titel.dauer, 0.001)
         let stelle = min(gezogen ?? steuerung.position, dauer)
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             GeometryReader { geometrie in
                 let breite = geometrie.size.width
                 let x = breite * stelle / dauer
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.secondary.opacity(0.25)).frame(height: 4)
+                    Capsule().fill(Color(.systemFill)).frame(height: 4)
                     Capsule().fill(Color.primary).frame(width: x, height: 4)
                     Circle().fill(Color.primary)
                         .frame(width: gezogen == nil ? 14 : 20)
@@ -277,7 +290,7 @@ private struct Titelbalken: View {
                         }
                 )
             }
-            .frame(height: 24)
+            .frame(height: 44)
             HStack {
                 Text(Zeitangabe.uhr(stelle))
                 Spacer()

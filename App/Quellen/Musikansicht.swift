@@ -35,7 +35,8 @@ struct Musikansicht: View {
                     List {
                         Chips(auswahl: $auswahl)
                             .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 10, trailing: 20))
+                            // Die Chips sind 44 hoch (Tippfläche), sichtbar 34: je 5 weniger Rand.
+                            .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 5, trailing: 20))
                         ForEach(Array(musik.titel.enumerated()), id: \.element.id) { stelle, titel in
                             Titelzeile(titel: titel, steuerung: steuerung, unterzeile: .kuenstlerUndAlbum) {
                                 abspielen(musik.titel, stelle)
@@ -46,7 +47,7 @@ struct Musikansicht: View {
                     .listStyle(.plain)
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 13) {
                             // Für Linkshänder stehen die Knöpfe vor den Chips.
                             HStack(spacing: 8) {
                                 if !linkshaender { Chips(auswahl: $auswahl) }
@@ -77,7 +78,8 @@ struct Musikansicht: View {
                             }
                         }
                         .padding(.horizontal, 20)
-                        .padding(.vertical, 8)
+                        .padding(.top, 3)
+                        .padding(.bottom, 8)
                     }
                 }
             }
@@ -102,7 +104,7 @@ struct Musikansicht: View {
 
 /// Die Ansichten eines Modus als Chips, etwa Alben, Künstler, Titel; der gewählte ist dunkel
 /// hinterlegt. Die Chips bleiben einzeilig; passen sie nicht (große Schrift), lässt sich die Zeile
-/// seitlich wischen.
+/// seitlich wischen. Sichtbar ist eine 34 hohe Kapsel, getippt wird auf 44 Höhe.
 struct Chips<Auswahl>: View
 where Auswahl: CaseIterable & Identifiable & Hashable & RawRepresentable<String>,
       Auswahl.AllCases: RandomAccessCollection {
@@ -130,6 +132,8 @@ where Auswahl: CaseIterable & Identifiable & Hashable & RawRepresentable<String>
                         .frame(minHeight: 34)
                         .foregroundStyle(gewaehlt ? Color(.systemBackground) : .primary)
                         .background(Capsule().fill(gewaehlt ? Color.primary : Color(.secondarySystemFill)))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(gewaehlt ? .isSelected : [])
@@ -159,6 +163,7 @@ struct Kuenstleransicht: View {
                         if !alben.isEmpty {
                             Text(titel)
                                 .font(.title3.weight(.bold))
+                                .accessibilityAddTraits(.isHeader)
                                 .padding(.top, titel == "Singles" && !teile.alben.isEmpty ? 14 : 0)
                             Albenuebersicht(alben: alben, darstellung: darstellung, unterzeile: .jahr, daten: daten)
                         }
@@ -217,7 +222,7 @@ private struct Albensortierknopf: View {
         } label: {
             Image(systemName: "arrow.up.arrow.down")
                 .font(.body.weight(.medium))
-                .frame(minWidth: 34, minHeight: 34)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
         .accessibilityLabel("Sortieren")
@@ -235,7 +240,7 @@ private struct Darstellungsknopf: View {
         } label: {
             Image(systemName: darstellung == .raster ? "list.bullet" : "square.grid.2x2")
                 .font(.body.weight(.medium))
-                .frame(minWidth: 34, minHeight: 34)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
         .accessibilityLabel(darstellung == .raster ? "Als Liste zeigen" : "Als Raster zeigen")
@@ -287,19 +292,20 @@ private struct Albenliste: View {
                             Text(album.name)
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
-                                .lineLimit(1)
+                                .zeilen()
                             let zeile = unterzeile.text(album)
                             if !zeile.isEmpty {
                                 Text(zeile)
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .zeilen()
                             }
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                     }
                     .padding(.vertical, 6)
                     .contentShape(.rect)
@@ -332,7 +338,7 @@ private struct Albenraster: View {
                         Text(album.name)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .zeilen()
                         // Leerzeichen statt leerer Zeile, damit alle Kacheln gleich hoch sind.
                         Text(unterzeile.text(album).isEmpty ? " " : unterzeile.text(album))
                             .font(.footnote)
@@ -378,6 +384,7 @@ private struct Kuenstlerliste: View {
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                     }
                     .padding(.vertical, 8)
                     .contentShape(.rect)
@@ -431,7 +438,7 @@ struct Albumansicht: View {
         // Eine `List`, damit Titel sich wischen lassen (`swipeActions` wirkt nur dort).
         List {
             Group {
-                HStack(alignment: .bottom, spacing: 16) {
+                NebenOderUntereinander(ausrichtung: .bottom, abstand: 16) {
                     Cover(album: album, radius: 8)
                         .frame(width: 132, height: 132)
                     VStack(alignment: .leading, spacing: 4) {
@@ -445,8 +452,8 @@ struct Albumansicht: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
                 .padding(.bottom, 20)
 
@@ -475,11 +482,11 @@ struct Albumansicht: View {
             ToolbarItem(placement: .daumen(linkshaender)) {
                 Menu {
                     Einordnenknopf(album: album, daten: steuerung.daten)
-                    Loeschknopf(auftrag: .album(album))
+                    // Abgesetzt, damit „Löschen“ nicht versehentlich getroffen wird.
+                    Section { Loeschknopf(auftrag: .album(album)) }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Label("Album-Menü", systemImage: "ellipsis")
                 }
-                .accessibilityLabel("Album-Menü")
             }
         }
     }
@@ -494,7 +501,7 @@ struct Albumansicht: View {
 
 /// „Abspielen“ und „Zufällig“ über einer Titelliste (Album, Playlist). „Abspielen“ spielt in der
 /// Reihenfolge der Liste ab dem ersten nicht abgelehnten Titel und schaltet Shuffle aus; „Zufällig“
-/// schaltet Shuffle ein.
+/// schaltet Shuffle ein. Bei den Bedienungshilfen-Schriftgrößen stehen die Knöpfe untereinander.
 struct AbspielenUndZufaellig: View {
     let titel: [Titel]
     let steuerung: Abspielsteuerung
@@ -502,7 +509,7 @@ struct AbspielenUndZufaellig: View {
     let zufaellig: (_ titel: [Titel]) -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        NebenOderUntereinander {
             Button {
                 steuerung.setzeShuffle(false)
                 abspielen(titel, nil)
@@ -565,12 +572,12 @@ struct Titelzeile: View {
                     Text(titel.name)
                         .font(.body)
                         .foregroundStyle(laeuft ? AnyShapeStyle(.tint) : grau ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                        .lineLimit(1)
+                        .zeilen()
                     if let text = unterzeileText {
                         Text(text)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .zeilen()
                     }
                 }
                 Spacer(minLength: 0)

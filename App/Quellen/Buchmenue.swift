@@ -30,7 +30,7 @@ struct Buchmenue: View {
         .pickerStyle(.inline)
         Section {
             if let buchaktion {
-                Button("Umbenennen", systemImage: "pencil") { buchaktion(.umbenennen(buch)) }
+                Button("Umbenennen…", systemImage: "pencil") { buchaktion(.umbenennen(buch)) }
                 Button("Autor ändern…", systemImage: "person") { buchaktion(.autorAendern(buch)) }
                 Button("Zur Serie hinzufügen…", systemImage: "books.vertical") { buchaktion(.zurSerie(buch)) }
             }
@@ -105,6 +105,7 @@ private struct Buchaktionen: ViewModifier {
                     .autocorrectionDisabled()
                 Button("Abbrechen", role: .cancel) {}
                 Button("Sichern") { steuerung.benenne(buch, um: name) }
+                    .keyboardShortcut(.defaultAction)
             } message: { buch in
                 Text("Die Datei bleibt unverändert. Leer lassen für „\(buch.originalname)“.")
             }
@@ -119,6 +120,7 @@ private struct Buchaktionen: ViewModifier {
                     .textContentType(.name)
                 Button("Abbrechen", role: .cancel) {}
                 Button("Sichern") { steuerung.setzeAutor(autor, für: buch) }
+                    .keyboardShortcut(.defaultAction)
             } message: { buch in
                 if let original = buch.originalautor {
                     Text("Die Datei bleibt unverändert. Leer lassen für „\(original)“.")
@@ -163,7 +165,7 @@ private struct Serienwahl: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(serie.name)
                                     .foregroundStyle(.primary)
-                                    .lineLimit(1)
+                                    .zeilen()
                                 Text(serie.buecher.count == 1 ? "1 Band" : "\(serie.buecher.count) Bände")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -172,12 +174,14 @@ private struct Serienwahl: View {
                             if schonDrin {
                                 Image(systemName: "checkmark")
                                     .foregroundStyle(.tint)
+                                    .accessibilityHidden(true)
                             }
                         }
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .disabled(schonDrin)
+                    .accessibilityAddTraits(schonDrin ? .isSelected : [])
                 }
             }
             .listStyle(.plain)

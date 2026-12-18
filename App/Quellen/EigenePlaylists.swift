@@ -27,7 +27,7 @@ struct EigenePlaylistzeile: View {
                     Text(playlist.name)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .zeilen()
                     Text(umfangText(anzahl: anzahl, ausM3u: playlist.ausM3u))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -36,6 +36,7 @@ struct EigenePlaylistzeile: View {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, 6)
             .contentShape(.rect)
@@ -43,9 +44,12 @@ struct EigenePlaylistzeile: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .contextMenu {
-            Button("Umbenennen", systemImage: "pencil") { umbenennen = true }
+            // „…“: Es folgt eine Abfrage, wie bei „Cover wählen…“.
+            Button("Umbenennen…", systemImage: "pencil") { umbenennen = true }
             Coverknoepfe(playlist: playlist, daten: daten, waehlen: $coverWaehlen)
-            Button("Löschen", systemImage: "trash", role: .destructive) { loeschenFragen = true }
+            Section {
+                Button("Löschen", systemImage: "trash", role: .destructive) { loeschenFragen = true }
+            }
         }
         .accessibilityAction(named: "Umbenennen") { umbenennen = true }
         .accessibilityAction(named: "Cover wählen") { coverWaehlen = true }
@@ -135,7 +139,7 @@ struct EigenePlaylistansicht: View {
         let titel = zeilen.map(\.titel)
         return List {
             Group {
-                HStack(alignment: .bottom, spacing: 16) {
+                NebenOderUntereinander(ausrichtung: .bottom, abstand: 16) {
                     EigenesPlaylistbild(playlist: playlist, daten: steuerung.daten, groesse: 132)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(playlist.name)
@@ -148,8 +152,8 @@ struct EigenePlaylistansicht: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
                 .padding(.bottom, 20)
                 AbspielenUndZufaellig(titel: titel, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
@@ -190,13 +194,15 @@ struct EigenePlaylistansicht: View {
         .toolbar {
             ToolbarItem(placement: .daumen(linkshaender)) {
                 Menu {
-                    Button("Umbenennen", systemImage: "pencil") { umbenennen = true }
+                    Button("Umbenennen…", systemImage: "pencil") { umbenennen = true }
                     Coverknoepfe(playlist: playlist, daten: steuerung.daten, waehlen: $coverWaehlen)
-                    Button("Löschen", systemImage: "trash", role: .destructive) { loeschenFragen = true }
+                    // Abgesetzt, damit „Löschen“ nicht versehentlich getroffen wird.
+                    Section {
+                        Button("Löschen", systemImage: "trash", role: .destructive) { loeschenFragen = true }
+                    }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Label("Playlist-Menü", systemImage: "ellipsis")
                 }
-                .accessibilityLabel("Playlist-Menü")
             }
             if !titel.isEmpty || bearbeiten.isEditing {
                 ToolbarItem(placement: .daumen(linkshaender)) {
@@ -254,7 +260,7 @@ struct PlaylistWahl: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(playlist.name)
                                     .foregroundStyle(.primary)
-                                    .lineLimit(1)
+                                    .zeilen()
                                 // Ohne Titelzahl: hier ist die Bibliothek nicht zur Hand, und die gespeicherten
                                 // Einträge zählten auch fehlende Dateien mit, anders als unter „Playlists“.
                                 if schonDrin {
@@ -265,8 +271,10 @@ struct PlaylistWahl: View {
                             }
                             Spacer(minLength: 0)
                             if schonDrin {
+                                // Dasselbe sagt die Unterzeile.
                                 Image(systemName: "checkmark")
                                     .foregroundStyle(.tint)
+                                    .accessibilityHidden(true)
                             }
                         }
                         .contentShape(.rect)
@@ -390,6 +398,7 @@ private struct Namensabfrage: ViewModifier {
                 TextField("Name", text: $name)
                 Button("Abbrechen", role: .cancel) {}
                 Button("Sichern") { fertig(name) }
+                    .keyboardShortcut(.defaultAction)
             }
             .onChange(of: offen) { _, jetzt in
                 if jetzt { name = vorschlag }
