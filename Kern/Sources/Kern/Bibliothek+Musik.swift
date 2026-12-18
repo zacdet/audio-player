@@ -2,23 +2,44 @@ import AVFoundation
 import Foundation
 
 extension Bibliothek {
-    /// Jede Audiodatei unter `ordner` (auch in Unterordnern) als Titel, geordnet nach Tags.
+    /// Jede Audiodatei unter `ordner` (auch in Unterordnern) als Titel, geordnet nach Tags. Liest alles
+    /// aus den Dateien, ohne Einlesestand.
     public static func musik(in ordner: URL) async throws -> Musikbibliothek {
-        let wurzel = ordner.standardizedFileURL.resolvingSymlinksInPath()
-        var ordnercover: [URL: URL?] = [:]
-        var titel: [Titel] = []
-        for datei in audiodateien(in: wurzel) {
-            let verzeichnis = datei.deletingLastPathComponent()
+        try await musik(in: ordner, stand: nil, allesNeu: true).inhalt
+    }
+
+    /// Wie `musik(in:)`, aber mit Einlesestand: Geöffnet werden nur neue und geänderte Dateien, der
+    /// Rest kommt aus `stand`. `allesNeu` liest trotzdem jede Datei und erneuert den Stand.
+    public static func musik(in ordner: URL, stand: Einlesestand, allesNeu: Bool = false) async throws -> Abgleich<Musikbibliothek> {
+        try await musik(in: ordner, stand: Optional(stand), allesNeu: allesNeu)
+    }
+
+    /// Die Musik aus dem Einlesestand, ohne eine Datei anzufassen; nil ohne brauchbaren Stand. Was
+    /// seither dazukam oder verschwand, zeigt erst `musik(in:stand:)`.
+    public static func gemerkteMusik(in ordner: URL, stand: Einlesestand) async -> Musikbibliothek? {
+        let wurzel = wurzel(ordner)
+        let gemerkt: [(fund: Fund, angaben: Titelangaben)]? = gemerkt(in: wurzel, stand: stand)
+        return gemerkt.map { Musikbibliothek(titel: $0.map { $0.angaben.titel(url: $0.fund.url, pfad: $0.fund.pfad, wurzel: wurzel) }) }
+    }
+
+    private static func musik(in ordner: URL, stand: Einlesestand?, allesNeu: Bool) async throws -> Abgleich<Musikbibliothek> {
+        let wurzel = wurzel(ordner)
+        // Das Ordnercover hängt nicht an der Audiodatei: bei jedem Abgleich je Ordner neu nachsehen.
+        var ordnercover: [URL: String?] = [:]
+        let abgleich = try await abgleichen(wurzel: wurzel, stand: stand, allesNeu: allesNeu) { fund in
+            let gelesen = await titel(aus: fund.url, pfad: fund.pfad)
+            return (Titelangaben(gelesen.titel, wurzel: wurzel), gelesen.merken)
+        } auffrischen: { fund, angaben in
+            let verzeichnis = fund.url.deletingLastPathComponent()
             if ordnercover[verzeichnis] == nil {
-                ordnercover[verzeichnis] = .some(Self.ordnercover(in: verzeichnis))
+                ordnercover[verzeichnis] = .some(Self.ordnercover(in: verzeichnis).map { relativerPfad(von: $0, unter: wurzel) })
             }
-            titel.append(await Self.titel(
-                aus: datei,
-                pfad: relativerPfad(von: datei, unter: wurzel),
-                ordnercover: ordnercover[verzeichnis] ?? nil
-            ))
+            return angaben.mit(ordnercover: ordnercover[verzeichnis] ?? nil)
         }
-        return Musikbibliothek(titel: titel)
+        return Abgleich(
+            inhalt: Musikbibliothek(titel: abgleich.inhalt.map { $0.angaben.titel(url: $0.fund.url, pfad: $0.fund.pfad, wurzel: wurzel) }),
+            gelesen: abgleich.gelesen, entfernt: abgleich.entfernt
+        )
     }
 
     /// Das Cover eines Titels: eingebettet, sonst das Ordnercover.
@@ -54,26 +75,26 @@ extension Bibliothek {
             .min { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
     }
 
-    private static func titel(aus datei: URL, pfad: String, ordnercover: URL?) async -> Titel {
+    /// Ohne Ordnercover; das ergänzt der Abgleich. `merken` wie bei `buch(aus:pfad:)`.
+    private static func titel(aus datei: URL, pfad: String) async -> (titel: Titel, merken: Bool) {
         let dateiname = datei.deletingPathExtension().lastPathComponent
         let ordnername = (pfad as NSString).deletingLastPathComponent
         let albumAusOrdner = ordnername.isEmpty ? Titel.unbekannt : (ordnername as NSString).lastPathComponent
         let nichtAbspielbar = Titel(
-            url: datei, pfad: pfad, name: dateiname, album: albumAusOrdner, dauer: 0, abspielbar: false,
-            ordnercover: ordnercover
+            url: datei, pfad: pfad, name: dateiname, album: albumAusOrdner, dauer: 0, abspielbar: false
         )
-        guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else { return nichtAbspielbar }
+        guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else { return (nichtAbspielbar, true) }
 
         let asset = AVURLAsset(url: datei)
         guard let dauer = try? await asset.load(.duration).seconds, dauer.isFinite, dauer > 0 else {
-            return nichtAbspielbar
+            return (nichtAbspielbar, false)
         }
         let allgemein = (try? await asset.load(.commonMetadata)) ?? []
         let alle = (try? await asset.load(.metadata)) ?? []
         let name = await text(.commonIdentifierTitle, sonst: Tag.titel, in: allgemein, alle)
         let kuenstler = await text(.commonIdentifierArtist, sonst: Tag.kuenstler, in: allgemein, alle)
         let album = await text(.commonIdentifierAlbumName, sonst: Tag.album, in: allgemein, alle)
-        return Titel(
+        let titel = Titel(
             url: datei,
             pfad: pfad,
             name: name ?? dateiname,
@@ -86,9 +107,9 @@ extension Bibliothek {
             veroeffentlichungstyp: await veroeffentlichungstyp(in: alle),
             dauer: dauer,
             abspielbar: true,
-            hatEingebettetesCover: await coverDaten(in: allgemein) != nil,
-            ordnercover: ordnercover
+            hatEingebettetesCover: await coverDaten(in: allgemein) != nil
         )
+        return (titel, !Task.isCancelled)
     }
 
     /// Tags ohne gemeinsamen Schlüssel in AVFoundation, je Format anders: ID3 (MP3), iTunes (M4A)
@@ -175,5 +196,54 @@ extension Bibliothek {
             }
         }
         return nil
+    }
+}
+
+/// Was aus der Datei eines Titels gelesen wird, dazu das Ordnercover: alles außer dem Ort. So steht es
+/// im Einlesestand. Ändert sich hier oder in `Bibliothek.titel(aus:pfad:)` etwas: `Einlesestand.version`
+/// hochzählen.
+struct Titelangaben: Codable, Hashable, Sendable {
+    let name: String
+    let kuenstler: String
+    let albumkuenstler: String?
+    let album: String
+    let titelnummer: Int?
+    let cdNummer: Int?
+    let jahr: Int?
+    let veroeffentlichungstyp: String?
+    let dauer: TimeInterval
+    let abspielbar: Bool
+    let hatEingebettetesCover: Bool
+    /// Relativ zum Quellordner.
+    var ordnercover: String?
+
+    init(_ titel: Titel, wurzel: URL) {
+        name = titel.name
+        kuenstler = titel.kuenstler
+        albumkuenstler = titel.albumkuenstler
+        album = titel.album
+        titelnummer = titel.titelnummer
+        cdNummer = titel.cdNummer
+        jahr = titel.jahr
+        veroeffentlichungstyp = titel.veroeffentlichungstyp
+        dauer = titel.dauer
+        abspielbar = titel.abspielbar
+        hatEingebettetesCover = titel.hatEingebettetesCover
+        ordnercover = titel.ordnercover.map { Bibliothek.relativerPfad(von: $0, unter: wurzel) }
+    }
+
+    func mit(ordnercover: String?) -> Titelangaben {
+        var kopie = self
+        kopie.ordnercover = ordnercover
+        return kopie
+    }
+
+    func titel(url: URL, pfad: String, wurzel: URL) -> Titel {
+        Titel(
+            url: url, pfad: pfad, name: name, kuenstler: kuenstler, albumkuenstler: albumkuenstler, album: album,
+            titelnummer: titelnummer, cdNummer: cdNummer, jahr: jahr, veroeffentlichungstyp: veroeffentlichungstyp,
+            dauer: dauer, abspielbar: abspielbar, hatEingebettetesCover: hatEingebettetesCover,
+            ordnercover: ordnercover.map { wurzel.appending(path: $0, directoryHint: .notDirectory) }
+        )
     }
 }
