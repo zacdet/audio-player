@@ -34,13 +34,16 @@ struct AlsNaechstes: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !steuerung.warteschlange.isEmpty {
-                    Button("Leeren") {
+                    Button {
                         withAnimation { steuerung.leereWarteschlange() }
+                    } label: {
+                        Text("Leeren")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
-                    .frame(minHeight: 44)
                 }
             }
             .padding(.top, 12)
@@ -96,7 +99,7 @@ private struct Zeile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(titel.name)
                     .font(.body)
-                    .lineLimit(1)
+                    .zeilen()
                 Text(titel.kuenstler)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

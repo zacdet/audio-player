@@ -67,6 +67,7 @@ struct Playlistliste: View {
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                     }
                     .padding(.vertical, 6)
                     .contentShape(.rect)
@@ -94,7 +95,7 @@ struct AutomatischePlaylistansicht: View {
         let titel = steuerung.daten.titel(mit: bewertung, aus: musik.titel)
         List {
             Group {
-                HStack(alignment: .bottom, spacing: 16) {
+                NebenOderUntereinander(ausrichtung: .bottom, abstand: 16) {
                     Playlistbild(bewertung: bewertung, groesse: 132, akzentfarbe: steuerung.daten.akzentfarbe)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(bewertung.playlistname)
@@ -106,8 +107,8 @@ struct AutomatischePlaylistansicht: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
                 .padding(.bottom, 20)
                 AbspielenUndZufaellig(titel: titel, steuerung: steuerung, abspielen: abspielen, zufaellig: zufaellig)
@@ -176,7 +177,7 @@ struct Bewertungssymbol: View {
     var body: some View {
         Image(systemName: bewertung.symbol(gefuellt: true))
             .font(.footnote)
-            .foregroundStyle(bewertung == .gefaelltMir ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+            .foregroundStyle(bewertung == .gefaelltMir ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             .accessibilityLabel(bewertung.playlistname)
     }
 }

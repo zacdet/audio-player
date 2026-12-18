@@ -336,6 +336,14 @@ struct ModusUmschalter: View {
                     .font(.caption.weight(.semibold))
             }
             .foregroundStyle(.primary)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+        }
+        // In der Leiste wächst die Schrift wie bei den Titeln des Systems nicht unbegrenzt mit;
+        // langes Drücken zeigt den Modus dann groß.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer {
+            Label(modus.bezeichnung, systemImage: "arrow.left.arrow.right")
         }
         .accessibilityLabel("Modus: \(modus.bezeichnung)")
         .accessibilityHint("Wechselt zwischen Musik und Hörbüchern")

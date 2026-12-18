@@ -14,7 +14,7 @@ struct MiniPlayerLeiste: View {
         VStack(spacing: 0) {
             GeometryReader { platz in
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(Color.secondary.opacity(0.2))
+                    Rectangle().fill(Color(.systemFill))
                     Rectangle().fill(.tint).frame(width: platz.size.width * anteil)
                 }
             }
@@ -76,7 +76,8 @@ struct MiniPlayerLeiste: View {
 
     /// Ein Knopf wirkt auf den gezeigten Inhalt: Ist er nicht geladen (zuletzt Gespieltes aus dem
     /// aktiven Modus), wird er erst an seiner Stelle geladen. Lässt er sich nicht laden, tut der Knopf
-    /// nichts, statt auf etwas anderes zu wirken.
+    /// nichts, statt auf etwas anderes zu wirken. Das Symbol wächst mit der Schrift nur, soweit es in
+    /// die 44 breite Tippfläche passt; darüber zeigt langes Drücken es groß.
     private func knopf(_ symbol: String, _ beschriftung: String, aktion: @escaping () -> Void) -> some View {
         Button {
             steuerung.laden(mini.inhalt)
@@ -85,12 +86,14 @@ struct MiniPlayerLeiste: View {
         } label: {
             Image(systemName: symbol)
                 .font(.title3)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(.primary)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(beschriftung)
+        .grossanzeige(beschriftung, symbol: symbol)
     }
 
     @ViewBuilder

@@ -3,9 +3,14 @@ import SwiftUI
 
 /// Tempo-Wahl nach Mockup (Seite „Player“, „Tempo wählen“): − / + in Schritten von 0,25,
 /// Vorschläge 1×, 2×, 3× und die Restzeit des Buchs bei diesem Tempo. Gilt nur für das laufende Buch.
+/// Das Fenster ist so hoch wie sein Inhalt, wächst also mit der Schriftgröße; reicht der Bildschirm
+/// nicht, lässt es sich scrollen.
 struct TempoFenster: View {
     let steuerung: Abspielsteuerung
-    static let hoehe: CGFloat = 310
+    /// Höhe des Inhalts; der Startwert passt zur Standardschrift.
+    @State private var hoehe: CGFloat = 310
+    /// Die große Tempo-Zahl wächst mit der Schrift.
+    @ScaledMetric(relativeTo: .largeTitle) private var zahlgroesse: CGFloat = 48
     private static let vorschlaege: [Double] = [1, 2, 3]
     /// „in Schritten von 0,25 · 0,5× bis 3,0×“
     private static let hinweis: String = {
@@ -17,9 +22,19 @@ struct TempoFenster: View {
     }()
 
     var body: some View {
+        ScrollView {
+            inhalt
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { hoehe = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(hoehe)])
+    }
+
+    private var inhalt: some View {
         VStack(spacing: 0) {
             Text("Tempo")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.top, 28)
             Text("gilt nur für dieses Buch")
                 .font(.footnote)
@@ -32,8 +47,10 @@ struct TempoFenster: View {
                 }
                 Spacer()
                 Text(Zeitangabe.tempo(steuerung.tempo))
-                    .font(.system(size: 48, weight: .bold))
+                    .font(.system(size: zahlgroesse, weight: .bold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .contentTransition(.numericText())
                     .accessibilityLabel("Tempo \(Zeitangabe.tempo(steuerung.tempo))")
                 Spacer()
@@ -60,7 +77,7 @@ struct TempoFenster: View {
                             .foregroundStyle(gewaehlt ? Color(uiColor: .systemBackground) : .primary)
                             .background(
                                 RoundedRectangle(cornerRadius: 12)
-                                    .fill(gewaehlt ? Color.primary : Color.secondary.opacity(0.12))
+                                    .fill(gewaehlt ? Color.primary : Color(.tertiarySystemFill))
                             )
                     }
                     .buttonStyle(.plain)
@@ -73,8 +90,9 @@ struct TempoFenster: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 18)
-            Spacer(minLength: 0)
+                .padding(.bottom, 16)
         }
+        .multilineTextAlignment(.center)
         .padding(.horizontal, 24)
     }
 
@@ -88,7 +106,7 @@ struct TempoFenster: View {
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: 56, height: 56)
-                .background(Circle().fill(Color.secondary.opacity(0.12)))
+                .background(Circle().fill(Color(.tertiarySystemFill)))
         }
         .buttonStyle(.plain)
         .opacity(aktiv ? 1 : 0.35)

@@ -319,7 +319,7 @@ private struct Darstellungsvorschau: View {
     private func balken(anteil: CGFloat, hoehe: CGFloat, fuellung: AnyShapeStyle) -> some View {
         GeometryReader { platz in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.25))
+                Capsule().fill(Color(.systemFill))
                 Capsule().fill(fuellung).frame(width: platz.size.width * anteil)
             }
         }

@@ -76,7 +76,7 @@ struct Kapitelliste: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(stand == .aktuell ? .isSelected : [])
-            .accessibilityHint(stand == .gehoert ? "Gehört" : "")
+            .accessibilityValue(stand == .gehoert ? "Gehört" : "")
         }
 
         private var gewicht: Font.Weight {

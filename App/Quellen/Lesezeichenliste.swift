@@ -102,6 +102,7 @@ private struct LesezeichenDialog: ViewModifier {
                     steuerung.lesezeichenSetzen(bei: stelle, notiz: notiz)
                     notiz = ""
                 }
+                .keyboardShortcut(.defaultAction)
             } message: {
                 if let buch = steuerung.buch {
                     Text("an der Stelle \(Zeitangabe.stelle(stelle, in: buch))")

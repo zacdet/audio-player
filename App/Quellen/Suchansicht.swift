@@ -93,11 +93,11 @@ private struct Albumzeile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.name)
                     .font(.body)
-                    .lineLimit(1)
+                    .zeilen()
                 Text(unterzeile)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .zeilen()
             }
         }
     }
@@ -137,10 +137,8 @@ private struct Lupe: ViewModifier {
         content.toolbar {
             if let suchen {
                 ToolbarItem(placement: .daumen(linkshaender)) {
-                    Button(action: suchen) {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Suchen")
+                    // Mit Namen: Den zeigt die Leiste bei großer Schrift, wenn man lange drückt.
+                    Button("Suchen", systemImage: "magnifyingglass", action: suchen)
                 }
             }
         }

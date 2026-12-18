@@ -25,15 +25,19 @@ struct HoerbuchPlayer: View {
         if let buch = steuerung.buch {
             VStack(spacing: 0) {
                 kopf(buch)
+                // Höchstens 250; wird der Platz knapp (große Schrift, kleines iPhone), schrumpft das
+                // Cover, nicht der Text darunter.
                 Cover(buch: buch, radius: 10, mitName: true)
-                    .frame(width: 250, height: 250)
+                    .frame(maxWidth: 250, maxHeight: 250)
                     .shadow(color: .black.opacity(0.2), radius: 18, y: 14)
                     .padding(.top, 18)
                     .padding(.bottom, 26)
+                    .layoutPriority(1)
                 Text(buch.name)
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let sprecher = buch.sprecher {
                     Text("gelesen von \(sprecher)")
                         .font(.subheadline)
@@ -51,11 +55,11 @@ struct HoerbuchPlayer: View {
                         }
                         .font(.subheadline)
                         .foregroundStyle(Color.secondary)
-                        .frame(minHeight: 32)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
                     }
                     .accessibilityLabel(kapitelangabe)
                     .accessibilityHint("Öffnet die Kapitelliste")
-                    .padding(.top, 2)
                 } else if case let anzahl = steuerung.daten.lesezeichen(für: buch).count, anzahl > 0 {
                     // Ohne Kapitelmarken gibt es keine Kapitelangabe; die Lesezeichen bleiben erreichbar.
                     Button {
@@ -65,18 +69,20 @@ struct HoerbuchPlayer: View {
                             Text(anzahl == 1 ? "1 Lesezeichen" : "\(anzahl) Lesezeichen")
                             Image(systemName: "chevron.down")
                                 .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
                         }
                         .font(.subheadline)
                         .foregroundStyle(Color.secondary)
-                        .frame(minHeight: 32)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
                     }
                     .accessibilityHint("Öffnet die Lesezeichen")
-                    .padding(.top, 2)
                 }
                 Buchbalken(steuerung: steuerung)
-                    .padding(.top, 18)
+                    .padding(.top, 12)
+                // Die Fläche zum Greifen ist 44 hoch und reicht über den Buchbalken, der nicht antippbar ist.
                 Kapitelbalken(steuerung: steuerung)
-                    .padding(.top, 2)
+                    .padding(.top, -8)
                 Text(buchrest(buch))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -92,6 +98,8 @@ struct HoerbuchPlayer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.background)
             .offset(y: zug)
+            // Die Geste „Zurück“ von VoiceOver (Z mit zwei Fingern) schließt wie Herunterziehen.
+            .accessibilityAction(.escape) { schliessen() }
             // Ganze Seite statt Karte: Herunterziehen schließt wie bei einem Sheet.
             .gesture(
                 DragGesture(minimumDistance: 20)
@@ -108,7 +116,8 @@ struct HoerbuchPlayer: View {
                     }
             )
             // Kapitelliste in voller Höhe von unten, nur oben abgerundet (Mockup „Kapitel und
-            // Lesezeichen“); Tempo als niedriges Fenster (Mockup „Tempo wählen“).
+            // Lesezeichen“); Tempo als niedriges Fenster (Mockup „Tempo wählen“), das seine Höhe selbst
+            // nach dem Inhalt setzt.
             .sheet(item: $fenster) { fenster in
                 Group {
                     switch fenster {
@@ -120,7 +129,6 @@ struct HoerbuchPlayer: View {
                             .presentationDetents([.large])
                     case .tempo:
                         TempoFenster(steuerung: steuerung)
-                            .presentationDetents([.height(TempoFenster.hoehe)])
                     }
                 }
                 .presentationDragIndicator(.visible)
@@ -144,6 +152,8 @@ struct HoerbuchPlayer: View {
                     Text("Tempo")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.rect)
@@ -161,6 +171,8 @@ struct HoerbuchPlayer: View {
                     Text("Lesezeichen")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.rect)
@@ -170,6 +182,8 @@ struct HoerbuchPlayer: View {
             .accessibilityHint("Setzt ein Lesezeichen an der aktuellen Stelle, optional mit Notiz")
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
+        // Bei großer Schrift gibt das Cover nach, nicht diese Leiste.
+        .fixedSize(horizontal: false, vertical: true)
         .lesezeichenSetzen(isPresented: $lesezeichenOffen, steuerung: steuerung)
     }
 
@@ -189,6 +203,7 @@ struct HoerbuchPlayer: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Player schließen")
+                .grossanzeige("Player schließen", symbol: "chevron.down")
                 Spacer()
                 Menu {
                     Buchmenue(buch: buch, steuerung: steuerung, mitLoeschen: false)
@@ -198,6 +213,7 @@ struct HoerbuchPlayer: View {
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Mehr")
+                .grossanzeige("Mehr", symbol: "ellipsis")
             }
         }
         .foregroundStyle(.primary)
@@ -219,6 +235,7 @@ struct HoerbuchPlayer: View {
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel(bezeichnung)
+            .grossanzeige(bezeichnung, symbol: symbol)
             .disabled(!aktiv)
         } else {
             Color.clear.frame(width: 44, height: 44)
@@ -239,6 +256,7 @@ struct HoerbuchPlayer: View {
                     .frame(width: 56, height: 56)
             }
             .accessibilityLabel("15 Sekunden zurück")
+            .grossanzeige("15 Sekunden zurück", symbol: "gobackward.15")
             Spacer(minLength: 0)
 
             Button {
@@ -251,6 +269,7 @@ struct HoerbuchPlayer: View {
                     .background(Circle().fill(.tint))
             }
             .accessibilityLabel(steuerung.spielt ? "Pause" : "Abspielen")
+            .grossanzeige(steuerung.spielt ? "Pause" : "Abspielen", symbol: steuerung.spielt ? "pause.fill" : "play.fill")
             Spacer(minLength: 0)
 
             Button {
@@ -260,6 +279,7 @@ struct HoerbuchPlayer: View {
                     .frame(width: 56, height: 56)
             }
             .accessibilityLabel("30 Sekunden vor")
+            .grossanzeige("30 Sekunden vor", symbol: "goforward.30")
             Spacer(minLength: 0)
 
             kapitelknopf("forward.end.fill", "Nächstes Kapitel", aktiv: steuerung.hatNaechstesKapitel) {
@@ -270,7 +290,8 @@ struct HoerbuchPlayer: View {
     }
 }
 
-/// Balken zum Spulen im aktuellen Kapitel, mit verstrichener und verbleibender Zeit des Kapitels.
+/// Balken zum Spulen im aktuellen Kapitel, mit verstrichener und verbleibender Zeit des Kapitels. Der
+/// Balken ist 4 hoch, die Fläche zum Greifen 44.
 private struct Kapitelbalken: View {
     let steuerung: Abspielsteuerung
     /// Position im Kapitel, solange der Finger zieht.
@@ -279,12 +300,12 @@ private struct Kapitelbalken: View {
     var body: some View {
         if let kapitel = steuerung.kapitel, kapitel.dauer > 0 {
             let imKapitel = gezogen ?? steuerung.positionImKapitel
-            VStack(spacing: 8) {
+            VStack(spacing: 0) {
                 GeometryReader { geometrie in
                     let breite = geometrie.size.width
                     let x = breite * imKapitel / kapitel.dauer
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.secondary.opacity(0.25)).frame(height: 4)
+                        Capsule().fill(Color(.systemFill)).frame(height: 4)
                         Capsule().fill(.tint).frame(width: x, height: 4)
                         Circle().fill(.tint)
                             .frame(width: gezogen == nil ? 14 : 20)
@@ -304,7 +325,7 @@ private struct Kapitelbalken: View {
                             }
                     )
                 }
-                .frame(height: 24)
+                .frame(height: 44)
                 HStack {
                     Text(Zeitangabe.uhr(imKapitel))
                     Spacer()
