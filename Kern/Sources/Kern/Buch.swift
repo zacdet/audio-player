@@ -130,7 +130,7 @@ public enum Kapitelstand: Sendable, Hashable {
 }
 
 /// Ein Abschnitt eines Buchs, aus den Kapitelmarken der Datei.
-public struct Kapitel: Sendable, Hashable {
+public struct Kapitel: Sendable, Hashable, Codable {
     /// Aus dem Titel der Kapitelmarke, sonst „Kapitel <n>“.
     public let name: String
     public let beginn: TimeInterval

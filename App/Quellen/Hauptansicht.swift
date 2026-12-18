@@ -14,6 +14,9 @@ struct Hauptansicht: View {
 
     @State private var buecher: [Buch] = []
     @State private var musik: Musikbibliothek = .leer
+    /// Modi, deren Bibliothek schon einmal da war (aus dem Einlesestand oder eingelesen). Bis dahin
+    /// dreht sich ein Rad, statt dass „Noch nichts da“ aufblitzt.
+    @State private var eingelesen: Set<Modus> = []
     @State private var playerOffen = false
     /// Das Suchfeld ist aktiv; dann zeigt die Startansicht die Treffer statt der Liste.
     @State private var sucht = false
@@ -161,8 +164,8 @@ struct Hauptansicht: View {
             case .hoerbuecher, nil: HoerbuchPlayer(steuerung: steuerung, buecher: korrigierteBuecher)
             }
         }
-        // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue und
-        // gelöschte Dateien erkennen.
+        // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue, geänderte
+        // und gelöschte Dateien erkennen. Ohne Änderung kostet das nur die Liste der Dateien.
         .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe)) {
             guard phase == .active else { return }
             await einlesen(modus)
@@ -176,6 +179,10 @@ struct Hauptansicht: View {
                 suchbegriff: suchbegriff, modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
                 abspielenBuch: buchAbspielen, abspielenTitel: titelAbspielen, zufaellig: zufaelligAbspielen
             )
+        } else if !eingelesen.contains(modus) {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("\(modus.bezeichnung) werden eingelesen")
         } else {
             switch modus {
             case .hoerbuecher:
@@ -281,29 +288,51 @@ struct Hauptansicht: View {
         musik = Musikbibliothek(titel: musik.titel.filter { gibt($0.url) })
     }
 
-    /// „Bibliothek neu einlesen“ in den Einstellungen: beide Quellordner, nicht nur der aktive Modus.
+    /// „Bibliothek neu einlesen“ in den Einstellungen: beide Quellordner, nicht nur der aktive Modus,
+    /// und jede Datei, auch wenn der Einlesestand sie schon kennt.
     private func allesNeuEinlesen() async -> String {
-        await einlesen(.hoerbuecher)
-        await einlesen(.musik)
+        await einlesen(.hoerbuecher, allesNeu: true)
+        await einlesen(.musik, allesNeu: true)
         let buchzahl = buecher.count == 1 ? "1 Buch" : "\(buecher.count) Bücher"
         let titelzahl = musik.titel.count == 1 ? "1 Titel" : "\(musik.titel.count) Titel"
         return "Eingelesen: \(buchzahl), \(titelzahl)"
     }
 
-    private func einlesen(_ modus: Modus) async {
+    /// Zeigt zuerst den Einlesestand vom letzten Mal, falls noch nichts da ist, und gleicht dann mit
+    /// dem Quellordner ab: Geöffnet werden nur neue und geänderte Dateien (#83).
+    private func einlesen(_ modus: Modus, allesNeu: Bool = false) async {
         let ordner = Quellordner.url(für: modus, in: .documentsDirectory)
+        let stand = Einlesestand(für: modus, in: .applicationSupportDirectory)
         do {
             switch modus {
             case .hoerbuecher:
-                buecher = try await Bibliothek.buecher(in: ordner)
-                // Nach einem Neustart zeigt der Mini-Player das zuletzt gehörte Buch.
-                if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
-                    steuerung.zuletztGespielt(steuerung.daten.korrigiert(weiter))
+                if buecher.isEmpty, let gemerkt = await Bibliothek.gemerkteBuecher(in: ordner, stand: stand) {
+                    zeige(gemerkt)
+                    eingelesen.insert(modus)
                 }
-            case .musik: musik = try await Bibliothek.musik(in: ordner)
+                zeige(try await Bibliothek.buecher(in: ordner, stand: stand, allesNeu: allesNeu).inhalt)
+            case .musik:
+                if musik.titel.isEmpty, let gemerkt = await Bibliothek.gemerkteMusik(in: ordner, stand: stand) {
+                    musik = gemerkt
+                    eingelesen.insert(modus)
+                }
+                let abgeglichen = try await Bibliothek.musik(in: ordner, stand: stand, allesNeu: allesNeu).inhalt
+                if abgeglichen != musik { musik = abgeglichen }
             }
+            eingelesen.insert(modus)
+        } catch is CancellationError {
+            // Die App wurde verlassen oder der Modus gewechselt; das nächste Einlesen macht weiter.
         } catch {
+            eingelesen.insert(modus)
             print("\(modus.bezeichnung) konnten nicht eingelesen werden: \(error)")
+        }
+    }
+
+    private func zeige(_ neu: [Buch]) {
+        if neu != buecher { buecher = neu }
+        // Nach einem Neustart zeigt der Mini-Player das zuletzt gehörte Buch.
+        if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
+            steuerung.zuletztGespielt(steuerung.daten.korrigiert(weiter))
         }
     }
 }

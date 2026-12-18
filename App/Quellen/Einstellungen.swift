@@ -267,7 +267,7 @@ struct Einstellungen: View {
         }
     }
 
-    /// Liest `Musik/` frisch ein, damit der Import auch aus dem Modus Hörbücher die ganze Musik kennt.
+    /// Gleicht `Musik/` ab, damit der Import auch aus dem Modus Hörbücher die ganze Musik kennt.
     private func importieren(_ auswahl: Result<URL, Error>) async {
         fehler = nil
         importiert = nil
@@ -277,7 +277,10 @@ struct Einstellungen: View {
         }
         let musik: Musikbibliothek
         do {
-            musik = try await Bibliothek.musik(in: Quellordner.url(für: .musik, in: .documentsDirectory))
+            musik = try await Bibliothek.musik(
+                in: Quellordner.url(für: .musik, in: .documentsDirectory),
+                stand: Einlesestand(für: .musik, in: .applicationSupportDirectory)
+            ).inhalt
         } catch {
             fehler = "Die Musikbibliothek konnte nicht gelesen werden: \(error.localizedDescription)"
             return

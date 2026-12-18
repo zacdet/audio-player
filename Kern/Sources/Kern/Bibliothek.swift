@@ -11,15 +11,42 @@ public enum Bibliothek {
         "mp3", "m4a", "m4b", "aac", "mp4", "flac", "wav", "aif", "aiff", "aifc", "caf",
     ]
 
-    /// Jede Audiodatei unter `ordner` (auch in Unterordnern) als Buch, nach Name sortiert.
+    /// Jede Audiodatei unter `ordner` (auch in Unterordnern) als Buch, nach Name sortiert. Liest alles
+    /// aus den Dateien, ohne Einlesestand.
     public static func buecher(in ordner: URL) async throws -> [Buch] {
-        let wurzel = ordner.standardizedFileURL.resolvingSymlinksInPath()
-        var buecher: [Buch] = []
-        for datei in audiodateien(in: wurzel) {
-            let pfad = relativerPfad(von: datei, unter: wurzel)
-            buecher.append(await buch(aus: datei, pfad: pfad))
+        try await buecher(in: ordner, stand: nil, allesNeu: true).inhalt
+    }
+
+    /// Wie `buecher(in:)`, aber mit Einlesestand: Geöffnet werden nur neue und geänderte Dateien, der
+    /// Rest kommt aus `stand`. `allesNeu` liest trotzdem jede Datei und erneuert den Stand.
+    public static func buecher(in ordner: URL, stand: Einlesestand, allesNeu: Bool = false) async throws -> Abgleich<[Buch]> {
+        try await buecher(in: ordner, stand: Optional(stand), allesNeu: allesNeu)
+    }
+
+    /// Die Bücher aus dem Einlesestand, ohne eine Datei anzufassen; nil ohne brauchbaren Stand. Was
+    /// seither dazukam oder verschwand, zeigt erst `buecher(in:stand:)`.
+    public static func gemerkteBuecher(in ordner: URL, stand: Einlesestand) async -> [Buch]? {
+        let gemerkt: [(fund: Fund, angaben: Buchangaben)]? = gemerkt(in: wurzel(ordner), stand: stand)
+        return gemerkt.map { nachName($0.map { $0.angaben.buch(url: $0.fund.url, pfad: $0.fund.pfad) }) }
+    }
+
+    private static func buecher(in ordner: URL, stand: Einlesestand?, allesNeu: Bool) async throws -> Abgleich<[Buch]> {
+        let abgleich = try await abgleichen(wurzel: wurzel(ordner), stand: stand, allesNeu: allesNeu) { fund in
+            let gelesen = await buch(aus: fund.url, pfad: fund.pfad)
+            return (Buchangaben(gelesen.buch), gelesen.merken)
         }
-        return buecher.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return Abgleich(
+            inhalt: nachName(abgleich.inhalt.map { $0.angaben.buch(url: $0.fund.url, pfad: $0.fund.pfad) }),
+            gelesen: abgleich.gelesen, entfernt: abgleich.entfernt
+        )
+    }
+
+    private static func nachName(_ buecher: [Buch]) -> [Buch] {
+        buecher.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static func wurzel(_ ordner: URL) -> URL {
+        ordner.standardizedFileURL.resolvingSymlinksInPath()
     }
 
     /// Das eingebettete Cover eines Buchs, falls vorhanden.
@@ -31,18 +58,38 @@ public enum Bibliothek {
 
     // MARK: - Einlesen
 
-    static func audiodateien(in ordner: URL) -> [URL] {
+    /// Die Audiodateien unter `wurzel`, nach relativem Pfad geordnet, mit Größe und Änderungsdatum.
+    static func funde(in wurzel: URL) -> [Fund] {
+        let schluessel: Set<URLResourceKey> = [.isRegularFileKey, .contentTypeKey, .fileSizeKey, .contentModificationDateKey]
         guard let aufzaehlung = FileManager.default.enumerator(
-            at: ordner,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentTypeKey],
+            at: wurzel,
+            includingPropertiesForKeys: Array(schluessel),
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
-        return aufzaehlung.compactMap { $0 as? URL }.filter { url in
-            let werte = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentTypeKey])
-            guard werte?.isRegularFile == true else { return false }
+        var funde: [Fund] = []
+        // Die Aufzählung nennt alles unter demselben Anfang; ihn einmal bestimmen, statt je Datei
+        // den ganzen Pfad aufzulösen (bei tausend Dateien der größte Teil der Zeit).
+        var anfang: String?
+        for case let url as URL in aufzaehlung {
+            let werte = try? url.resourceValues(forKeys: schluessel)
+            guard werte?.isRegularFile == true else { continue }
             let typ = werte?.contentType ?? UTType(filenameExtension: url.pathExtension)
-            return typ?.conforms(to: .audio) == true
+            guard typ?.conforms(to: .audio) == true else { continue }
+            var stempel: Dateistempel?
+            if let groesse = werte?.fileSize, let geaendert = werte?.contentModificationDate {
+                stempel = Dateistempel(groesse: groesse, geaendert: geaendert)
+            }
+            // Der Ort aus Quellordner und relativem Pfad, damit er genauso lautet wie aus dem
+            // Einlesestand (die Aufzählung nennt etwa `/private/var/…`, der Quellordner `/var/…`).
+            let voll = url.path
+            if anfang.map(voll.hasPrefix) != true {
+                let relativ = relativerPfad(von: url, unter: wurzel)
+                anfang = voll.hasSuffix("/" + relativ) ? String(voll.dropLast(relativ.count)) : nil
+            }
+            let pfad = anfang.map { String(voll.dropFirst($0.count)) } ?? relativerPfad(von: url, unter: wurzel)
+            funde.append(Fund(url: wurzel.appending(path: pfad, directoryHint: .notDirectory), pfad: pfad, stempel: stempel))
         }
+        return funde.sorted { $0.pfad < $1.pfad }
     }
 
     static func relativerPfad(von datei: URL, unter wurzel: URL) -> String {
@@ -51,7 +98,9 @@ public enum Bibliothek {
         return voll.hasPrefix(basis) ? String(voll.dropFirst(basis.count)) : datei.lastPathComponent
     }
 
-    private static func buch(aus datei: URL, pfad: String) async -> Buch {
+    /// `merken` ist falsch, wenn sich die Datei gerade nicht lesen ließ, obwohl ihr Format abspielbar
+    /// wäre, oder das Einlesen abgebrochen wurde: Beim nächsten Mal wird sie wieder versucht.
+    private static func buch(aus datei: URL, pfad: String) async -> (buch: Buch, merken: Bool) {
         let dateiname = datei.deletingPathExtension().lastPathComponent
         let ausDateiname = Buchname.ausDateiname(dateiname)
         let nichtAbspielbar = Buch(
@@ -59,11 +108,11 @@ public enum Bibliothek {
             fruehererOriginalname: Buchname.ohneYouTubeID(dateiname), autor: ausDateiname.autor, dauer: 0,
             abspielbar: false
         )
-        guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else { return nichtAbspielbar }
+        guard abspielbareEndungen.contains(datei.pathExtension.lowercased()) else { return (nichtAbspielbar, true) }
 
         let asset = AVURLAsset(url: datei)
         guard let dauer = try? await asset.load(.duration).seconds, dauer.isFinite, dauer > 0 else {
-            return nichtAbspielbar
+            return (nichtAbspielbar, false)
         }
         let metadaten = (try? await asset.load(.commonMetadata)) ?? []
         let album = await text(.commonIdentifierAlbumName, in: metadaten)
@@ -80,7 +129,7 @@ public enum Bibliothek {
         } ?? false
         let name = album ?? (titelIstAutor ? nil : titel) ?? ausDateiname.titel
 
-        return Buch(
+        let buch = Buch(
             url: datei,
             pfad: pfad,
             originalname: name,
@@ -94,6 +143,7 @@ public enum Bibliothek {
             serieAusTag: await freiform("SERIES", in: alleMetadaten),
             teilAusTag: await freiform("PART", in: alleMetadaten)
         )
+        return (buch, !Task.isCancelled)
     }
 
     /// iTunes-Atom `©nrt`, sonst Vorbis-Kommentar oder Freiform-Tag `NARRATOR`.
@@ -153,6 +203,42 @@ public enum Bibliothek {
             ergebnis.append(Kapitel(name: titel, beginn: beginn, ende: ende))
         }
         return ergebnis
+    }
+}
+
+/// Was aus der Datei eines Buchs gelesen wird: alles außer Ort und Korrektur. So steht es im Einlesestand.
+/// Ändert sich hier oder in `Bibliothek.buch(aus:pfad:)` etwas: `Einlesestand.version` hochzählen.
+struct Buchangaben: Codable, Hashable, Sendable {
+    let originalname: String
+    let fruehererOriginalname: String?
+    let autor: String?
+    let sprecher: String?
+    let dauer: TimeInterval
+    let hatCover: Bool
+    let abspielbar: Bool
+    let kapitel: [Kapitel]
+    let serieAusTag: String?
+    let teilAusTag: String?
+
+    init(_ buch: Buch) {
+        originalname = buch.originalname
+        fruehererOriginalname = buch.fruehererOriginalname
+        autor = buch.originalautor
+        sprecher = buch.sprecher
+        dauer = buch.dauer
+        hatCover = buch.hatCover
+        abspielbar = buch.abspielbar
+        kapitel = buch.kapitel
+        serieAusTag = buch.serieAusTag
+        teilAusTag = buch.teilAusTag
+    }
+
+    func buch(url: URL, pfad: String) -> Buch {
+        Buch(
+            url: url, pfad: pfad, originalname: originalname, fruehererOriginalname: fruehererOriginalname,
+            autor: autor, sprecher: sprecher, dauer: dauer, hatCover: hatCover, abspielbar: abspielbar,
+            kapitel: kapitel, serieAusTag: serieAusTag, teilAusTag: teilAusTag
+        )
     }
 }
 
