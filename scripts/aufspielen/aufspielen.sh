@@ -22,6 +22,8 @@ REPO="${AUFSPIELEN_REPO:-$HOME/Library/Application Support/lauscher/repo}"
 # wenn es nur bekannt, aber offline ist; entscheidend ist der Tunnel.
 erreichbar() {
   local json
+  # Der Tunnel entsteht erst auf Anfrage: einmal anklopfen (bis 60 s), dann den Zustand lesen.
+  timeout 60 xcrun devicectl device info apps --device "$GERAET" >/dev/null 2>&1 || true
   json="$(mktemp)"
   xcrun devicectl list devices --json-output "$json" >/dev/null 2>&1 || { rm -f "$json"; return 1; }
   python3 -I - "$json" "$GERAET" <<'PY'
