@@ -14,6 +14,9 @@ struct Hauptansicht: View {
 
     @State private var buecher: [Buch] = []
     @State private var musik: Musikbibliothek = .leer
+    /// Modi, deren Bibliothek schon einmal da war (aus dem Einlesestand oder eingelesen). Bis dahin
+    /// dreht sich ein Rad, statt dass „Noch nichts da“ aufblitzt.
+    @State private var eingelesen: Set<Modus> = []
     @State private var playerOffen = false
     /// Das Suchfeld ist aktiv; dann zeigt die Startansicht die Treffer statt der Liste.
     @State private var sucht = false
@@ -176,6 +179,10 @@ struct Hauptansicht: View {
                 suchbegriff: suchbegriff, modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
                 abspielenBuch: buchAbspielen, abspielenTitel: titelAbspielen, zufaellig: zufaelligAbspielen
             )
+        } else if !eingelesen.contains(modus) {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("\(modus.bezeichnung) werden eingelesen")
         } else {
             switch modus {
             case .hoerbuecher:
@@ -301,24 +308,28 @@ struct Hauptansicht: View {
             case .hoerbuecher:
                 if buecher.isEmpty, let gemerkt = await Bibliothek.gemerkteBuecher(in: ordner, stand: stand) {
                     zeige(gemerkt)
+                    eingelesen.insert(modus)
                 }
                 zeige(try await Bibliothek.buecher(in: ordner, stand: stand, allesNeu: allesNeu).inhalt)
             case .musik:
                 if musik.titel.isEmpty, let gemerkt = await Bibliothek.gemerkteMusik(in: ordner, stand: stand) {
                     musik = gemerkt
+                    eingelesen.insert(modus)
                 }
-                let eingelesen = try await Bibliothek.musik(in: ordner, stand: stand, allesNeu: allesNeu).inhalt
-                if eingelesen != musik { musik = eingelesen }
+                let abgeglichen = try await Bibliothek.musik(in: ordner, stand: stand, allesNeu: allesNeu).inhalt
+                if abgeglichen != musik { musik = abgeglichen }
             }
+            eingelesen.insert(modus)
         } catch is CancellationError {
             // Die App wurde verlassen oder der Modus gewechselt; das nächste Einlesen macht weiter.
         } catch {
+            eingelesen.insert(modus)
             print("\(modus.bezeichnung) konnten nicht eingelesen werden: \(error)")
         }
     }
 
-    private func zeige(_ eingelesen: [Buch]) {
-        if eingelesen != buecher { buecher = eingelesen }
+    private func zeige(_ neu: [Buch]) {
+        if neu != buecher { buecher = neu }
         // Nach einem Neustart zeigt der Mini-Player das zuletzt gehörte Buch.
         if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
             steuerung.zuletztGespielt(steuerung.daten.korrigiert(weiter))
