@@ -282,21 +282,38 @@ struct EinlesestandTests {
 
     // MARK: - Abbruch
 
-    @Test("Ein abgebrochenes Einlesen merkt sich nichts Falsches")
-    func abbruchVerdirbtDenStandNicht() async throws {
+    @Test("Ein abgebrochenes Einlesen merkt sich nichts Falsches", arguments: [0, 2, 5, 10, 20, 40, 80])
+    func abbruchVerdirbtDenStandNicht(nachMillisekunden: Int) async throws {
         let ablage = try Ablage()
         defer { ablage.wegraeumen() }
         let voll = try await Bibliothek.musik(in: ablage.musik)
         let musik = ablage.musik, stand = ablage.stand(.musik)
 
+        // Je nach Wartezeit trifft der Abbruch vor, mitten in oder nach dem Lesen.
         let aufgabe = Task { try await Bibliothek.musik(in: musik, stand: stand) }
+        try await Task.sleep(for: .milliseconds(nachMillisekunden))
         aufgabe.cancel()
-        await #expect(throws: CancellationError.self) { try await aufgabe.value }
+        if let ergebnis = try? await aufgabe.value {
+            #expect(ergebnis.inhalt == voll)
+        }
 
         // Was der Abbruch vom Stand übrig ließ, ist richtig oder fehlt; der Rest wird nachgelesen.
         if let gemerkt = await Bibliothek.gemerkteMusik(in: musik, stand: stand) {
             #expect(gemerkt.titel.allSatisfy { voll.titel.contains($0) })
         }
         #expect(try await Bibliothek.musik(in: musik, stand: stand).inhalt == voll)
+    }
+
+    @Test("Vor dem Lesen abgebrochen: Der Aufruf wirft, statt Unvollständiges zu liefern")
+    func abbruchWirft() async throws {
+        let ablage = try Ablage()
+        defer { ablage.wegraeumen() }
+        let musik = ablage.musik, stand = ablage.stand(.musik)
+
+        let aufgabe = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await Bibliothek.musik(in: musik, stand: stand)
+        }
+        await #expect(throws: CancellationError.self) { try await aufgabe.value }
     }
 }
