@@ -18,6 +18,25 @@ PROFILE="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 # Eigener Klon außerhalb von ~/Documents: Dort darf ein launchd-Job nicht lesen (Datenschutz von macOS).
 REPO="${AUFSPIELEN_REPO:-$HOME/Library/Application Support/lauscher/repo}"
 
+# Ob das iPhone jetzt verbunden ist (per WLAN oder Kabel). `devicectl device info` gelingt auch,
+# wenn es nur bekannt, aber offline ist; entscheidend ist der Tunnel.
+erreichbar() {
+  local json
+  json="$(mktemp)"
+  xcrun devicectl list devices --json-output "$json" >/dev/null 2>&1 || { rm -f "$json"; return 1; }
+  python3 -I - "$json" "$GERAET" <<'PY'
+import json, sys
+daten = json.load(open(sys.argv[1]))
+for geraet in daten.get("result", {}).get("devices", []):
+    if geraet.get("hardwareProperties", {}).get("udid") == sys.argv[2]:
+        sys.exit(0 if geraet.get("connectionProperties", {}).get("tunnelState") == "connected" else 1)
+sys.exit(1)
+PY
+  local ergebnis=$?
+  rm -f "$json"
+  return $ergebnis
+}
+
 melden() { # <text>: Mitteilung auf dem Mac
   osascript -e "display notification \"$1\" with title \"Lauscher aufspielen\"" >/dev/null 2>&1 || true
 }
@@ -40,7 +59,7 @@ profile_der_app() {
 if [[ "${1:-}" == "--pruefen" ]]; then
   git -C "$REPO" rev-parse --short HEAD
   git -C "$REPO" fetch -q origin main && echo "GitHub erreichbar."
-  xcrun devicectl device info details --device "$GERAET" >/dev/null 2>&1 && echo "iPhone erreichbar." || echo "iPhone nicht erreichbar."
+  erreichbar && echo "iPhone erreichbar." || echo "iPhone nicht erreichbar."
   exit 0
 fi
 
@@ -55,8 +74,8 @@ if [[ "${1:-}" != "--jetzt" ]]; then
 fi
 
 # Ohne Verbindung zum iPhone kein Bau; morgen wieder versuchen.
-if ! xcrun devicectl device info details --device "$GERAET" >/dev/null 2>&1; then
-  echo "iPhone nicht erreichbar (nicht im selben WLAN?)."
+if ! erreichbar; then
+  echo "iPhone nicht erreichbar (gesperrt, im Ruhezustand oder nicht im selben WLAN?)."
   melden "iPhone nicht erreichbar, nächster Versuch morgen"
   exit 0
 fi
