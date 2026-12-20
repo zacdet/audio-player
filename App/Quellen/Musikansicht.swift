@@ -60,7 +60,9 @@ struct Musikansicht: View {
                             switch auswahl {
                             case .alben, .singles:
                                 let teile = steuerung.daten.getrennt(musik.alben, nachJahr: false)
-                                let alben = sortierung.sortiert(auswahl == .alben ? teile.alben : teile.singles)
+                                let alben = sortierung.sortiert(auswahl == .alben ? teile.alben : teile.singles) {
+                                    steuerung.daten.sterne(von: $0)
+                                }
                                 if alben.isEmpty {
                                     Text(auswahl == .alben ? "Keine Alben." : "Keine Singles.")
                                         .foregroundStyle(.secondary)
@@ -208,7 +210,7 @@ enum Albumunterzeile {
     }
 }
 
-/// Sortiert Alben und Singles: A–Z, Interpret oder Jahr; die Wahl hat ein Häkchen.
+/// Sortiert Alben und Singles: A–Z, Interpret, Jahr oder Sterne; die Wahl hat ein Häkchen.
 private struct Albensortierknopf: View {
     @Binding var sortierung: Albensortierung
 

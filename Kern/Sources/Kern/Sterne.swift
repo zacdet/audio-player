@@ -28,6 +28,17 @@ public struct Sterne: Sendable, Hashable, Comparable {
 
     public static func < (links: Sterne, rechts: Sterne) -> Bool { links.halbe < rechts.halbe }
 
+    /// Für Sortierungen nach Sternen: ob `links` vor `rechts` kommt (mehr Sterne zuerst, ohne Sterne
+    /// ans Ende); nil, wenn die Sterne nicht entscheiden.
+    static func vorher(_ links: Sterne?, _ rechts: Sterne?) -> Bool? {
+        switch (links, rechts) {
+        case let (l?, r?) where l != r: l > r
+        case (.some, nil): true
+        case (nil, .some): false
+        default: nil
+        }
+    }
+
     /// Wertung nach einem Tipp auf Stern `stern` (1…5): linke Hälfte gibt einen halben, rechte einen
     /// ganzen. Ein Tipp auf den Wert, der schon gilt, löscht die Wertung.
     public static func nachTipp(stern: Int, rechteHaelfte: Bool, bisher: Sterne?) -> Sterne? {

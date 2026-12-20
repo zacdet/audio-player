@@ -42,7 +42,7 @@ struct Hoerbuchliste: View {
                 switch auswahl {
                 case .buecher:
                     Section {
-                        ForEach(Bibliothek.eintraege(aus: buecher, sortiert: sortierung)) { eintrag in
+                        ForEach(Bibliothek.eintraege(aus: buecher, sortiert: sortierung) { steuerung.daten.sterne(von: $0) }) { eintrag in
                             Hoerbucheintragszeile(eintrag: eintrag, steuerung: steuerung, abspielen: abspielen)
                         }
                     } header: {
@@ -245,23 +245,30 @@ private struct Autorenansicht: View {
     }
 }
 
-/// Schaltet die Hörbuchliste zwischen „nach Titel“ und „nach Autor“ um; zeigt die aktuelle Wahl.
+/// Sortiert die Hörbuchliste nach Titel, Autor oder Sternen; zeigt die aktuelle Wahl, die Wahl im
+/// Menü hat ein Häkchen.
 private struct Sortierknopf: View {
     @Binding var sortierung: Hoerbuchsortierung
 
     var body: some View {
-        Button {
-            sortierung = sortierung == .titel ? .autor : .titel
+        Menu {
+            Picker("Sortieren", selection: $sortierung) {
+                ForEach(Hoerbuchsortierung.allCases, id: \.self) { wahl in
+                    Text(wahl.bezeichnung).tag(wahl)
+                }
+            }
         } label: {
-            Label(sortierung == .titel ? "Titel" : "Autor", systemImage: "arrow.up.arrow.down")
+            Label(sortierung.bezeichnung, systemImage: "arrow.up.arrow.down")
                 .font(.caption.weight(.semibold))
                 .textCase(nil)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
+        // Im Kopf einer Liste nimmt ein Menü sonst keine Tipps an.
+        .menuStyle(.button)
         .buttonStyle(.borderless)
-        .accessibilityLabel(sortierung == .titel ? "Sortiert nach Titel" : "Sortiert nach Autor")
-        .accessibilityHint("Wechselt die Sortierung")
+        .accessibilityLabel("Sortieren")
+        .accessibilityValue(sortierung.bezeichnung)
     }
 }
 

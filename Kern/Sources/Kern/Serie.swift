@@ -88,11 +88,24 @@ extension Bibliothek {
 
     /// Was die Hörbuchliste zeigt: jede Serie mit mehr als einem Band einmal und jedes übrige Buch
     /// einzeln, auch den einzigen Band einer Serie (etwa ein Autorenordner mit einem Buch).
-    public static func eintraege(aus buecher: [Buch], sortiert: Hoerbuchsortierung = .titel) -> [Hoerbucheintrag] {
+    /// `sterne` braucht nur die Sortierung nach Sternen; eine Serie zählt mit ihrem besten Band.
+    public static func eintraege(
+        aus buecher: [Buch], sortiert: Hoerbuchsortierung = .titel, sterne: (Buch) -> Sterne? = { _ in nil }
+    ) -> [Hoerbucheintrag] {
         let eintraege = serien(aus: buecher).flatMap { serie in
             serie.buecher.count > 1 ? [Hoerbucheintrag.serie(serie)] : serie.buecher.map(Hoerbucheintrag.buch)
         } + buecher.filter { $0.serienname == nil }.map(Hoerbucheintrag.buch)
+        func wertung(_ eintrag: Hoerbucheintrag) -> Sterne? {
+            switch eintrag {
+            case let .buch(buch): sterne(buch)
+            case let .serie(serie): serie.buecher.compactMap(sterne).max()
+            }
+        }
+        let wertungen = sortiert == .sterne ? Dictionary(uniqueKeysWithValues: eintraege.map { ($0.id, wertung($0)) }) : [:]
         return eintraege.sorted { links, rechts in
+            if sortiert == .sterne, let vorher = Sterne.vorher(wertungen[links.id] ?? nil, wertungen[rechts.id] ?? nil) {
+                return vorher
+            }
             if sortiert == .autor {
                 switch (links.autor, rechts.autor) {
                 case let (l?, r?) where l.localizedStandardCompare(r) != .orderedSame:
@@ -156,7 +169,17 @@ extension Bibliothek {
     }
 }
 
-/// Wie die Hörbuchliste sortiert ist: nach Titel (Name des Buchs oder der Serie) oder nach Autor.
+/// Wie die Hörbuchliste sortiert ist: nach Titel (Name des Buchs oder der Serie), nach Autor oder
+/// nach Sternen (beste zuerst).
 public enum Hoerbuchsortierung: String, CaseIterable, Sendable {
-    case titel, autor
+    case titel, autor, sterne
+
+    /// Wie die Wahl im Menü und am Knopf heißt.
+    public var bezeichnung: String {
+        switch self {
+        case .titel: "Titel"
+        case .autor: "Autor"
+        case .sterne: "Sterne"
+        }
+    }
 }

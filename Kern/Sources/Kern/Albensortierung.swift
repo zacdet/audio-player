@@ -10,6 +10,8 @@ public enum Albensortierung: String, CaseIterable, Sendable {
     case jahrAufsteigend
     /// Neueste zuerst; ohne Jahr am Ende, nach Name.
     case jahrAbsteigend
+    /// Meiste Sterne zuerst; ohne Sterne am Ende, nach Name.
+    case sterne
 
     /// Wie die Wahl im Menü heißt.
     public var bezeichnung: String {
@@ -18,14 +20,19 @@ public enum Albensortierung: String, CaseIterable, Sendable {
         case .interpret: "Interpret"
         case .jahrAufsteigend: "Jahr, älteste zuerst"
         case .jahrAbsteigend: "Jahr, neueste zuerst"
+        case .sterne: "Sterne"
         }
     }
 
-    public func sortiert(_ alben: [Album]) -> [Album] {
-        alben.sorted { links, rechts in
+    /// `sterne` braucht nur die Sortierung nach Sternen.
+    public func sortiert(_ alben: [Album], sterne: (Album) -> Sterne? = { _ in nil }) -> [Album] {
+        let wertungen = self == .sterne ? Dictionary(alben.map { ($0.id, sterne($0)) }, uniquingKeysWith: { erste, _ in erste }) : [:]
+        return alben.sorted { links, rechts in
             switch self {
             case .name:
                 break
+            case .sterne:
+                if let vorher = Sterne.vorher(wertungen[links.id] ?? nil, wertungen[rechts.id] ?? nil) { return vorher }
             case .interpret:
                 let vergleich = links.kuenstler.localizedStandardCompare(rechts.kuenstler)
                 if vergleich != .orderedSame { return vergleich == .orderedAscending }
