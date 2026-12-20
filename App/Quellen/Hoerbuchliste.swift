@@ -417,6 +417,7 @@ struct Buchzeile: View {
 
     private var unterzeile: String {
         guard buch.abspielbar else { return "Nicht abspielbar" }
-        return [buch.autor, Zeitangabe.dauer(buch.dauer)].compactMap(\.self).joined(separator: " · ")
+        return [buch.autor, Zeitangabe.dauer(buch.dauer), steuerung.daten.sterne(von: buch)?.kurz]
+            .compactMap(\.self).joined(separator: " · ")
     }
 }

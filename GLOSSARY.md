@@ -76,6 +76,10 @@ _Avoid_: Song, Track
 Die Titel mit gleichem Album-Tag und gleichem Albumkünstler, geordnet nach CD- und Titelnummer. Ohne Album-Tag gilt der Ordner, in dem die Datei liegt. Sein **Erscheinungsjahr** ist das früheste Jahr aus dem Datums-Tag seiner Titel; ohne Tag hat es keins.
 _Avoid_: Platte, Release
 
+**Sterne**:
+Deine Wertung eines Albums oder Hörbuchs, 0,5 bis 5 in halben Schritten; ohne Wertung keine Sterne. Ein Album behält sie über Albumkünstler und Namen, ein Buch über die Buchkennung. Nicht dasselbe wie die **Bewertung** eines Titels.
+_Avoid_: Rating, Note
+
 **Single**:
 Ein Album, das unter „Singles“ statt „Alben“ steht: wenn der MusicBrainz-Typ oder der Albumname es sagt („… - Single“), sonst wenn alle Titel derselbe Song sind (ohne Zusätze in Klammern, nach „ - “ oder „feat.“), etwa ein Titel oder mehrere Versionen. Deine Wahl im Album-Menü geht vor.
 _Avoid_: Einzeltitel
