@@ -19,6 +19,7 @@
 		73BE96FC9D413F115FC9752D /* HoerbuchPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24E90E2F72F78661D46DDCC /* HoerbuchPlayer.swift */; };
 		85D73A7B3074095DE05B37E4 /* Sperrbildschirm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE49F06F1769D5F0C5FECA3 /* Sperrbildschirm.swift */; };
 		90962902FAB07874580E2D94 /* Importabfrage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED33D8608D12C79A03C9155 /* Importabfrage.swift */; };
+		97993BC69C35ECC41B175A90 /* Sterneleiste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D42257CC29548C6FAA05EE6 /* Sterneleiste.swift */; };
 		9CB98ADC68B3F3265EC08D15 /* Musikansicht.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39517866574A149B70934BFF /* Musikansicht.swift */; };
 		A28BA27A99B7C88AD1EC2459 /* Zeitangabe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E0AF815845751F7FB6E8BB /* Zeitangabe.swift */; };
 		AB30ED62F4D2265A2633E195 /* Buchbalken.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDAFDD7FE53FE1B343DEB282 /* Buchbalken.swift */; };
@@ -39,6 +40,7 @@
 /* Begin PBXFileReference section */
 		010776FFFCEF5CE8F43F586C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		069EEF7F947797211EC11A8A /* Kapitelliste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kapitelliste.swift; sourceTree = "<group>"; };
+		0D42257CC29548C6FAA05EE6 /* Sterneleiste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sterneleiste.swift; sourceTree = "<group>"; };
 		11E0AF815845751F7FB6E8BB /* Zeitangabe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Zeitangabe.swift; sourceTree = "<group>"; };
 		1F0B02150B037A4788B1C9FA /* EigenePlaylists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EigenePlaylists.swift; sourceTree = "<group>"; };
 		29824883661825F4838F5FA7 /* Kern */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Kern; path = Kern; sourceTree = SOURCE_ROOT; };
@@ -121,6 +123,7 @@
 				A86F05979C9FA69B1EC8AFD7 /* MusikPlayer.swift */,
 				7C8A9A80B133E17CE06E7AE6 /* Playlists.swift */,
 				2BE49F06F1769D5F0C5FECA3 /* Sperrbildschirm.swift */,
+				0D42257CC29548C6FAA05EE6 /* Sterneleiste.swift */,
 				CC2352BA5D9C20E4107DBE30 /* Suchansicht.swift */,
 				B9BCF165D73BC72920CAF723 /* TempoFenster.swift */,
 				11E0AF815845751F7FB6E8BB /* Zeitangabe.swift */,
@@ -247,6 +250,7 @@
 				9CB98ADC68B3F3265EC08D15 /* Musikansicht.swift in Sources */,
 				CDCD5F3B251D9D0A37155312 /* Playlists.swift in Sources */,
 				85D73A7B3074095DE05B37E4 /* Sperrbildschirm.swift in Sources */,
+				97993BC69C35ECC41B175A90 /* Sterneleiste.swift in Sources */,
 				5E65EE6BF08677EA9AB696CB /* Suchansicht.swift in Sources */,
 				E28823904B8E0C883D7FF02F /* TempoFenster.swift in Sources */,
 				A28BA27A99B7C88AD1EC2459 /* Zeitangabe.swift in Sources */,

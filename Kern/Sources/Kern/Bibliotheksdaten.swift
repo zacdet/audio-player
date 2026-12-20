@@ -15,10 +15,13 @@ public struct Buchdaten: Sendable, Hashable {
     public var status: Buchstatus?
     /// Was du in der App am Buch korrigiert hast.
     public var korrektur: Buchkorrektur
+    /// Deine Sterne in halben Schritten (1…10); nil ohne Wertung.
+    public var halbeSterne: Int?
 
     public init(
         kennung: Buchkennung, position: TimeInterval = 0, tempo: Double = 1, zuletztGehoert: Date? = nil,
-        lesezeichen: [Lesezeichen] = [], status: Buchstatus? = nil, korrektur: Buchkorrektur = .keine
+        lesezeichen: [Lesezeichen] = [], status: Buchstatus? = nil, korrektur: Buchkorrektur = .keine,
+        halbeSterne: Int? = nil
     ) {
         self.kennung = kennung
         self.position = position
@@ -27,6 +30,7 @@ public struct Buchdaten: Sendable, Hashable {
         self.lesezeichen = lesezeichen
         self.status = status
         self.korrektur = korrektur
+        self.halbeSterne = halbeSterne
     }
 }
 
@@ -61,6 +65,10 @@ public protocol BuchdatenSpeicher: AnyObject {
     func albumarten() -> [String: Albumart]
     /// Merkt die Wahl für das Album; nil vergisst sie.
     func speichere(albumart: Albumart?, fuer albumID: String)
+    /// Deine Sterne je `Album.id`, in halben Schritten.
+    func albumsterne() -> [String: Int]
+    /// Merkt die Sterne für das Album; nil vergisst sie.
+    func speichere(albumsterne: Int?, fuer albumID: String)
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
@@ -161,6 +169,27 @@ public final class Bibliotheksdaten {
     func merke(albumart: Albumart?, fuer albumID: String) {
         guard speicher.albumarten()[albumID] != albumart else { return }
         speicher.speichere(albumart: albumart, fuer: albumID)
+        stand += 1
+    }
+
+    // MARK: - Sterne
+
+    func buchsterne(_ buch: Buch) -> Int? {
+        eintrag(für: buch)?.halbeSterne
+    }
+
+    func merke(buchsterne: Int?, von buch: Buch) {
+        aendere(buch) { $0.halbeSterne = buchsterne }
+    }
+
+    func gemerkteAlbumsterne(_ albumID: String) -> Int? {
+        _ = stand
+        return speicher.albumsterne()[albumID]
+    }
+
+    func merke(albumsterne: Int?, fuer albumID: String) {
+        guard speicher.albumsterne()[albumID] != albumsterne else { return }
+        speicher.speichere(albumsterne: albumsterne, fuer: albumID)
         stand += 1
     }
 
@@ -585,6 +614,9 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     public init() {}
 
     public func albumarten() -> [String: Albumart] { gemerkteAlbumarten }
+    private var gemerkteAlbumsterne: [String: Int] = [:]
+    public func albumsterne() -> [String: Int] { gemerkteAlbumsterne }
+    public func speichere(albumsterne: Int?, fuer albumID: String) { gemerkteAlbumsterne[albumID] = albumsterne }
     public func speichere(albumart: Albumart?, fuer albumID: String) { gemerkteAlbumarten[albumID] = albumart }
 
     public func letzterModus() -> Modus? { modus }

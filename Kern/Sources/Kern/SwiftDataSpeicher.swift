@@ -10,6 +10,8 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     private var titelzwischenspeicher: [Titeldaten]?
     /// Liest jede Albenliste; daher einmal geholt und erst nach dem Speichern neu.
     private var albumartzwischenspeicher: [String: Albumart]?
+    /// Liest jede Albenansicht; daher einmal geholt und erst nach dem Speichern neu.
+    private var albumsternezwischenspeicher: [String: Int]?
 
     /// `ablage`: Datei der Datenbank; ohne Angabe der Standardort der App.
     public init(ablage: URL? = nil) throws {
@@ -17,7 +19,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         let container = try ModelContainer(
             for: GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, GespeicherteEinstellungen.self,
             GespeicherteTiteldaten.self, GespeichertePlaylist.self, GespeicherterPlaylisteintrag.self,
-            GespeicherteAlbumart.self,
+            GespeicherteAlbumart.self, GespeicherteAlbumsterne.self,
             configurations: konfiguration)
         kontext = ModelContext(container)
     }
@@ -168,6 +170,33 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         sichern("Albumart")
     }
 
+    public func albumsterne() -> [String: Int] {
+        if let albumsternezwischenspeicher { return albumsternezwischenspeicher }
+        let alle = Dictionary(
+            albumsterneeintraege().map { ($0.albumID, $0.halbeSterne) }, uniquingKeysWith: { erste, _ in erste }
+        )
+        albumsternezwischenspeicher = alle
+        return alle
+    }
+
+    public func speichere(albumsterne: Int?, fuer albumID: String) {
+        for eintrag in albumsterneeintraege() where eintrag.albumID == albumID {
+            kontext.delete(eintrag)
+        }
+        if let albumsterne {
+            let neu = GespeicherteAlbumsterne()
+            neu.albumID = albumID
+            neu.halbeSterne = albumsterne
+            kontext.insert(neu)
+        }
+        albumsternezwischenspeicher = nil
+        sichern("Albumsterne")
+    }
+
+    private func albumsterneeintraege() -> [GespeicherteAlbumsterne] {
+        (try? kontext.fetch(FetchDescriptor<GespeicherteAlbumsterne>())) ?? []
+    }
+
     private func albumarteintraege() -> [GespeicherteAlbumart] {
         (try? kontext.fetch(FetchDescriptor<GespeicherteAlbumart>())) ?? []
     }
@@ -248,6 +277,8 @@ final class GespeicherteBuchdaten {
     var ohneSerie: Bool = false
     /// Korrektur der Stelle in der Serie.
     var korrigierterTeil: Double?
+    /// Deine Sterne in halben Schritten; nil ohne Wertung.
+    var halbeSterne: Int?
     /// Optional und ohne Eindeutigkeit, wie CloudKit es verlangt.
     @Relationship(deleteRule: .cascade, inverse: \GespeichertesLesezeichen.buch)
     var lesezeichen: [GespeichertesLesezeichen]? = []
@@ -264,7 +295,8 @@ final class GespeicherteBuchdaten {
                 autor: korrigierterAutor,
                 serie: ohneSerie ? .keine : korrigierteSerie.map(Serienzuordnung.serie),
                 teil: korrigierterTeil
-            )
+            ),
+            halbeSterne: halbeSterne
         )
     }
 
@@ -289,6 +321,7 @@ final class GespeicherteBuchdaten {
             ohneSerie = false
         }
         korrigierterTeil = daten.korrektur.teil
+        halbeSterne = daten.halbeSterne
     }
 }
 
@@ -429,6 +462,17 @@ final class GespeicherteAlbumart {
     var albumID: String = ""
     /// `Albumart.rawValue`.
     var art: String = ""
+
+    init() {}
+}
+
+/// Deine Sterne für ein Album.
+@Model
+final class GespeicherteAlbumsterne {
+    /// `Album.id`: normalisierter Albumkünstler und Albumname.
+    var albumID: String = ""
+    /// Halbe Sterne, 1…10.
+    var halbeSterne: Int = 0
 
     init() {}
 }

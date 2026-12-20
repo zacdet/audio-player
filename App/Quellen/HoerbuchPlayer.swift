@@ -44,6 +44,9 @@ struct HoerbuchPlayer: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+                Sterneleiste(sterne: steuerung.daten.sterne(von: buch), setzen: {
+                    steuerung.daten.setze(sterne: $0, von: buch)
+                }, groesse: 18)
                 if let kapitelangabe = steuerung.kapitelangabe {
                     Button {
                         fenster = .kapitel

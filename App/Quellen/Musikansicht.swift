@@ -293,7 +293,8 @@ private struct Albenliste: View {
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .zeilen()
-                            let zeile = unterzeile.text(album)
+                            let zeile = [unterzeile.text(album), daten.sterne(von: album)?.kurz]
+                                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
                             if !zeile.isEmpty {
                                 Text(zeile)
                                     .font(.footnote)
@@ -334,12 +335,19 @@ private struct Albenraster: View {
                 NavigationLink(value: album) {
                     VStack(alignment: .leading, spacing: 2) {
                         Cover(album: album, radius: 8, mitName: true)
+                            .overlay(alignment: .bottomLeading) {
+                                if let sterne = daten.sterne(von: album) {
+                                    Sterneabzeichen(sterne: sterne).padding(6)
+                                }
+                            }
                             .padding(.bottom, 6)
                         Text(album.name)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .zeilen()
-                        // Leerzeichen statt leerer Zeile, damit alle Kacheln gleich hoch sind.
+                        // Die Sterne stehen hier auf dem Cover, nicht hinter dem Jahr: Die Zeile ist
+                        // einzeilig und schnitte sie bei langen Künstlernamen ab. Leerzeichen statt
+                        // leerer Zeile, damit alle Kacheln gleich hoch sind.
                         Text(unterzeile.text(album).isEmpty ? " " : unterzeile.text(album))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -451,6 +459,11 @@ struct Albumansicht: View {
                         Text(umfang(album))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Sterneleiste(sterne: steuerung.daten.sterne(von: album)) {
+                            steuerung.daten.setze(sterne: $0, von: album)
+                        }
+                        // Die Sterne stehen bündig unter dem Text, nicht um ihre Tippfläche eingerückt.
+                        .padding(.leading, -5)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
