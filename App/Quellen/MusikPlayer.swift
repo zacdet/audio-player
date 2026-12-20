@@ -6,13 +6,15 @@ import SwiftUI
 /// zum Spulen im Titel, Shuffle, Zurück, Play/Pause, Weiter, Wiederholen; unten links das
 /// Ausgabegerät, rechts „Als Nächstes“. Neben dem Titel „Gefällt mir“, „Gefällt mir nicht“ und
 /// „Zu Playlist“, das die Auswahl der eigenen Playlists öffnet. Ein Tipp auf den Künstlernamen öffnet
-/// den Künstler, außer bei „Unbekannt“.
+/// den Künstler, außer bei „Unbekannt“; ein Tipp auf das Album oben öffnet das Album.
 struct MusikPlayer: View {
     let steuerung: Abspielsteuerung
     /// Die heutige Bibliothek, in der der Künstler des Titels gesucht wird.
     let musik: Musikbibliothek
     /// Schließt den Player und öffnet den Künstler im Musik-Modus.
     let zuKuenstler: (Kuenstler) -> Void
+    /// Schließt den Player und öffnet das Album im Musik-Modus.
+    let zuAlbum: (Album) -> Void
     @Environment(\.dismiss) private var schliessen
     @State private var alsNaechstesOffen = false
     @State private var playlistWahlOffen = false
@@ -95,17 +97,8 @@ struct MusikPlayer: View {
 
     private func kopf(_ titel: Titel) -> some View {
         ZStack {
-            VStack(spacing: 0) {
-                Text("Album")
-                    .font(.caption2.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
-                Text(titel.album)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 52)
+            albumname(titel)
+                .padding(.horizontal, 52)
             HStack {
                 Button {
                     schliessen()
@@ -120,6 +113,37 @@ struct MusikPlayer: View {
             }
         }
         .foregroundStyle(.primary)
+    }
+
+    /// „ALBUM“ und der Name; tippbar, wenn es das Album in der Bibliothek gibt.
+    @ViewBuilder
+    private func albumname(_ titel: Titel) -> some View {
+        let beschriftung = VStack(spacing: 0) {
+            Text("Album")
+                .font(.caption2.weight(.semibold))
+                .textCase(.uppercase)
+                .tracking(0.6)
+                .foregroundStyle(.secondary)
+            Text(titel.album)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+        }
+        if let album = musik.album(von: titel) {
+            Button {
+                zuAlbum(album)
+            } label: {
+                beschriftung
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Album \(titel.album)")
+            .accessibilityHint("Öffnet das Album")
+            .accessibilityAddTraits(.isButton)
+        } else {
+            beschriftung
+        }
     }
 
     /// Tippbar, wenn es den Künstler in der Bibliothek gibt; „Unbekannt“ bleibt reiner Text.
