@@ -4,9 +4,8 @@ import UniformTypeIdentifiers
 
 /// Oben steht der aktive Modus als Titel („Musik ⇄“); ein Tipp darauf wechselt zum anderen Modus,
 /// ohne die Wiedergabe anzuhalten. Links das Zahnrad für die Einstellungen, rechts „+“ für den Import,
-/// unten der Mini-Player. Die Suche im aktiven Modus erscheint, wenn man die Liste oben herunterzieht,
-/// damit sie mit dem Daumen erreichbar ist, und über die Lupe oben, die es auf jeder Ansicht gibt (`mitLupe`);
-/// ohne Wischgeste auch über die VoiceOver-Aktion „Suchen“. An die
+/// unten der Mini-Player. Die Suche im aktiven Modus öffnet die Lupe oben, die es auf jeder Ansicht
+/// gibt (`mitLupe`), oder die VoiceOver-Aktion „Suchen“; ein Suchfeld steht nur da, solange gesucht wird. An die
 /// App geteilte Dateien („Öffnen in“) landen in derselben Abfrage „Musik oder Hörbuch?“ wie die über
 /// „+“ gewählten.
 struct Hauptansicht: View {
@@ -20,6 +19,8 @@ struct Hauptansicht: View {
     @State private var playerOffen = false
     /// Das Suchfeld ist aktiv; dann zeigt die Startansicht die Treffer statt der Liste.
     @State private var sucht = false
+    /// Das Suchfeld steht oben; nur von der Lupe bis „Abbrechen“, sonst gibt es keins (#92).
+    @State private var suchfeldDa = false
     @State private var suchbegriff = ""
     @State private var einstellungenOffen = false
     @State private var dateiwahlOffen = false
@@ -47,14 +48,15 @@ struct Hauptansicht: View {
                 .platzFuerMiniPlayer()
                 .mitLupe()
                 // An der Startansicht, nicht am Stack: Album, Serie usw. bekommen keine eigene Suche.
-                // `automatic` versteckt das Feld beim Scrollen; es erscheint beim Herunterziehen.
-                .searchable(
-                    text: $suchbegriff,
-                    isPresented: $sucht,
-                    placement: .navigationBarDrawer(displayMode: .automatic),
+                // Das Feld gibt es nur, solange gesucht wird; geöffnet wird es über die Lupe.
+                .modifier(Suchfeld(
+                    da: suchfeldDa, text: $suchbegriff, aktiv: $sucht,
                     prompt: modus == .musik ? "Titel, Künstler, Album" : "Titel, Autor, Serie"
-                )
-                .autocorrectionDisabled()
+                ))
+                // „Abbrechen“ im Feld: Feld wieder weg.
+                .onChange(of: sucht) { _, jetzt in
+                    if !jetzt { suchfeldDa = false }
+                }
                 // Hier an der Wurzel, nicht in Musik- oder Suchansicht: So gibt es die Ziele auch im
                 // Moment, in dem „Gehe zu Künstler“ aus dem Hörbuch-Modus in den Musik-Modus wechselt.
                 .navigationDestination(for: Album.self) { album in
@@ -74,7 +76,7 @@ struct Hauptansicht: View {
                     ToolbarItem(placement: .principal) {
                         ModusUmschalter(modus: Binding(get: { modus }, set: steuerung.wechsleModus(zu:)))
                             // Die Suche ohne Wischgeste: VoiceOver-Aktion am Element, das oben immer da ist.
-                            .accessibilityAction(named: "Suchen") { sucht = true }
+                            .accessibilityAction(named: "Suchen") { sucheOeffnen() }
                     }
                     // Für Linkshänder getauscht: „+“ links, Zahnrad rechts.
                     ToolbarItem(placement: .daumen(!linkshaender)) {
@@ -229,13 +231,13 @@ struct Hauptansicht: View {
     /// Die Lupe: zurück an den Anfang, dann das Suchfeld mit Tastatur. Liegt etwas im Stack, erst
     /// nach dem Zurückgehen, sonst erscheint das Feld nicht.
     private func sucheOeffnen() {
-        guard !pfad.isEmpty else {
-            sucht = true
-            return
-        }
+        let zurueck = !pfad.isEmpty
         pfad = NavigationPath()
         Task {
-            try? await Task.sleep(for: .milliseconds(450))
+            if zurueck { try? await Task.sleep(for: .milliseconds(450)) }
+            // Erst das Feld einsetzen, im nächsten Durchlauf aktivieren; sonst bekommt es keine Tastatur.
+            suchfeldDa = true
+            try? await Task.sleep(for: .milliseconds(50))
             sucht = true
         }
     }
@@ -243,6 +245,7 @@ struct Hauptansicht: View {
     /// Wie „Abbrechen“ im Suchfeld: zurück zur Liste, der Suchbegriff ist weg.
     private func sucheBeenden() {
         sucht = false
+        suchfeldDa = false
         suchbegriff = ""
     }
 
@@ -415,4 +418,22 @@ private final class VorschauEngine: AudioEngine {
     func pausieren() {}
     func spulen(zu position: TimeInterval) {}
     func setzeTempo(_ tempo: Double) {}
+}
+
+/// Das Suchfeld oben, nur wenn `da`. Ohne `searchable` gibt es auch kein Feld beim Herunterziehen.
+private struct Suchfeld: ViewModifier {
+    let da: Bool
+    @Binding var text: String
+    @Binding var aktiv: Bool
+    let prompt: String
+
+    func body(content: Content) -> some View {
+        if da {
+            content
+                .searchable(text: $text, isPresented: $aktiv, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+                .autocorrectionDisabled()
+        } else {
+            content
+        }
+    }
 }
