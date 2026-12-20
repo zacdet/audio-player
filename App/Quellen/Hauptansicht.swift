@@ -160,7 +160,7 @@ struct Hauptansicht: View {
         #endif
         .fullScreenCover(isPresented: $playerOffen) {
             switch steuerung.modus {
-            case .musik: MusikPlayer(steuerung: steuerung, musik: musik, zuKuenstler: kuenstlerAusPlayer)
+            case .musik: MusikPlayer(steuerung: steuerung, musik: musik, zuKuenstler: kuenstlerAusPlayer, zuAlbum: albumAusPlayer)
             case .hoerbuecher, nil: HoerbuchPlayer(steuerung: steuerung, buecher: korrigierteBuecher)
             }
         }
@@ -216,6 +216,14 @@ struct Hauptansicht: View {
         sucheBeenden()
         steuerung.wechsleModus(zu: .musik)
         pfad = NavigationPath([kuenstler])
+    }
+
+    /// Tipp auf das Album oben im Player: wie beim Künstler, nur mit dem Album.
+    private func albumAusPlayer(_ album: Album) {
+        playerOffen = false
+        sucheBeenden()
+        steuerung.wechsleModus(zu: .musik)
+        pfad = NavigationPath([album])
     }
 
     /// Die Lupe: zurück an den Anfang, dann das Suchfeld mit Tastatur. Liegt etwas im Stack, erst
