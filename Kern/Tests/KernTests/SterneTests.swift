@@ -64,4 +64,29 @@ struct SterneTests {
         let anders = Album(name: "meddle", kuenstler: "PINK FLOYD", titel: meddle.titel)
         #expect(daten.sterne(von: anders)?.halbe == 10)
     }
+
+    private func album(_ name: String) -> Album {
+        let titel = Titel(url: URL(fileURLWithPath: "/M/\(name)/1.mp3"), pfad: "\(name)/1.mp3", name: "Eins", kuenstler: "Band", album: name, dauer: 60)
+        return Album(name: name, kuenstler: "Band", titel: [titel])
+    }
+
+    private func buch(_ pfad: String) -> Buch {
+        Buch(url: URL(fileURLWithPath: "/H/\(pfad)"), pfad: pfad, originalname: (pfad as NSString).lastPathComponent, dauer: 60)
+    }
+
+    @Test("Alben nach Sternen: beste zuerst, gleiche nach Name, ohne am Ende")
+    func albenNachSternen() {
+        let wertung = ["B": 8, "A": 8, "C": 10]
+        let alben = ["Ohne", "B", "C", "A"].map(album)
+        let sortiert = Albensortierung.sterne.sortiert(alben) { Sterne(halbe: wertung[$0.name] ?? 0) }
+        #expect(sortiert.map(\.name) == ["C", "A", "B", "Ohne"])
+    }
+
+    @Test("Hörbücher nach Sternen; eine Serie zählt mit ihrem besten Band")
+    func buecherNachSternen() {
+        let wertung = ["Gut.mp3": 6, "Reihe/2.mp3": 9, "Mittel.mp3": 4]
+        let buecher = ["Ohne.mp3", "Gut.mp3", "Mittel.mp3", "Reihe/1.mp3", "Reihe/2.mp3"].map(buch)
+        let eintraege = Bibliothek.eintraege(aus: buecher, sortiert: .sterne) { Sterne(halbe: wertung[$0.pfad] ?? 0) }
+        #expect(eintraege.map(\.name) == ["Reihe", "Gut.mp3", "Mittel.mp3", "Ohne.mp3"])
+    }
 }
