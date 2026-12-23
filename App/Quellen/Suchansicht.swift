@@ -2,7 +2,7 @@ import Kern
 import SwiftUI
 
 /// Die Treffer der Suche, nur aus dem aktiven Modus. Das Suchfeld selbst gehört der Hauptansicht
-/// (`.searchable`, erscheint beim Herunterziehen der Liste). Bei Musik Künstler, Alben und Titel; ein
+/// (`.searchable`, erscheint über die Lupe). Bei Musik Künstler, Alben und Titel; ein
 /// Tipp auf einen Titel spielt die gefundenen Titel ab diesem.
 struct Suchansicht: View {
     let suchbegriff: String

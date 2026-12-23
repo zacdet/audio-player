@@ -429,6 +429,7 @@ struct Albumansicht: View {
     let abspielen: (_ titel: [Titel], _ ab: Int?) -> Void
     let zufaellig: (_ titel: [Titel]) -> Void
     @Environment(\.dismiss) private var schliessen
+    @Environment(\.geheZu) private var geheZu
 
     /// Abstand der Zeilen vom Rand, wie zuvor in der `ScrollView`.
     private static let rand = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
@@ -455,9 +456,7 @@ struct Albumansicht: View {
                         Text(album.name)
                             .font(.title3.weight(.bold))
                             .lineLimit(3)
-                        Text(album.kuenstler)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        kuenstlername(album)
                         Text(umfang(album))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -503,6 +502,36 @@ struct Albumansicht: View {
                     Label("Album-Menü", systemImage: "ellipsis")
                 }
             }
+        }
+    }
+
+    /// Tippbar, wenn es den Künstler in der Bibliothek gibt; „Unbekannt“ bleibt reiner Text.
+    @ViewBuilder
+    private func kuenstlername(_ album: Album) -> some View {
+        let name = Text(album.kuenstler)
+            .font(.subheadline)
+            .foregroundStyle(Color.secondary)
+        if let geheZu, let kuenstler = musik.kuenstler(von: album) {
+            Button {
+                geheZu.kuenstler(kuenstler)
+            } label: {
+                HStack(spacing: 4) {
+                    name.multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.secondary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            // In einer Listenzeile nimmt sonst die ganze Zeile den Tipp an.
+            .buttonStyle(.borderless)
+            // 44 hoch zum Treffen, ohne die Zeilen auseinanderzuziehen.
+            .padding(.vertical, -11)
+            .accessibilityHint("Öffnet den Künstler")
+        } else {
+            name
         }
     }
 
@@ -584,10 +613,9 @@ struct Titelzeile: View {
                         .opacity(titel.abspielbar ? 1 : 0.4)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(titel.name)
+                    Laufschrift(titel.name)
                         .font(.body)
                         .foregroundStyle(laeuft ? AnyShapeStyle(.tint) : grau ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                        .zeilen()
                     if let text = unterzeileText {
                         Text(text)
                             .font(.footnote)

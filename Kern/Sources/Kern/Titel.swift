@@ -178,9 +178,19 @@ public struct Musikbibliothek: Sendable, Hashable {
     /// Künstler „Unbekannt“ (auch wenn ein Albumkünstler bekannt ist), denn gezeigt wird der Künstler
     /// des Titels.
     public func kuenstler(von titel: Titel) -> Kuenstler? {
+        guard Buchkennung.normalisiert(titel.kuenstler) != Buchkennung.normalisiert(Titel.unbekannt) else { return nil }
+        return kuenstler(aus: [titel.kuenstler, titel.kuenstlerDesAlbums])
+    }
+
+    /// Wohin der Künstlername in der Albumansicht führt; nil bei „Unbekannt“.
+    public func kuenstler(von album: Album) -> Kuenstler? {
+        kuenstler(aus: [album.kuenstler])
+    }
+
+    /// Der erste Künstler der Bibliothek, der einem der Namen oder einem seiner Teile entspricht.
+    private func kuenstler(aus namen: [String]) -> Kuenstler? {
         let unbekannt = Buchkennung.normalisiert(Titel.unbekannt)
-        guard Buchkennung.normalisiert(titel.kuenstler) != unbekannt else { return nil }
-        for name in [titel.kuenstler, titel.kuenstlerDesAlbums] {
+        for name in namen {
             let teile = Kuenstlername.alleTeile(von: name)
             for kandidat in teile.count > 1 ? [name] + teile : [name] {
                 let id = Buchkennung.normalisiert(kandidat)

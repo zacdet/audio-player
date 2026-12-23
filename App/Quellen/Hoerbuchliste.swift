@@ -338,10 +338,9 @@ private struct Weiterhoeren: View {
                 Cover(buch: buch)
                     .frame(width: 72, height: 72)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(buch.name)
+                    Laufschrift(buch.name, zeilen: 2, ausrichtung: .leading)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
-                        .lineLimit(2)
                     Text(unterzeile(bei: position))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -392,10 +391,9 @@ struct Buchzeile: View {
                     .frame(width: 48, height: 48)
                     .opacity(buch.abspielbar ? 1 : 0.4)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(buch.name)
+                    Laufschrift(buch.name, zeilen: 2, ausrichtung: .leading)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(buch.abspielbar ? .primary : .secondary)
-                        .zeilen(2, gross: 3)
                     Text(unterzeile)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

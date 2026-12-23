@@ -30,10 +30,9 @@ struct MiniPlayerLeiste: View {
                             .frame(width: 40, height: 40)
                             .clipShape(.rect(cornerRadius: 5))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(name)
+                            Laufschrift(name)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
-                                .lineLimit(1)
                             Text(unterzeile)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

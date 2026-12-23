@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Der Musik-Player nach Mockup (Seite „Player“): oben das Album, Cover, Titel und Künstler, Balken
 /// zum Spulen im Titel, Shuffle, Zurück, Play/Pause, Weiter, Wiederholen; unten links das
-/// Ausgabegerät, rechts „Als Nächstes“. Neben dem Titel „Gefällt mir“, „Gefällt mir nicht“ und
+/// Ausgabegerät, rechts „Als Nächstes“. Neben dem Künstler „Gefällt mir“, „Gefällt mir nicht“ und
 /// „Zu Playlist“, das die Auswahl der eigenen Playlists öffnet. Ein Tipp auf den Künstlernamen öffnet
 /// den Künstler, außer bei „Unbekannt“; ein Tipp auf das Album oben öffnet das Album.
 struct MusikPlayer: View {
@@ -30,18 +30,19 @@ struct MusikPlayer: View {
                     .shadow(color: .black.opacity(0.18), radius: 18, y: 14)
                     .padding(.top, 24)
                     .padding(.bottom, 28)
-                HStack(spacing: 0) {
-                    // Der Künstlername ist 44 hoch (Tippfläche); der Abstand gleicht das aus.
-                    VStack(alignment: .leading, spacing: -6) {
-                        Text(titel.name)
-                            .font(.title3.weight(.bold))
-                            .zeilen()
+                // Der Titel über die ganze Breite, damit möglichst viel davon zu sehen ist; die Knöpfe
+                // stehen neben dem Künstler. Diese Zeile ist 44 hoch (Tippfläche); der Abstand gleicht das aus.
+                VStack(alignment: .leading, spacing: -4) {
+                    Laufschrift(titel.name)
+                        .font(.title3.weight(.bold))
+                    HStack(spacing: 0) {
                         kuenstlername(titel)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.trailing, 6)
+                        bewertungsknoepfe(titel)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.trailing, 6)
-                    bewertungsknoepfe(titel)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Titelbalken(steuerung: steuerung, titel: titel)
                     .padding(.top, 4)
                 knoepfe
@@ -124,9 +125,8 @@ struct MusikPlayer: View {
                 .textCase(.uppercase)
                 .tracking(0.6)
                 .foregroundStyle(.secondary)
-            Text(titel.album)
+            Laufschrift(titel.album)
                 .font(.footnote.weight(.semibold))
-                .lineLimit(1)
         }
         if let album = musik.album(von: titel) {
             Button {
@@ -149,10 +149,9 @@ struct MusikPlayer: View {
     /// Tippbar, wenn es den Künstler in der Bibliothek gibt; „Unbekannt“ bleibt reiner Text.
     @ViewBuilder
     private func kuenstlername(_ titel: Titel) -> some View {
-        let text = Text(titel.kuenstler)
+        let text = Laufschrift(titel.kuenstler)
             .font(.body)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
         if let kuenstler = musik.kuenstler(von: titel) {
             Button {
                 zuKuenstler(kuenstler)
