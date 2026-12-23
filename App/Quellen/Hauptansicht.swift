@@ -39,6 +39,10 @@ struct Hauptansicht: View {
 
     private var modus: Modus { steuerung.aktiverModus }
 
+    /// Solange gesucht wird, macht der Mini-Player Platz: iOS setzt das Suchfeld auch nach unten, dort
+    /// läge er darüber (#96). In einem geöffneten Treffer ist er wieder da.
+    private var suchfeldFrei: Bool { suchfeldDa && pfad.isEmpty }
+
     /// Die eingelesenen Bücher mit deinen heutigen Korrekturen; folgt jeder Korrektur sofort.
     private var korrigierteBuecher: [Buch] { steuerung.daten.korrigiert(buecher) }
 
@@ -105,10 +109,10 @@ struct Hauptansicht: View {
         .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
         // „Löschen“ aus den Kontextmenüs von Büchern, Titeln und Alben, auch in Serie, Album und Suche.
         .loeschaktionen(steuerung: steuerung, buecher: buecher, musik: musik, geloescht: geloeschteAusblenden)
-        .environment(\.miniPlayerHoehe, steuerung.miniPlayer == nil ? 0 : miniPlayerHoehe)
+        .environment(\.miniPlayerHoehe, steuerung.miniPlayer == nil || suchfeldFrei ? 0 : miniPlayerHoehe)
         // Liegt über dem Stack; den Platz darunter halten die Ansichten selbst frei (`platzFuerMiniPlayer`).
         .overlay(alignment: .bottom) {
-            if let mini = steuerung.miniPlayer {
+            if let mini = steuerung.miniPlayer, !suchfeldFrei {
                 MiniPlayerLeiste(mini: mini, steuerung: steuerung) {
                     steuerung.laden(mini.inhalt)
                     playerOffen = true

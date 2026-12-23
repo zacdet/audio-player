@@ -88,4 +88,17 @@ struct GeheZuTests {
 
         #expect(musik.album(von: lose)?.name == Titel.unbekannt)
     }
+
+    @Test("Vom Album zum Künstler, auch bei mehreren; bei „Unbekannt“ nirgendwohin")
+    func vomAlbumZumKuenstler() throws {
+        let musik = Musikbibliothek(titel: [
+            titel("Eins", kuenstler: "Testband", album: "Testalbum"),
+            titel("Zwei", kuenstler: Titel.unbekannt, album: "Ohne"),
+        ])
+        let testalbum = try #require(musik.alben.first { $0.name == "Testalbum" })
+        let ohne = try #require(musik.alben.first { $0.name == "Ohne" })
+        #expect(musik.kuenstler(von: testalbum)?.name == "Testband")
+        #expect(musik.kuenstler(von: ohne) == nil)
+        #expect(musik.kuenstler(von: Album(name: "Neu", kuenstler: "Testband, Gast", titel: []))?.name == "Testband")
+    }
 }

@@ -33,11 +33,9 @@ struct HoerbuchPlayer: View {
                     .padding(.top, 18)
                     .padding(.bottom, 26)
                     .layoutPriority(1)
-                Text(buch.name)
+                Laufschrift(buch.name, zeilen: 2)
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let sprecher = buch.sprecher {
                     Text("gelesen von \(sprecher)")
                         .font(.subheadline)

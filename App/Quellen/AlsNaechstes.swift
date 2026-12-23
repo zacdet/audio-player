@@ -14,9 +14,8 @@ struct AlsNaechstes: View {
                         .frame(width: 48, height: 48)
                         .clipShape(.rect(cornerRadius: 6))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(titel.name)
+                        Laufschrift(titel.name)
                             .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
                         Text("\(titel.kuenstler) · \(steuerung.spielt ? "läuft" : "pausiert")")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -97,9 +96,8 @@ private struct Zeile: View {
                 .frame(width: 40, height: 40)
                 .clipShape(.rect(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 2) {
-                Text(titel.name)
+                Laufschrift(titel.name)
                     .font(.body)
-                    .zeilen()
                 Text(titel.kuenstler)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
