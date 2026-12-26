@@ -118,3 +118,30 @@ und dann `origin/main` neu signiert und per WLAN aufs iPhone spielt (Log:
 unter `~/Library/Application Support/lauscher/`, weil launchd-Jobs nicht in `~/Documents` lesen dürfen;
 nach Änderungen an `aufspielen.sh` das Einrichten wiederholen. Sofort neu aufspielen:
 `bash scripts/aufspielen/aufspielen.sh --jetzt`. Abschalten: `einrichten.sh --entfernen`.
+
+## TestFlight (für Freunde)
+
+`bash scripts/testflight/hochladen.sh` baut `origin/main` als Release, signiert die App und lädt sie zu
+App Store Connect hoch. Die Buildnummer entsteht aus Datum und Uhrzeit, im Repo ändert sich nichts. Mit
+`--pruefen` baut und prüft das Skript nur, ohne Account und ohne Upload. Log:
+`~/Library/Logs/lauscher-testflight.log`.
+
+Einmalig vorher:
+
+1. Xcode → Einstellungen → Accounts: Apple Account mit der bezahlten Mitgliedschaft anmelden. Dort muss
+   ein Team ohne „(Personal Team)“ stehen.
+2. iPhone anschließen und die App einmal aus Xcode mit diesem Team starten. Das registriert das Gerät,
+   ohne das Xcode kein Entwicklungsprofil anlegt.
+3. [App Store Connect](https://appstoreconnect.apple.com): offene Verträge annehmen, dann unter „Apps“
+   eine neue App anlegen (iOS, Bundle-ID `io.github.zacdet.audioplayer`). Der Name muss im ganzen
+   App Store frei sein.
+4. Nach dem ersten Upload unter „TestFlight“ eine externe Gruppe anlegen, die Testangaben ausfüllen, den
+   Build hinzufügen und den öffentlichen Link einschalten. Den ersten Build prüft Apple.
+
+Danach bei jedem Update: Skript starten, dann den neuen Build in App Store Connect der Gruppe hinzufügen.
+Ein Build läuft nach 90 Tagen ab, spätestens dann braucht es einen neuen.
+
+Auf dem eigenen iPhone nicht beides mischen: Der tägliche Job aus dem Abschnitt oben signiert mit dem
+kostenlosen Team. Vor der Installation über TestFlight den Job mit `einrichten.sh --entfernen` abschalten
+und Musik und Hörbücher sichern. Verweigert iOS die Installation über die vorhandene App, muss sie vorher
+gelöscht werden, und dabei gehen auch Fortschritt und Playlists verloren.

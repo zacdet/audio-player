@@ -39,6 +39,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIBackgroundModes: [audio]
+        # Keine eigene Verschlüsselung: erspart die Rückfrage bei jedem TestFlight-Build (#98).
+        ITSAppUsesNonExemptEncryption: false
         # Dokumente-Ordner (mit Musik/ und Hörbücher/) in der Dateien-App und im Finder zeigen.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
