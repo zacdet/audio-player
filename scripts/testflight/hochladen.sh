@@ -30,7 +30,7 @@ fi
 teams() {
   defaults export com.apple.dt.Xcode - | python3 -I -c '
 import plistlib, sys
-konten = plistlib.load(sys.stdin.buffer).get("IDEProvisioningTeamByIdentifier", {})
+konten = plistlib.loads(sys.stdin.buffer.read()).get("IDEProvisioningTeamByIdentifier", {})
 teams = {t["teamID"]: t for liste in konten.values() for t in liste}
 for kennung, t in sorted(teams.items()):
     art = "kostenlos" if t.get("isFreeProvisioningTeam") else "bezahlt"
