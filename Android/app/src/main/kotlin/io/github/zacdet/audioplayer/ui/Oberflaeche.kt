@@ -1,6 +1,7 @@
 package io.github.zacdet.audioplayer.ui
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -201,6 +202,9 @@ class Ansicht(val zustand: Zustand) {
     }
 }
 
+/** Hier öffnet sich die Ordnerauswahl; sonst beginnt sie bei „Zuletzt“, wo sich kein Ordner anlegen lässt. */
+private val Hauptspeicher: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:")
+
 /** So viel Platz lassen Listen unten für Mini-Player und Navigationsleiste. */
 val LocalPlatzUnten = compositionLocalOf { 0.dp }
 
@@ -242,7 +246,7 @@ fun Hauptansicht(ansicht: Ansicht) {
 
     Box(Modifier.fillMaxSize().background(farben.hintergrund)) {
         when (z.ordnerlage) {
-            Zustand.Ordnerlage.FEHLT -> Willkommen { ordnerwahl.launch(null) }
+            Zustand.Ordnerlage.FEHLT -> Willkommen { ordnerwahl.launch(Hauptspeicher) }
             Zustand.Ordnerlage.UNERREICHBAR -> Leer(
                 Symbole.ordner, "Ordner nicht erreichbar",
                 "Die App kommt gerade nicht an „${z.ordnername ?: "deinen Ordner"}“. Wurde er verschoben oder die Speicherkarte entfernt?",
@@ -250,7 +254,7 @@ fun Hauptansicht(ansicht: Ansicht) {
                 Spacer(Modifier.height(20.dp))
                 Breitknopf("Noch einmal versuchen") { z.ordnerNochmal() }
                 Spacer(Modifier.height(10.dp))
-                Breitknopf("Anderen Ordner wählen", voll = false) { ordnerwahl.launch(null) }
+                Breitknopf("Anderen Ordner wählen", voll = false) { ordnerwahl.launch(Hauptspeicher) }
             }
             else -> {
                 Bibliotheksansicht(ansicht) { dateiwahl.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) }
@@ -270,7 +274,7 @@ fun Hauptansicht(ansicht: Ansicht) {
         }
         AnimatedVisibility(ansicht.einstellungenOffen, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             BackHandler { ansicht.einstellungenOffen = false }
-            Einstellungen(ansicht) { ordnerwahl.launch(null) }
+            Einstellungen(ansicht) { ordnerwahl.launch(Hauptspeicher) }
         }
         if (z.importiert) {
             Box(Modifier.fillMaxSize().clickable(enabled = false) { }, contentAlignment = Alignment.Center) {

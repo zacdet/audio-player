@@ -52,3 +52,43 @@ jobs:
         with:
           gradle-version: "9.9.4"
       - run: gradle :app:assembleDebug :app:lintDebug --console=plain
+
+  rundgang:
+    name: Rundgang im Emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.4"
+      - name: Beschleunigung für den Emulator freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: App bauen und Bibliothek erzeugen
+        run: |
+          (command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)) > /dev/null
+          scripts/android/demo-bibliothek.sh "$RUNNER_TEMP/demo" & demo=$!
+          (cd Android && gradle :app:assembleDebug :app:assembleDebugAndroidTest --console=plain)
+          wait $demo
+      - uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: scripts/android/rundgang.sh "$RUNNER_TEMP/demo" "$RUNNER_TEMP/bilder"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rundgang
+          path: ${{ runner.temp }}/bilder
+          retention-days: 7
