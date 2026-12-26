@@ -7,12 +7,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -31,6 +33,7 @@ import kotlin.math.sin
  * Überblenden braucht einen zweiten Player: Der laufende wird zum ausklingenden und leiser, ein neuer übernimmt mit
  * der nächsten Datei und wird lauter. Danach ist der neue der einzige.
  */
+@OptIn(UnstableApi::class)
 class Media3Engine(private val context: Context) : AudioEngine {
     override var beiFortschritt: ((Double) -> Unit)? = null
     override var beiEnde: (() -> Unit)? = null

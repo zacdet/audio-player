@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Looper
 import android.view.KeyEvent
+import androidx.annotation.OptIn
 import androidx.core.content.IntentCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -11,6 +12,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -25,6 +27,7 @@ import io.github.zacdet.audioplayer.kern.Modus
  * Hält die Wiedergabe im Hintergrund am Leben und zeigt sie auf dem Sperrbildschirm, in der Benachrichtigung und auf
  * Bluetooth-Geräten. Tasten von dort gehen an die Abspielsteuerung.
  */
+@OptIn(UnstableApi::class)
 class Wiedergabedienst : MediaSessionService() {
     private var sitzung: MediaSession? = null
     private var modus: Modus? = null
@@ -96,6 +99,7 @@ class Wiedergabedienst : MediaSessionService() {
 }
 
 /** Zeigt der Mediensitzung den Zustand der Abspielsteuerung, als wäre sie ein Player mit genau einem Eintrag. */
+@OptIn(UnstableApi::class)
 private class Sitzungsspieler(private val zustand: Zustand) : SimpleBasePlayer(Looper.getMainLooper()) {
     private val steuerung: Abspielsteuerung get() = zustand.steuerung
 

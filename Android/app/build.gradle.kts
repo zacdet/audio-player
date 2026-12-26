@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "io.github.zacdet.audioplayer"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.zacdet.audioplayer"
@@ -62,7 +62,6 @@ kotlin {
         optIn.addAll(
             "androidx.compose.foundation.ExperimentalFoundationApi",
             "androidx.compose.material3.ExperimentalMaterial3Api",
-            "androidx.media3.common.util.UnstableApi",
         )
     }
 }
