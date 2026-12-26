@@ -147,6 +147,10 @@ class Musikbibliothek(titel: List<Titel>) {
     fun album(id: String): Album? = albumNachId[id]
     fun kuenstler(id: String): Kuenstler? = kuenstlerNachId[id]
 
+    /** Alles andere folgt aus den Titeln. */
+    override fun equals(other: Any?): Boolean = this === other || other is Musikbibliothek && titel == other.titel
+    override fun hashCode(): Int = titel.hashCode()
+
     companion object {
         val leer = Musikbibliothek(emptyList())
         private val unbekannt = normalisiert(Titel.UNBEKANNT)

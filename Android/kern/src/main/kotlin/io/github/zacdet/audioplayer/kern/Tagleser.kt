@@ -41,7 +41,7 @@ internal class Texte {
 
     /** „3/12“ oder „3“; 0 zählt als keine. */
     fun nummer(vararg schluessel: String): Int? =
-        this[*schluessel]?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+        get(*schluessel)?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 }
 
 /** Liest Länge, Tags, Cover und Kapitel. Ein eigener Leser, weil Android Kapitel und viele Tags nicht nennt. */
