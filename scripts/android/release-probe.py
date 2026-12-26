@@ -63,6 +63,8 @@ tippe("^Lauscher$")
 tippe("^(use this folder|diesen ordner verwenden)$")
 tippe("^(allow|zulassen)$")
 tippe("Nordlicht")
+if "Hörbücher" not in adb("shell", "ls", "/sdcard/Music/Lauscher"):
+    sys.exit("Der fehlende Unterordner wurde nicht angelegt.")
 tippe("Polarnacht")
 ende = time.time() + 15
 while not spielt():

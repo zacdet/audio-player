@@ -26,6 +26,8 @@ adb shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner" |
 adb exec-out run-as "$app" tar c -C files bilder | tar x --strip-components=1 -C "$bilder"
 adb logcat -d -v brief '*:E' Lauscher:D ExoPlayer:I > "$bilder/logcat.txt"
 
+# Beim ersten Start legt die App fehlende Unterordner selbst an; die Probe prüft das.
+adb shell rm -r /sdcard/Music/Lauscher/Hörbücher
 scripts/android/release-probe.py "$apks/release/app-release.apk" "$bilder"
 release=$?
 adb logcat -d -v brief '*:E' > "$bilder/logcat-release.txt"

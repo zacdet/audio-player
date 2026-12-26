@@ -3,6 +3,7 @@ package io.github.zacdet.audioplayer
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -130,6 +131,7 @@ class RundgangTest {
     fun t2_musik() {
         modus(Modus.MUSIK)
         tippe("Nordlicht")
+        finde(text("Zufällig"))
         bild("04-album")
         tippe("Eisblumen")
         finde(name("Player schließen"))
@@ -167,8 +169,8 @@ class RundgangTest {
         geraet.findObjects(text("Ein sehr langer Titel")).maxBy { it.visibleBounds.top }.click()
         finde(name("Player schließen"))
         tippe("Als Nächstes")
-        bild("09-als-naechstes")
         val griff = finde(name("Heimweg verschieben"))
+        bild("09-als-naechstes")
         val mitte = griff.visibleCenter
         val ziel = finde(name("Morgenrot verschieben")).visibleCenter
         geraet.swipe(mitte.x, mitte.y, ziel.x, ziel.y + 40, 40)
@@ -219,6 +221,7 @@ class RundgangTest {
         finde(By.text("Setzen")).click()
         warteBis("Lesezeichen da") { z.daten.lesezeichen(z.steuerung.buch!!).singleOrNull()?.notiz == "Hier weiter" }
         tippe("Kapitel 2 von 8")
+        finde(text("Kapitel 5"))
         bild("23-kapitel")
         tippe("Kapitel 5")
         warteBis("fünftes Kapitel") { z.steuerung.kapitelnummer == 5 }
@@ -248,6 +251,7 @@ class RundgangTest {
     fun t4_einstellungen() {
         modus(Modus.MUSIK)
         druecke("Einstellungen")
+        finde(text("Linkshänder"))
         bild("30-einstellungen")
         tippe("Dunkel")
         druecke("Blau")
@@ -289,5 +293,19 @@ class RundgangTest {
         val dateien = geraet.executeShellCommand("ls -R /sdcard/Music/Lauscher/Musik")
         assertTrue("Die Datei ist noch da", "Drei Uhr" !in dateien)
         assertTrue("Zu viel gelöscht", "04 Kiosk.mp3" in dateien)
+    }
+
+    @Test
+    fun t6_import() {
+        modus(Modus.HOERBUECHER)
+        val vorher = amHaupt { z.buecher.size }
+        val quelle = amHaupt { z.musik.titel.first { it.name == "Kiosk" }.url }
+        // Schreibt wie beim Teilen über die Ordnerfreigabe von Android.
+        amHaupt { z.importiere(listOf(Zustand.Importdatei(Uri.parse(quelle), "Mein Hörbuch.mp3")), Modus.HOERBUECHER) {} }
+        warteBis("Import fertig") { !z.importiert && z.buecher.size == vorher + 1 }
+        assertEquals(null, amHaupt { z.meldung })
+        val dateien = geraet.executeShellCommand("ls -l /sdcard/Music/Lauscher/Hörbücher")
+        assertTrue("Die Kopie fehlt: $dateien", "Mein Hörbuch.mp3" in dateien)
+        bild("42-importiert")
     }
 }
