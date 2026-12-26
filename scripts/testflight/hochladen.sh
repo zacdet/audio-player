@@ -81,7 +81,9 @@ commit="$(git -C "$REPO" rev-parse --short "$stand^{commit}")"
 git -C "$REPO" archive "$commit" | tar -x -C "$arbeit"
 
 # Apple nimmt jede Buildnummer nur einmal. Datum und Uhrzeit (UTC) steigen von selbst.
-nummer="$(date -u '+%Y%m%d.%-H%M')"
+# 10# entfernt führende Nullen: 00:05 Uhr wird 5.
+jetzt="$(date -u '+%Y%m%d %H%M')"
+nummer="${jetzt% *}.$((10#${jetzt#* }))"
 archiv="$arbeit/Lauscher.xcarchive"
 if $pruefen; then
   signatur=(CODE_SIGNING_ALLOWED=NO)
