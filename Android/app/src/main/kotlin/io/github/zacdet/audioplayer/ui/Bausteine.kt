@@ -1,7 +1,7 @@
 package io.github.zacdet.audioplayer.ui
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -49,11 +49,11 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +98,6 @@ import io.github.zacdet.audioplayer.kern.Sterne
 import io.github.zacdet.audioplayer.ui.Schrift.ziffern
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 // Cover
 
@@ -365,8 +364,8 @@ class Wischaktion(val name: String, val symbol: ImageVector, val farbe: Color, v
 /** Eine Zeile, die sich nach rechts ([rechts]) und links ([links]) wischen lässt. */
 @Composable
 fun Wischzeile(rechts: Wischaktion?, links: Wischaktion?, modifier: Modifier = Modifier, inhalt: @Composable () -> Unit) {
-    val versatz = remember { Animatable(0f) }
-    val ablauf = rememberCoroutineScope()
+    var versatz by remember { mutableFloatStateOf(0f) }
+    var gegriffen by remember { mutableStateOf(false) }
     var breite by remember { mutableIntStateOf(1) }
     val jetztRechts by rememberUpdatedState(rechts)
     val jetztLinks by rememberUpdatedState(links)
@@ -375,11 +374,11 @@ fun Wischzeile(rechts: Wischaktion?, links: Wischaktion?, modifier: Modifier = M
         modifier.fillMaxWidth().onSizeChanged { breite = it.width }
             .semantics { customActions = listOfNotNull(rechts, links).map { CustomAccessibilityAction(it.name) { it.tue(); true } } },
     ) {
-        val aktion = if (versatz.value > 0) rechts else if (versatz.value < 0) links else null
+        val aktion = if (versatz > 0) rechts else if (versatz < 0) links else null
         if (aktion != null) {
             Row(
                 Modifier.matchParentSize().background(aktion.farbe).padding(horizontal = 20.dp),
-                horizontalArrangement = if (versatz.value > 0) Arrangement.Start else Arrangement.End,
+                horizontalArrangement = if (versatz > 0) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(aktion.symbol, null, tint = aktion.schrift)
@@ -388,19 +387,20 @@ fun Wischzeile(rechts: Wischaktion?, links: Wischaktion?, modifier: Modifier = M
             }
         }
         Box(
-            Modifier.offset { IntOffset(versatz.value.roundToInt(), 0) }.background(farben.hintergrund).draggable(
+            Modifier.offset { IntOffset(versatz.roundToInt(), 0) }.background(farben.hintergrund).draggable(
                 rememberDraggableState { weg ->
                     val grenze = breite * 0.6f
-                    val ziel = (versatz.value + weg).coerceIn(if (jetztLinks == null) 0f else -grenze, if (jetztRechts == null) 0f else grenze)
-                    ablauf.launch { versatz.snapTo(ziel) }
+                    versatz = (versatz + weg).coerceIn(if (jetztLinks == null) 0f else -grenze, if (jetztRechts == null) 0f else grenze)
                 },
                 Orientation.Horizontal,
+                onDragStarted = { gegriffen = true },
                 onDragStopped = {
-                    if (abs(versatz.value) > breite * 0.28f) {
+                    gegriffen = false
+                    if (abs(versatz) > breite * 0.28f) {
                         puls.performHapticFeedback(HapticFeedbackType.LongPress)
-                        (if (versatz.value > 0) jetztRechts else jetztLinks)?.tue?.invoke()
+                        (if (versatz > 0) jetztRechts else jetztLinks)?.tue?.invoke()
                     }
-                    ablauf.launch { versatz.animateTo(0f) }
+                    animate(versatz, 0f) { wert, _ -> if (!gegriffen) versatz = wert }
                 },
             ),
         ) { inhalt() }

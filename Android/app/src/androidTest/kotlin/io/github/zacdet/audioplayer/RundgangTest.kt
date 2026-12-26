@@ -8,7 +8,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -61,6 +60,11 @@ class RundgangTest {
     private fun tippe(teil: String) = finde(text(teil)).click()
     private fun druecke(teil: String) = finde(name(teil)).click()
     private fun zurueck() = geraet.pressBack()
+
+    private fun wischeRechts(zeile: String) {
+        val hoehe = finde(text(zeile)).visibleCenter.y
+        geraet.swipe(geraet.displayWidth / 5, hoehe, geraet.displayWidth * 4 / 5, hoehe, 20)
+    }
 
     private val bilder = File(app.filesDir, "bilder").also { it.mkdirs() }
 
@@ -154,10 +158,9 @@ class RundgangTest {
 
         // Nach unten gezogen schließt der Player; der Mini-Player bleibt.
         geraet.swipe(geraet.displayWidth / 2, geraet.displayHeight / 4, geraet.displayWidth / 2, geraet.displayHeight * 3 / 4, 15)
-        val zeile = finde(text("Heimweg"))
-        zeile.swipe(Direction.RIGHT, 0.8f)
+        wischeRechts("Heimweg")
         warteBis("hängt an der Warteschlange") { z.steuerung.warteschlange.singleOrNull()?.titel?.name == "Heimweg" }
-        finde(text("Morgenrot")).swipe(Direction.RIGHT, 0.8f)
+        wischeRechts("Morgenrot")
         warteBis("zwei in der Warteschlange") { z.steuerung.warteschlange.size == 2 }
         bild("08-album-mit-miniplayer")
         // Der Mini-Player ist die unterste Fundstelle des laufenden Titels.

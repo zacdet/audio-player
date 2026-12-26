@@ -6,7 +6,7 @@ import android.content.Intent
 import android.media.MediaRouter2
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -33,9 +33,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,27 +65,28 @@ import io.github.zacdet.audioplayer.titelzahl
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /** Der ganze Bildschirm eines Players: nach unten ziehen schließt ihn, [unten] steht fest am unteren Rand. */
 @Composable
 private fun Playerrahmen(ansicht: Ansicht, unten: @Composable () -> Unit, inhalt: @Composable ColumnScope.(Coverplatz) -> Unit) {
-    val zug = remember { Animatable(0f) }
-    val ablauf = rememberCoroutineScope()
+    var zug by remember { mutableFloatStateOf(0f) }
+    var gegriffen by remember { mutableStateOf(false) }
     val schliessweg = with(LocalDensity.current) { 120.dp.toPx() }
     // Bei sehr großer Schrift passt nicht alles auf den Schirm; dann rollt der Player, statt sich ziehen zu lassen.
     val rollt = grosseSchrift
     val ziehen = Modifier.draggable(
-        rememberDraggableState { weg -> ablauf.launch { zug.snapTo(max(zug.value + weg, 0f)) } },
+        rememberDraggableState { weg -> zug = max(zug + weg, 0f) },
         Orientation.Vertical,
         enabled = !rollt,
+        onDragStarted = { gegriffen = true },
         onDragStopped = { tempo ->
-            if (zug.value > schliessweg || (tempo > 2000 && zug.value > 0)) ansicht.playerOffen = false
-            else ablauf.launch { zug.animateTo(0f) }
+            gegriffen = false
+            if (zug > schliessweg || (tempo > 2000 && zug > 0)) ansicht.playerOffen = false
+            else animate(zug, 0f) { wert, _ -> if (!gegriffen) zug = wert }
         },
     )
     Column(
-        Modifier.fillMaxSize().offset { IntOffset(0, zug.value.roundToInt()) }.background(farben.hintergrund).then(ziehen)
+        Modifier.fillMaxSize().offset { IntOffset(0, zug.roundToInt()) }.background(farben.hintergrund).then(ziehen)
             .systemBarsPadding().padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
