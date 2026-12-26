@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Lauscher"
-include(":kern")
+include(":kern", ":app")
