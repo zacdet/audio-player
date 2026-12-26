@@ -2,7 +2,7 @@
 """Prüft die verkleinerte Release-APK im Emulator: Ordner freigeben, abspielen, neu starten.
 
 R8 entfernt beim Release-Bau Code; was dabei kaputtgeht, zeigt der Rundgang mit der Debug-Fassung nicht.
-Aufruf: release-probe.py <apk> <bilder-ordner>. Die Bibliothek liegt schon unter /sdcard/Lauscher.
+Aufruf: release-probe.py <apk> <bilder-ordner>. Die Bibliothek liegt schon unter /sdcard/Music/Lauscher.
 """
 import re
 import subprocess
@@ -58,6 +58,7 @@ adb("install", apk)
 adb("logcat", "-c")
 starte()
 tippe("^Ordner wählen$")
+tippe("^Music$")
 tippe("^Lauscher$")
 tippe("^(use this folder|diesen ordner verwenden)$")
 tippe("^(allow|zulassen)$")

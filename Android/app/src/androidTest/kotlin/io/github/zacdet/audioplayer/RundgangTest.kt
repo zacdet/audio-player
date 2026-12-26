@@ -27,7 +27,7 @@ import org.junit.runners.MethodSorters
 /**
  * Bedient die App im Emulator wie ein Mensch: Ordner über die Ordnerauswahl von Android freigeben, dann Musik,
  * Hörbücher und Einstellungen. Die Teile laufen in dieser Reihenfolge und bauen auf der Freigabe aus dem ersten auf.
- * Die Bibliothek kommt von `scripts/android/demo-bibliothek.sh` und liegt unter `/sdcard/Lauscher`.
+ * Die Bibliothek kommt von `scripts/android/demo-bibliothek.sh` und liegt unter `/sdcard/Music/Lauscher`.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -105,7 +105,8 @@ class RundgangTest {
     fun t1_ordnerFreigeben() {
         bild("01-willkommen")
         tippe("Ordner wählen")
-        finde(text("Lauscher"), 20_000).click()
+        finde(By.text("Music"), 20_000).click()
+        finde(By.text("Lauscher")).click()
         bild("02-ordnerauswahl")
         finde(By.clickable(true).text(Pattern.compile("(use this folder|diesen ordner verwenden)", Pattern.CASE_INSENSITIVE)), 10_000).click()
         finde(By.text(Pattern.compile("(allow|zulassen)", Pattern.CASE_INSENSITIVE)), 10_000).click()
@@ -281,7 +282,7 @@ class RundgangTest {
         bild("41-loeschen")
         tippe("Titel löschen")
         warteBis("gelöscht") { z.musik.titel.none { it.name == "Drei Uhr früh" } }
-        val dateien = geraet.executeShellCommand("ls -R /sdcard/Lauscher/Musik")
+        val dateien = geraet.executeShellCommand("ls -R /sdcard/Music/Lauscher/Musik")
         assertTrue("Die Datei ist noch da", "Drei Uhr" !in dateien)
         assertTrue("Zu viel gelöscht", "04 Kiosk.mp3" in dateien)
     }
