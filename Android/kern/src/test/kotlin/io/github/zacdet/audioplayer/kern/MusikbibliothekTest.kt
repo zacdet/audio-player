@@ -119,7 +119,7 @@ class MusikbibliothekTest {
         val bibliothek = musik(musik)
 
         gleich(bibliothek.titel.map { it.name }, listOf(
-            "Drei", "Eins", "Erster Titel", "Hit", "ohne tags", "stueck", "Vier", "Zwei", "Zweiter Titel",
+            "Drei", "Eins", "Erster Titel", "Hit", "Ogg-Titel", "ohne tags", "Vier", "Zwei", "Zweiter Titel",
         ))
     }
 
@@ -137,14 +137,14 @@ class MusikbibliothekTest {
     }
 
     @Test
-    @DisplayName("OGG (Opus) ist anders als auf dem iPhone abspielbar; ohne Tags gilt der Dateiname")
+    @DisplayName("OGG (Opus) ist anders als auf dem iPhone abspielbar, mit seinen Tags")
     fun oggAbspielbar() {
         val bibliothek = musik(musik)
 
         val ogg = (bibliothek.titel.firstOrNull { it.pfad == "Lose Dateien/stueck.ogg" })!!
         wahr(ogg.abspielbar)
         wahr(abs(ogg.dauer - 2) < 0.2)
-        gleich(album("Lose Dateien", bibliothek).titel.map { it.name }, listOf("ohne tags", "stueck"))
+        gleich(album("Lose Dateien", bibliothek).titel.map { it.name }, listOf("ohne tags", "Ogg-Titel"))
     }
 
     @Test

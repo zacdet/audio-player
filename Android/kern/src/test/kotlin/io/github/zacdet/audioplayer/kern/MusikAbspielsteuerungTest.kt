@@ -208,7 +208,7 @@ class MusikAbspielsteuerungTest {
         wahr(steuerung.spielt)
         wahr(steuerung.shuffle, "der Shuffle-Knopf im Player zeigt es an")
         gleich(steuerung.folge.size, 3)
-        gleich((steuerung.folge.map { it.name }).toSet(), listOf("Eins", "Zwei", "Drei"))
+        gleich((steuerung.folge.map { it.name }).toSet(), setOf("Eins", "Zwei", "Drei"))
         gleich(steuerung.titel, steuerung.folge.firstOrNull())
         ungleich(steuerung.folge.map { it.name }, listOf("Eins", "Zwei", "Drei"), "dieser Zufall mischt die Folge")
     }

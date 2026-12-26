@@ -28,8 +28,8 @@ class BuchTest {
     @Test
     @DisplayName("In der Kapitelliste: davor gehört, das an der Position aktuell, danach später")
     fun standJeKapitel() {
-        gleich(buch.kapitelstaende(150.0), listOf(Buchstatus.GEHOERT, Kapitelstand.AKTUELL, Kapitelstand.SPAETER))
+        gleich(buch.kapitelstaende(150.0), listOf(Kapitelstand.GEHOERT, Kapitelstand.AKTUELL, Kapitelstand.SPAETER))
         gleich(buch.kapitelstaende(0.0), listOf(Kapitelstand.AKTUELL, Kapitelstand.SPAETER, Kapitelstand.SPAETER))
-        gleich(buch.kapitelstaende(400.0), listOf(Buchstatus.GEHOERT, Buchstatus.GEHOERT, Kapitelstand.AKTUELL))
+        gleich(buch.kapitelstaende(400.0), listOf(Kapitelstand.GEHOERT, Kapitelstand.GEHOERT, Kapitelstand.AKTUELL))
     }
 }

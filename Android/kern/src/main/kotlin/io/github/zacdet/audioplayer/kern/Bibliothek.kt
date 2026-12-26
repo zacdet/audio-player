@@ -14,7 +14,7 @@ private val weitereAudioendungen = setOf(
     "au", "m4p", "aax", "aa", "mp2", "ra",
 )
 
-internal fun istAudiodatei(pfad: String): Boolean =
+fun istAudiodatei(pfad: String): Boolean =
     endung(dateiname(pfad)).let { it in abspielbareEndungen || it in weitereAudioendungen }
 
 /** Dateinamen, die als Ordnercover gelten, ohne Groß-/Kleinschreibung. */
