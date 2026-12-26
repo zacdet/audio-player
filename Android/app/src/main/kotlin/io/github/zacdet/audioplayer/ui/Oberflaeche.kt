@@ -82,6 +82,7 @@ import io.github.zacdet.audioplayer.kern.Modus
 import io.github.zacdet.audioplayer.kern.Playlist
 import io.github.zacdet.audioplayer.kern.Playlistcover
 import io.github.zacdet.audioplayer.kern.Titel
+import io.github.zacdet.audioplayer.kern.importiereM3u
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

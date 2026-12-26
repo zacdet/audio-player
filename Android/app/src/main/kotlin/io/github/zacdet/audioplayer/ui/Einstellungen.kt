@@ -70,7 +70,6 @@ import io.github.zacdet.audioplayer.kern.Akzentvorschlag
 import io.github.zacdet.audioplayer.kern.Bibliotheksdaten
 import io.github.zacdet.audioplayer.kern.Erscheinungsbild
 import io.github.zacdet.audioplayer.kern.Farbwert
-import io.github.zacdet.audioplayer.kern.importiereM3u
 import io.github.zacdet.audioplayer.titelzahl
 import io.github.zacdet.audioplayer.ui.Schrift.ziffern
 import kotlin.math.roundToInt
