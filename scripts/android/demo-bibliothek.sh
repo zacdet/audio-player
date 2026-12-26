@@ -69,4 +69,3 @@ nebenher ff -f lavfi -i "sine=f=200:r=22050:d=300" -af "volume=0.3" -c:a libmp3l
 
 warte
 
-printf '#EXTM3U\nDie Fjordfinken/Nordlicht/01 Polarnacht.mp3\nMila Sander/Stadt bei Nacht/04 Kiosk.mp3\nFehlt/Nicht da.mp3\n' > "$ziel/Abendliste.m3u"
