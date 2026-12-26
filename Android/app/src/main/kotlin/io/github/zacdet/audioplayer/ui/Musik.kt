@@ -148,7 +148,7 @@ fun <T> Sortierknopf(werte: List<T>, gewaehlt: T, name: (T) -> String, mitText: 
     Box {
         if (mitText) {
             Row(
-                Modifier.height(48.dp).antippbar("Sortieren") { offen = true }.padding(start = 8.dp),
+                Modifier.height(48.dp).antippbar("Sortieren") { offen = true }.padding(horizontal = 8.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
                 Icon(Symbole.sortieren, "Sortieren", Modifier.size(20.dp), tint = farben.akzent)

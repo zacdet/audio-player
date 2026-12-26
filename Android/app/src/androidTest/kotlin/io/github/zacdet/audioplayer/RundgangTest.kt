@@ -149,7 +149,7 @@ class RundgangTest {
         tippe("Neue Playlist")
         finde(By.clazz("android.widget.EditText")).text = "Für unterwegs"
         bild("07-neue-playlist")
-        tippe("Sichern")
+        finde(By.text("Sichern")).click()
         warteBis("Playlist angelegt") { z.daten.playlists.singleOrNull()?.eintraege?.size == 1 }
 
         // Nach unten gezogen schließt der Player; der Mini-Player bleibt.
@@ -188,6 +188,7 @@ class RundgangTest {
         bild("13-playlists")
         tippe("Gefällt mir")
         finde(text("Eisblumen"))
+        bild("14-playlist")
         zurueck()
     }
 
@@ -212,7 +213,7 @@ class RundgangTest {
         zurueck()
         druecke("Lesezeichen setzen")
         finde(By.clazz("android.widget.EditText")).text = "Hier weiter"
-        tippe("Setzen")
+        finde(By.text("Setzen")).click()
         warteBis("Lesezeichen da") { z.daten.lesezeichen(z.steuerung.buch!!).singleOrNull()?.notiz == "Hier weiter" }
         tippe("Kapitel 2 von 8")
         bild("23-kapitel")
@@ -278,7 +279,7 @@ class RundgangTest {
         tippe("Titel")
         finde(text("Drei Uhr früh")).longClick()
         bild("40-titelmenue")
-        tippe("Löschen")
+        finde(By.text("Löschen")).click()
         bild("41-loeschen")
         tippe("Titel löschen")
         warteBis("gelöscht") { z.musik.titel.none { it.name == "Drei Uhr früh" } }

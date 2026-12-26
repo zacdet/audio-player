@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -313,7 +314,9 @@ fun Hauptansicht(ansicht: Ansicht) {
                 Breitknopf("Anderen Ordner wählen", voll = false) { ordnerwahl.launch(Hauptspeicher) }
             }
             else -> {
-                Bibliotheksansicht(ansicht) { dateiwahl.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) }
+                // Unter Player und Einstellungen soll TalkBack nichts von der Bibliothek vorlesen.
+                val verdeckt = ansicht.playerOffen || ansicht.einstellungenOffen
+                Box(if (verdeckt) Modifier.clearAndSetSemantics { } else Modifier) { Bibliotheksansicht(ansicht) { dateiwahl.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) } }
                 // Ist nichts mehr geladen (etwa nach dem Löschen), schließt der Player von selbst.
                 val geladen = z.steuerung.geladen != null
                 LaunchedEffect(geladen) {

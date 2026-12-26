@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -209,6 +210,7 @@ private fun Ueberblenden(z: Zustand) {
                 stateDescription = if (sekunden == 0) "Aus" else "$sekunden Sekunden"
             },
             valueRange = bereich.first.toFloat()..bereich.last.toFloat(), steps = bereich.last - bereich.first - 1,
+            colors = SliderDefaults.colors(inactiveTrackColor = farben.fuellung, inactiveTickColor = farben.zweitschrift),
         )
     }
 }
