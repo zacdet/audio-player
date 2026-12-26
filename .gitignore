@@ -5,3 +5,8 @@ DerivedData/
 build/
 xcuserdata/
 *.xcuserstate
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.p12
