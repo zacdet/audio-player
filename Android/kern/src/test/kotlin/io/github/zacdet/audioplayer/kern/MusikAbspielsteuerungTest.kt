@@ -15,13 +15,13 @@ class MusikAbspielsteuerungTest {
     private fun titel(name: String, nummer: Int, dauer: Double = 200.0, abspielbar: Boolean = true): Titel {
         return Titel(
             url = "/tmp/Album/${name}.mp3", pfad = "Album/${name}.mp3", name = name,
-            kuenstler = "Band", album = "Album", titelnummer = nummer, dauer = abspielbar ? dauer : 0,
+            kuenstler = "Band", album = "Album", titelnummer = nummer, dauer = if (abspielbar) dauer else 0.0,
             abspielbar = abspielbar)
     }
 
     private val album: List<Titel> get() = listOf(titel("Eins", nummer = 1), titel("Zwei", nummer = 2), titel("Drei", nummer = 3))
 
-    private fun url(name: String): File { return "/tmp/Album/${name}.mp3" }
+    private fun url(name: String): String { return "/tmp/Album/${name}.mp3" }
 
     @Test
     @DisplayName("Album abspielen: der erste Titel läuft, der zweite ist für lückenloses Weiterspielen vorgemerkt")

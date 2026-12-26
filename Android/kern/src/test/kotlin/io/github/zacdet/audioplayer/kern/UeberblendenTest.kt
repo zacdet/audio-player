@@ -18,7 +18,7 @@ class UeberblendenTest {
             albumkuenstler = albumkuenstler, album = album, titelnummer = nummer, cdNummer = cd, dauer = dauer)
     }
 
-    private fun url(name: String, album: String = "Album"): File {
+    private fun url(name: String, album: String = "Album"): String {
         return "/tmp/${album}/${name}.mp3"
     }
 

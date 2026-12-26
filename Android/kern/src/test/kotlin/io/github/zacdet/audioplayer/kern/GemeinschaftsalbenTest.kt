@@ -14,7 +14,7 @@ class GemeinschaftsalbenTest {
     }
 
     private fun alben(musik: Musikbibliothek, name: String): List<String>? {
-        return musik.kuenstler.firstOrNull { it.name == name }?.alben.map { it.name }.sorted()
+        return musik.kuenstler.firstOrNull { it.name == name }?.alben?.map { it.name }?.sorted()
     }
 
     @Test

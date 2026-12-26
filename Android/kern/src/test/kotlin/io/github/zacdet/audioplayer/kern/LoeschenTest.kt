@@ -325,6 +325,6 @@ class LoeschenTest {
         gleich(daten.position(effi), null)
         wahr(daten.lesezeichen(effi).isEmpty())
         gleich(daten.bewertung(eins), null)
-        gleich(daten.playlist(liste.id)?.eintraege.map { it.kennung }, listOf(zwei.kennung))
+        gleich(daten.playlist(liste.id)?.eintraege?.map { it.kennung }, listOf(zwei.kennung))
     }
 }

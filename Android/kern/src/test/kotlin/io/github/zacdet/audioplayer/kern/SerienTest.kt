@@ -46,11 +46,11 @@ class SerienTest {
         // „Erika Muster“ ist nur für das Buch eine Serie, das direkt darin liegt; die Bände in
         // „Die Ordnerreihe“ gehören nicht dazu. „Einzeln“ liegt im Quellordner selbst: keine Serie.
         gleich(serien.map { it.name }, listOf("Die Ordnerreihe", "Erika Muster"))
-        gleich(serien.firstOrNull()?.buecher.map { it.pfad }, listOf(
+        gleich(serien.firstOrNull()?.buecher?.map { it.pfad }, listOf(
             "Erika Muster/Die Ordnerreihe/1 Anfang.mp3",
             "Erika Muster/Die Ordnerreihe/2 Ende.mp3",
         ))
-        gleich(serien.lastOrNull()?.buecher.map { it.pfad }, listOf("Erika Muster/Sammelband.mp3"))
+        gleich(serien.lastOrNull()?.buecher?.map { it.pfad }, listOf("Erika Muster/Sammelband.mp3"))
     }
 
     @Test
@@ -61,7 +61,7 @@ class SerienTest {
         // „Band 2“ liegt im Ordner „Die Testreihe“, sein Tag nennt aber „Die Tagreihe“, Teil 2;
         // „Lose Folge“ liegt ohne Ordner und ist laut Tag Teil 1 derselben Serie.
         gleich(serien.map { it.name }, listOf("Die Tagreihe"))
-        gleich(serien.firstOrNull()?.buecher.map { it.name }, listOf("Die lose Folge", "Der zweite Band"))
+        gleich(serien.firstOrNull()?.buecher?.map { it.name }, listOf("Die lose Folge", "Der zweite Band"))
     }
 
     @Test
@@ -74,7 +74,7 @@ class SerienTest {
             buch("Reihe/Vier.mp3", teil = "4"),
         ))
 
-        gleich(serien.firstOrNull()?.buecher.map { it.pfad }, listOf(
+        gleich(serien.firstOrNull()?.buecher?.map { it.pfad }, listOf(
             "Reihe/1 Eins.mp3", "Reihe/Zwei.mp3", "Reihe/3 Drei.mp3", "Reihe/Vier.mp3",
         ))
     }
@@ -88,7 +88,7 @@ class SerienTest {
             buch("Reihe/Band 1.mp3"),
         ))
 
-        gleich(serien.firstOrNull()?.buecher.map { it.pfad }, listOf("Reihe/Band 1.mp3", "Reihe/Band 2.mp3", "Reihe/Band 10.mp3"))
+        gleich(serien.firstOrNull()?.buecher?.map { it.pfad }, listOf("Reihe/Band 1.mp3", "Reihe/Band 2.mp3", "Reihe/Band 10.mp3"))
     }
 
     @Test
@@ -101,7 +101,7 @@ class SerienTest {
             buch("Reihe/1 Eins.mp3"),
         ))
 
-        gleich(serien.firstOrNull()?.buecher.map { it.pfad }, listOf(
+        gleich(serien.firstOrNull()?.buecher?.map { it.pfad }, listOf(
             "Reihe/1 Eins.mp3", "Reihe/Zwischenspiel.mp3", "Reihe/2 Zwei.mp3", "Reihe/Anhang.mp3",
         ))
     }

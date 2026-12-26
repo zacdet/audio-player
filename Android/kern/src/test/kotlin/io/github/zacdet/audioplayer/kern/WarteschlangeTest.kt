@@ -83,15 +83,15 @@ class WarteschlangeTest {
         steuerung.anhaengen(w)
         val vorher = engine.ladevorgaenge
 
-        steuerung.verschiebeInWarteschlange(listOf(2), nach = 0)
+        steuerung.verschiebeInWarteschlange(setOf(2), nach = 0)
         gleich(wartend(steuerung), listOf("W", "X", "Y"))
         gleich(engine.vorgemerkt, w.url)
 
-        steuerung.verschiebeInWarteschlange(listOf(0), nach = 2)
+        steuerung.verschiebeInWarteschlange(setOf(0), nach = 2)
         gleich(wartend(steuerung), listOf("X", "W", "Y"))
         gleich(engine.vorgemerkt, x.url)
 
-        steuerung.verschiebeInWarteschlange(listOf(0, 1), nach = 3)
+        steuerung.verschiebeInWarteschlange(setOf(0, 1), nach = 3)
         gleich(wartend(steuerung), listOf("Y", "X", "W"))
 
         gleich(engine.ladevorgaenge, vorher)
@@ -240,8 +240,8 @@ class WarteschlangeTest {
         gleich(steuerung.shuffle, false)
         gleich(steuerung.titel, laufend)
         gleich(steuerung.folge, gross)
-        val stelle = gross.indexOf(laufend!!)!!
-        gleich(steuerung.danach, Array(gross[(stelle + 1)...]))
+        val stelle = gross.indexOf(laufend)
+        gleich(steuerung.danach, gross.drop(stelle + 1))
     }
 
     @Test

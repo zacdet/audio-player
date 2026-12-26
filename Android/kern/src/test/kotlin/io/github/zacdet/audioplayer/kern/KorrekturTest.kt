@@ -52,14 +52,14 @@ class KorrekturVorrangTest {
         daten.fuegeZuSerie(buch(ohneTitel, vorher), "Die Tagreihe", vorher)
         val mitDreien = Hoerbuchordnung.serien(buecher(daten))
         gleich(mitDreien.map { it.name }, listOf("Die Tagreihe"))
-        gleich(mitDreien.firstOrNull()?.buecher.map { it.name }, listOf("Die lose Folge", "Der zweite Band", "Ohne Titel"))
+        gleich(mitDreien.firstOrNull()?.buecher?.map { it.name }, listOf("Die lose Folge", "Der zweite Band", "Ohne Titel"))
 
         // Eine Korrektur schlägt das SERIES-Tag.
         daten.fuegeZuSerie(buch(band2, vorher), "Andere Reihe", buecher(daten))
         val serien = Hoerbuchordnung.serien(buecher(daten))
         gleich(serien.map { it.name }, listOf("Andere Reihe", "Die Tagreihe"))
-        gleich(serien.firstOrNull()?.buecher.map { it.name }, listOf("Der zweite Band"))
-        gleich(serien.lastOrNull()?.buecher.map { it.name }, listOf("Die lose Folge", "Ohne Titel"))
+        gleich(serien.firstOrNull()?.buecher?.map { it.name }, listOf("Der zweite Band"))
+        gleich(serien.lastOrNull()?.buecher?.map { it.name }, listOf("Die lose Folge", "Ohne Titel"))
     }
 
     @Test
@@ -81,7 +81,7 @@ class KorrekturVorrangTest {
 
         val nachher = daten.korrigiert(buecher(ordner))
         gleich(Hoerbuchordnung.serien(nachher).map { it.name }, listOf("Ordnerreihe"))
-        gleich(Hoerbuchordnung.serien(nachher).firstOrNull()?.buecher.map { it.pfad }, listOf("Ordnerreihe/2 Zwei.mp3"))
+        gleich(Hoerbuchordnung.serien(nachher).firstOrNull()?.buecher?.map { it.pfad }, listOf("Ordnerreihe/2 Zwei.mp3"))
         // „Ordnerreihe“ hat nur noch einen Band und erscheint deshalb als Buch.
         gleich(Hoerbuchordnung.eintraege(nachher).map { it.name }, listOf("1 Eins", "2 Zwei", "Die lose Folge"))
     }
@@ -97,7 +97,7 @@ class KorrekturVorrangTest {
         daten.ordne(tagreihe.buecher.reversed())
 
         val nachher = Hoerbuchordnung.serien(buecher(daten))
-        gleich(nachher.firstOrNull()?.buecher.map { it.name }, listOf("Der zweite Band", "Die lose Folge"))
+        gleich(nachher.firstOrNull()?.buecher?.map { it.name }, listOf("Der zweite Band", "Die lose Folge"))
     }
 
     @Test
@@ -116,7 +116,7 @@ class KorrekturVorrangTest {
         // Später kommt eine Datei mit Nummer 1 dazu; deine Reihenfolge bleibt vorn.
         val serien = Hoerbuchordnung.serien(daten.korrigiert(listOf(eins, zwei, drei, band("Reihe/Neu.mp3", teil = "1"))))
 
-        gleich(serien.firstOrNull()?.buecher.map { it.pfad }, listOf(
+        gleich(serien.firstOrNull()?.buecher?.map { it.pfad }, listOf(
             "Reihe/3 Drei.mp3", "Reihe/1 Eins.mp3", "Reihe/2 Zwei.mp3", "Reihe/Neu.mp3",
         ))
     }
@@ -166,7 +166,7 @@ class KorrekturDatenTest {
         gleich(buecher.firstOrNull { it.pfad == "Zweiter Band.m4b" }?.name, "Band zwei")
         val serien = Hoerbuchordnung.serien(buecher)
         gleich(serien.map { it.name }, listOf("Die Tagreihe"))
-        gleich(serien.firstOrNull()?.buecher.map { it.name }, listOf("Band zwei", "Ohne Titel"))
+        gleich(serien.firstOrNull()?.buecher?.map { it.name }, listOf("Band zwei", "Ohne Titel"))
         gleich(buecher.firstOrNull { it.originalname == "Die lose Folge" }?.serienname, null)
     }
 
@@ -209,12 +209,12 @@ class KorrekturDatenTest {
         // Nach einem Neustart: nur im Mini-Player, nicht geladen.
         steuerung.zuletztGespielt(lose)
         steuerung.benenne(lose, "Lose")
-        gleich(steuerung.miniPlayer?.inhalt.name, "Lose")
+        gleich(steuerung.miniPlayer?.inhalt?.name, "Lose")
 
         steuerung.abspielen(band)
         steuerung.benenne(band, "Band zwei")
         gleich(steuerung.buch?.name, "Band zwei")
-        gleich(steuerung.miniPlayer?.inhalt.name, "Band zwei")
+        gleich(steuerung.miniPlayer?.inhalt?.name, "Band zwei")
     }
 
     @Test

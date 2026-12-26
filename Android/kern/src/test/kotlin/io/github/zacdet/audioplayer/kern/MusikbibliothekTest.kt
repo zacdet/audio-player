@@ -110,7 +110,7 @@ class MusikbibliothekTest {
         val bibliothek = musik(musik)
 
         gleich(bibliothek.kuenstler.map { it.name }, listOf("Testband", "Unbekannt", "Verschiedene"))
-        gleich(bibliothek.kuenstler.firstOrNull()?.alben.map { it.name }, listOf("Testalbum"))
+        gleich(bibliothek.kuenstler.firstOrNull()?.alben?.map { it.name }, listOf("Testalbum"))
     }
 
     @Test

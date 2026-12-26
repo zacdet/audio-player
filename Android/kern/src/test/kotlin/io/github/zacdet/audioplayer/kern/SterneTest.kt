@@ -9,10 +9,12 @@ import org.junit.jupiter.api.DisplayName
 class SterneTest {
     private val effi = Buch(url = "/tmp/e.m4b", pfad = "e.m4b", originalname = "Effi Briest", dauer = 36_000.0)
 
-    private val meddle: Album get() = val titel = Titel(
+    private val meddle: Album get() {
+        val titel = Titel(
             url = "/Musik/Meddle/1.mp3", pfad = "Meddle/1.mp3", name = "Echoes",
             kuenstler = "Pink Floyd", album = "Meddle", dauer = 60.0)
         return Album(name = "Meddle", kuenstler = "Pink Floyd", titel = listOf(titel))
+    }
 
     @Test
     @DisplayName("Nur halbe Schritte von 0,5 bis 5")
@@ -79,7 +81,7 @@ class SterneTest {
     @DisplayName("Alben nach Sternen: beste zuerst, gleiche nach Name, ohne am Ende")
     fun albenNachSternen() {
         val wertung = mapOf("B" to 8, "A" to 8, "C" to 10)
-        val alben = listOf("Ohne", "B", "C", "A").map(album)
+        val alben = listOf("Ohne", "B", "C", "A").map(::album)
         val sortiert = Albensortierung.STERNE.sortiert(alben) { Sterne.ausHalben(wertung[it.name] ?: 0) }
         gleich(sortiert.map { it.name }, listOf("C", "A", "B", "Ohne"))
     }
@@ -88,7 +90,7 @@ class SterneTest {
     @DisplayName("Hörbücher nach Sternen; eine Serie zählt mit ihrem besten Band")
     fun buecherNachSternen() {
         val wertung = mapOf("Gut.mp3" to 6, "Reihe/2.mp3" to 9, "Mittel.mp3" to 4)
-        val buecher = listOf("Ohne.mp3", "Gut.mp3", "Mittel.mp3", "Reihe/1.mp3", "Reihe/2.mp3").map(buch)
+        val buecher = listOf("Ohne.mp3", "Gut.mp3", "Mittel.mp3", "Reihe/1.mp3", "Reihe/2.mp3").map(::buch)
         val eintraege = Hoerbuchordnung.eintraege(buecher, Hoerbuchsortierung.STERNE) { Sterne.ausHalben(wertung[it.pfad] ?: 0) }
         gleich(eintraege.map { it.name }, listOf("Reihe", "Gut.mp3", "Mittel.mp3", "Ohne.mp3"))
     }

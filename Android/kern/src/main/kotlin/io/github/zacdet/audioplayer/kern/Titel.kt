@@ -108,7 +108,7 @@ class Musikbibliothek(titel: List<Titel>) {
         for (album in alben) {
             for (teil in Kuenstlername.teile(album.kuenstler, bekannt)) {
                 val schluessel = normalisiert(teil)
-                namen.getOrPut(schluessel) { teil }
+                namen.putIfAbsent(schluessel, teil)
                 jeKuenstler.getOrPut(schluessel) { mutableListOf() }.add(album)
             }
         }
