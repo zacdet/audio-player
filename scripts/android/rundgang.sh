@@ -17,4 +17,8 @@ adb logcat -c
 adb shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner" | tee "$bilder/ergebnis.txt"
 adb exec-out run-as "$app" tar c -C files bilder | tar x --strip-components=1 -C "$bilder"
 adb logcat -d -v brief '*:E' Lauscher:D ExoPlayer:I > "$bilder/logcat.txt"
-grep -q '^OK (' "$bilder/ergebnis.txt"
+
+scripts/android/release-probe.py "$apks/release/app-release.apk" "$bilder"
+release=$?
+adb logcat -d -v brief '*:E' > "$bilder/logcat-release.txt"
+grep -q '^OK (' "$bilder/ergebnis.txt" && [ $release = 0 ]

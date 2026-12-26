@@ -1,5 +1,6 @@
 package io.github.zacdet.audioplayer
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -9,9 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -19,10 +22,15 @@ import io.github.zacdet.audioplayer.ui.Ansicht
 import io.github.zacdet.audioplayer.ui.Darstellungsrahmen
 import io.github.zacdet.audioplayer.ui.Hauptansicht
 import io.github.zacdet.audioplayer.ui.istDunkel
-import kotlinx.coroutines.launch
+
+/** Hält fest, wo man gerade ist, auch wenn die Aktivität neu entsteht, etwa beim Wechsel auf Dunkel am Abend. */
+class Ansichtshalter(app: Application) : AndroidViewModel(app) {
+    val ansicht = Ansicht(app.zustand, viewModelScope)
+}
 
 class Hauptaktivitaet : ComponentActivity() {
-    private val ansicht by lazy { Ansicht(zustand) }
+    private val ansicht get() = halter.ansicht
+    private val halter by viewModels<Ansichtshalter>()
     private var verbindung: ListenableFuture<MediaController>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +47,9 @@ class Hauptaktivitaet : ComponentActivity() {
                 Hauptansicht(ansicht)
             }
         }
-        if (savedInstanceState == null) nimmDateien(intent)
+        // Aus „Zuletzt“ kommt der alte Auftrag noch einmal mit; er ist schon erledigt.
+        val ausVerlauf = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !ausVerlauf) nimmDateien(intent)
     }
 
     /** Die Verbindung startet den Wiedergabedienst; sobald etwas spielt, hält er sich selbst im Vordergrund. */
@@ -73,6 +83,6 @@ class Hauptaktivitaet : ComponentActivity() {
             else -> return
         }.filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }
         Log.i("Lauscher", "${dateien.size} Dateien zum Importieren")
-        lifecycleScope.launch { ansicht.importiereNachFrage(dateien) }
+        ansicht.importiereNachFrage(dateien)
     }
 }

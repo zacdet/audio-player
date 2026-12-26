@@ -28,7 +28,9 @@ import io.github.zacdet.audioplayer.kern.Modus
 import io.github.zacdet.audioplayer.kern.Musikbibliothek
 import io.github.zacdet.audioplayer.kern.Playlistcover
 import io.github.zacdet.audioplayer.kern.Quellordner
+import io.github.zacdet.audioplayer.kern.Titel
 import io.github.zacdet.audioplayer.kern.istAudiodatei
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -128,6 +130,7 @@ class Zustand(private val app: Application) {
         private set
     private var quellen: Map<Modus, Quellordner> = emptyMap()
     private var baum: Uri? = null
+    private var oeffnend: Job? = null
 
     /** Der Mensch hat einen Ordner gewählt: Die Erlaubnis bleibt über Neustarts bestehen. */
     fun waehleOrdner(neu: Uri) {
@@ -153,7 +156,8 @@ class Zustand(private val app: Application) {
         baum = neu
         ordnername = DocumentsContract.getTreeDocumentId(neu).substringAfter(':').ifEmpty { "Gerätespeicher" }
         ordnerlage = Ordnerlage.OEFFNET
-        bereich.launch {
+        oeffnend?.cancel()
+        oeffnend = bereich.launch {
             try {
                 nimm(withContext(Dispatchers.IO) { Modus.entries.associateWith { Geraeteordner.anlegen(app, neu, it) } })
             } catch (fehler: IOException) {
@@ -169,7 +173,7 @@ class Zustand(private val app: Application) {
             buecherDerDateien = emptyList()
             musik = Musikbibliothek.leer
             eingelesen = emptySet()
-            bilder.vergiss()
+            vergissBilder()
         }
         quellen = neu
         ordnerlage = Ordnerlage.BEREIT
@@ -205,7 +209,7 @@ class Zustand(private val app: Application) {
 
     private suspend fun lies(modus: Modus, allesNeu: Boolean) = lesesperre.withLock {
         val ordner = quellen[modus] ?: return@withLock
-        val gelesen = Einlesestand(modus, app.filesDir)
+        val gelesen = Einlesestand(modus, app.noBackupFilesDir)
         try {
             when (modus) {
                 Modus.HOERBUECHER -> {
@@ -226,29 +230,36 @@ class Zustand(private val app: Application) {
     }
 
     private fun zeige(neu: List<Buch>) {
-        if (neu != buecherDerDateien) buecherDerDateien = neu
+        if (neu != buecherDerDateien) {
+            // Geänderte Dateien können andere Cover haben.
+            if (buecherDerDateien.isNotEmpty()) vergissBilder()
+            buecherDerDateien = neu
+        }
         eingelesen = eingelesen + Modus.HOERBUECHER
         kerndaten.weiterhoeren(neu)?.let { kernsteuerung.zuletztGespielt(kerndaten.korrigiert(it)) }
     }
 
     private fun zeige(neu: Musikbibliothek) {
-        if (neu != musik) musik = neu
+        if (neu != musik) {
+            if (musik.titel.isNotEmpty()) vergissBilder()
+            musik = neu
+        }
         eingelesen = eingelesen + Modus.MUSIK
     }
 
     /** Liest jede Datei noch einmal und sagt, was da ist. */
     suspend fun allesNeuEinlesen(): String {
-        bilder.vergiss()
+        vergissBilder()
         lies(Modus.HOERBUECHER, allesNeu = true)
         lies(Modus.MUSIK, allesNeu = true)
         val buchzahl = buecherDerDateien.size.let { if (it == 1) "1 Buch" else "$it Bücher" }
         return "Eingelesen: $buchzahl, ${titelzahl(musik.titel.size)}"
     }
 
-    /** Alle Titel, frisch eingelesen; für den m3u-Import. */
-    suspend fun aktuelleMusik(): Musikbibliothek {
+    /** Alle Titel, frisch eingelesen, für den m3u-Import; null, wenn der Ordner nicht antwortet. */
+    suspend fun aktuelleMusik(): Musikbibliothek? {
         lies(Modus.MUSIK, allesNeu = false)
-        return musik
+        return musik.takeIf { ordnerlage == Ordnerlage.BEREIT }
     }
 
     fun wechsleModus(neu: Modus) {
@@ -266,6 +277,11 @@ class Zustand(private val app: Application) {
     }
 
     private var sitzungsbild: Pair<String, ByteArray?>? = null
+
+    private fun vergissBilder() {
+        bilder.vergiss()
+        sitzungsbild = null
+    }
 
     /** Das Cover für den Sperrbildschirm; ein neues lädt im Hintergrund und meldet sich dann. */
     fun sitzungscover(kennung: String, inhalt: Abspielinhalt): ByteArray? {
@@ -287,32 +303,35 @@ class Zustand(private val app: Application) {
 
     // Löschen
 
-    /** Gibt den Grund zurück, wenn etwas stehen blieb. */
-    fun loesche(auftrag: Loeschauftrag): String? {
-        val fehler = try {
-            when (auftrag) {
-                is Loeschauftrag.EinBuch ->
-                    kernsteuerung.loesche(auftrag.buch, buecherDerDateien, quellen.getValue(Modus.HOERBUECHER))
-                is Loeschauftrag.EinTitel ->
-                    kernsteuerung.loesche(listOf(auftrag.titel), musik.titel, quellen.getValue(Modus.MUSIK))
-                is Loeschauftrag.EinAlbum ->
-                    kernsteuerung.loesche(auftrag.album.titel, musik.titel, quellen.getValue(Modus.MUSIK))
-            }
-            when (auftrag) {
-                is Loeschauftrag.EinBuch -> buecherDerDateien = buecherDerDateien.filter { it.url != auftrag.buch.url }
-                is Loeschauftrag.EinTitel -> musik = Musikbibliothek(musik.titel.filter { it.url != auftrag.titel.url })
-                is Loeschauftrag.EinAlbum -> {
-                    val weg = auftrag.album.titel.mapTo(HashSet()) { it.url }
-                    musik = Musikbibliothek(musik.titel.filter { it.url !in weg })
+    /** Eine Meldung mit Titel und Text, die bestätigt werden will. */
+    data class Meldung(val titel: String, val text: String)
+
+    /** Löschen und Import laufen auch weiter, wenn die Ansicht neu entsteht; was schiefging, steht danach hier. */
+    var meldung by mutableStateOf<Meldung?>(null)
+
+    fun loesche(auftrag: Loeschauftrag) {
+        bereich.launch {
+            try {
+                when (auftrag) {
+                    is Loeschauftrag.EinBuch -> {
+                        kernsteuerung.loesche(auftrag.buch, buecherDerDateien, quellen.getValue(Modus.HOERBUECHER))
+                        buecherDerDateien = buecherDerDateien.filter { it.url != auftrag.buch.url }
+                    }
+                    is Loeschauftrag.EinTitel -> loesche(listOf(auftrag.titel))
+                    is Loeschauftrag.EinAlbum -> loesche(auftrag.album.titel)
                 }
+            } catch (fehler: IOException) {
+                Log.w(MARKE, "Nicht gelöscht", fehler)
+                meldung = Meldung("Nicht gelöscht", fehler.message ?: "Die Datei ließ sich nicht löschen.")
             }
-            null
-        } catch (fehler: IOException) {
-            Log.w(MARKE, "Nicht gelöscht", fehler)
-            fehler.message ?: "Die Datei ließ sich nicht löschen."
+            einlesen()
         }
-        einlesen()
-        return fehler
+    }
+
+    private suspend fun loesche(titel: List<Titel>) {
+        kernsteuerung.loesche(titel, musik.titel, quellen.getValue(Modus.MUSIK))
+        val weg = titel.mapTo(HashSet()) { it.url }
+        musik = Musikbibliothek(musik.titel.filter { it.url !in weg })
     }
 
     // Import
@@ -333,36 +352,58 @@ class Zustand(private val app: Application) {
     var importiert by mutableStateOf(false)
         private set
 
-    /** Kopiert die Dateien in den Quellordner von [ziel]; gibt die Namen der gescheiterten zurück. */
-    suspend fun importiere(dateien: List<Importdatei>, ziel: Modus): List<String> {
-        val ordner = quellen[ziel] ?: return dateien.map { it.name }
-        importiert = true
-        val gescheitert = withContext(Dispatchers.IO) {
-            dateien.filter { datei ->
-                try {
-                    if ((ordner as? Geraeteordner)?.enthaelt(datei.uri) == true) return@filter false
-                    if (!istAudiodatei(datei.name)) throw IOException("Keine Audiodatei")
-                    Import.uebernehmen(datei.name, ordner) {
-                        app.contentResolver.openInputStream(datei.uri) ?: throw FileNotFoundException(datei.name)
-                    }
-                    false
-                } catch (fehler: IOException) {
-                    Log.w(MARKE, "Import gescheitert: ${datei.name}", fehler)
-                    true
-                } catch (fehler: SecurityException) {
-                    Log.w(MARKE, "Import nicht erlaubt: ${datei.name}", fehler)
-                    true
-                }
-            }.map { it.name }
+    /** Kopiert die Dateien in den Quellordner von [ziel]; [angekommen] läuft, wenn mindestens eine dort liegt. */
+    fun importiere(dateien: List<Importdatei>, ziel: Modus, angekommen: () -> Unit) {
+        val ordner = quellen[ziel]
+        if (ordner == null) {
+            meldung = Meldung("Nicht importiert", "Wähle zuerst einen Ordner für deine Dateien.")
+            return
         }
-        importiert = false
-        if (gescheitert.size < dateien.size) wechsleModus(ziel)
-        return gescheitert
+        importiert = true
+        bereich.launch {
+            val gescheitert = try {
+                withContext(Dispatchers.IO) { dateien.filterNot { uebernimm(it, ordner) }.map { it.name } }
+            } finally {
+                importiert = false
+            }
+            if (gescheitert.isNotEmpty()) {
+                val rest = if (gescheitert.size > 8) "\n… und ${gescheitert.size - 8} weitere" else ""
+                meldung = Meldung("Nicht importiert", gescheitert.take(8).joinToString("\n") + rest)
+            }
+            if (gescheitert.size < dateien.size) {
+                wechsleModus(ziel)
+                angekommen()
+            }
+        }
     }
 
-    suspend fun bytes(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+    private fun uebernimm(datei: Importdatei, ordner: Quellordner): Boolean = try {
+        if ((ordner as? Geraeteordner)?.enthaelt(datei.uri) != true) {
+            if (!istAudiodatei(datei.name)) throw IOException("Keine Audiodatei")
+            Import.uebernehmen(datei.name, ordner) {
+                app.contentResolver.openInputStream(datei.uri) ?: throw FileNotFoundException(datei.name)
+            }
+        }
+        true
+    } catch (fehler: Exception) {
+        // Fremde Anbieter werfen auch anderes als IOException, etwa ohne Leserecht.
+        Log.w(MARKE, "Import gescheitert: ${datei.name}", fehler)
+        false
+    }
+
+    /** Der Inhalt einer gewählten Datei; null, wenn sie nicht lesbar oder größer als [hoechstens] ist. */
+    suspend fun bytes(uri: Uri, hoechstens: Int): ByteArray? = withContext(Dispatchers.IO) {
         try {
-            app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            app.contentResolver.openInputStream(uri)?.use { strom ->
+                val ziel = ByteArrayOutputStream()
+                val puffer = ByteArray(1 shl 16)
+                var anzahl = strom.read(puffer)
+                while (anzahl >= 0 && ziel.size() + anzahl <= hoechstens) {
+                    ziel.write(puffer, 0, anzahl)
+                    anzahl = strom.read(puffer)
+                }
+                if (anzahl < 0) ziel.toByteArray() else null
+            }
         } catch (fehler: IOException) {
             Log.w(MARKE, "Datei nicht lesbar", fehler)
             null
@@ -374,7 +415,10 @@ class Zustand(private val app: Application) {
 
     // Ganz unten, damit alles darüber schon da ist.
     init {
-        einstellungen.getString(BAUM, null)?.let { oeffne(Uri.parse(it)) }
+        // Aus einer Sicherung auf einem neuen Handy kommt die Adresse ohne die Erlaubnis: Dann gilt kein Ordner als gewählt.
+        einstellungen.getString(BAUM, null)?.let(Uri::parse)
+            ?.takeIf { gemerkt -> app.contentResolver.persistedUriPermissions.any { it.uri == gemerkt && it.isReadPermission } }
+            ?.let(::oeffne)
     }
 
     private companion object {

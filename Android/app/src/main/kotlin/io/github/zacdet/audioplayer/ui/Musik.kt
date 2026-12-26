@@ -143,10 +143,20 @@ fun Musikansicht(ansicht: Ansicht) {
 }
 
 @Composable
-fun <T> Sortierknopf(werte: List<T>, gewaehlt: T, name: (T) -> String, waehle: (T) -> Unit) {
+fun <T> Sortierknopf(werte: List<T>, gewaehlt: T, name: (T) -> String, mitText: Boolean = false, waehle: (T) -> Unit) {
     var offen by remember { mutableStateOf(false) }
     Box {
-        Symbolknopf(Symbole.sortieren, "Sortieren", farbe = farben.akzent, zustandstext = name(gewaehlt)) { offen = true }
+        if (mitText) {
+            Row(
+                Modifier.height(48.dp).antippbar("Sortieren") { offen = true }.padding(start = 8.dp),
+                Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+            ) {
+                Icon(Symbole.sortieren, "Sortieren", Modifier.size(20.dp), tint = farben.akzent)
+                Schriftzug(name(gewaehlt), stil = Schrift.klein, farbe = farben.akzent)
+            }
+        } else {
+            Symbolknopf(Symbole.sortieren, "Sortieren", farbe = farben.akzent, zustandstext = name(gewaehlt)) { offen = true }
+        }
         Menue(offen, { offen = false }) {
             werte.map { wert -> Menuepunkt(name(wert), if (wert == gewaehlt) Symbole.haken else null) { waehle(wert) } }
         }
@@ -379,7 +389,7 @@ fun Titelzeile(ansicht: Ansicht, titel: Titel, unterzeile: String?, nummer: Int?
     val bewertung = z.daten.bewertung(titel)
     val alsNaechstes = Wischaktion("Als Nächstes", Symbole.alsNaechstes, farben.akzent, farben.aufAkzent) {
         z.steuerung.anhaengen(titel)
-        z.hinweis = "„${titel.name}“ kommt als Nächstes."
+        z.hinweis = "„${titel.name}“ steht jetzt in „Als Nächstes“."
     }
     val zuPlaylist = Wischaktion("Zu Playlist", Symbole.zuPlaylist, Color(0xFF5856D6)) { ansicht.fenster = Fenster.Playlistwahl(titel) }
     Wischzeile(alsNaechstes.takeIf { titel.abspielbar && wischbar }, zuPlaylist.takeIf { wischbar }) {

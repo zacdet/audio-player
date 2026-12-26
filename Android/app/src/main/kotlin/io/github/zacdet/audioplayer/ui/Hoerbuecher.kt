@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -77,7 +80,7 @@ fun Hoerbuchansicht(ansicht: Ansicht) {
             Hoerbuchauswahl.BUECHER -> {
                 item {
                     val sortieren: @Composable () -> Unit = {
-                        Sortierknopf(Hoerbuchsortierung.entries, z.hoerbuchsortierung, { it.bezeichnung }) { z.hoerbuchsortierung = it }
+                        Sortierknopf(Hoerbuchsortierung.entries, z.hoerbuchsortierung, { it.bezeichnung }, mitText = true) { z.hoerbuchsortierung = it }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (z.linkshaender) sortieren()
@@ -276,7 +279,11 @@ fun Suchseite(ansicht: Ansicht) {
         }
         val ergebnis = Suche.treffer(ansicht.suchbegriff, modus, z.buecher, z.musik)
         if (ergebnis.istLeer) return@Column Leer(Symbole.suchen, "Keine Treffer", "Nichts gefunden für „${ansicht.suchbegriff.trim()}“.")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalPlatzUnten.current)) {
+        // Beim Blättern geht die Tastatur weg; solange sie da ist, endet die Liste über ihr.
+        val liste = rememberLazyListState()
+        val tastatur = LocalFocusManager.current
+        LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) tastatur.clearFocus() }
+        LazyColumn(Modifier.fillMaxSize().imePadding(), liste, PaddingValues(bottom = LocalPlatzUnten.current)) {
             when (ergebnis) {
                 is Suchergebnis.Hoerbuecher -> items(ergebnis.buecher, key = { it.id }) { Box(Modifier.padding(horizontal = Rand)) { Buchzeile(ansicht, it) } }
                 is Suchergebnis.Musik -> {

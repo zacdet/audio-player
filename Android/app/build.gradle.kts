@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "io.github.zacdet.audioplayer"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "io.github.zacdet.audioplayer"
@@ -25,6 +25,7 @@ android {
         if (schluesseldatei != null) {
             create("release") {
                 storeFile = file(schluesseldatei)
+                storeType = "pkcs12"
                 storePassword = providers.environmentVariable("LAUSCHER_KEYSTORE_PASSWORT").get()
                 keyAlias = "lauscher"
                 keyPassword = providers.environmentVariable("LAUSCHER_KEYSTORE_PASSWORT").get()

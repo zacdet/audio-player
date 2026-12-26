@@ -115,7 +115,8 @@ class Geraeteordner private constructor(
             ?: throw IOException("„$name“ ließ sich nicht anlegen.")
         try {
             (inhalte.openOutputStream(neu) ?: throw IOException("„$name“ ließ sich nicht schreiben.")).use { inhalt.copyTo(it) }
-        } catch (fehler: IOException) {
+        } catch (fehler: Exception) {
+            // Sonst erscheint die halbe Datei in der Bibliothek.
             runCatching { DocumentsContract.deleteDocument(inhalte, neu) }
             throw fehler
         }

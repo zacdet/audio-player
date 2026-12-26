@@ -128,6 +128,7 @@ class Media3Engine(private val context: Context) : AudioEngine {
 
     private fun ruhen() {
         handler.removeCallbacks(takt)
+        handler.removeCallbacks(nochmal)
         audio.abandonAudioFocusRequest(fokus)
     }
 
@@ -167,9 +168,20 @@ class Media3Engine(private val context: Context) : AudioEngine {
     }
 
     override fun abspielen() {
+        handler.removeCallbacks(nochmal)
+        fokusversuche = 0
+        starten()
+    }
+
+    private var fokusversuche = 0
+    private val nochmal = Runnable { starten() }
+
+    private fun starten() {
         if (audio.requestAudioFocus(fokus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            // Etwa während eines Anrufs. Erst nach dem Befehl melden, sonst zeigt die Steuerung „spielt“.
-            handler.post { vomSystemAngehalten() }
+            // Ab Android 15 bekommt den Fokus nur, wer sichtbar ist oder einen Vordergrunddienst hat. Nach langer
+            // Pause startet der Dienst erst, wenn die Steuerung „spielt“ meldet: deshalb kurz darauf noch einmal.
+            // Bleibt es dabei (etwa während eines Anrufs), hält die Wiedergabe an.
+            if (fokusversuche++ < FOKUSVERSUCHE) handler.postDelayed(nochmal, FOKUSPAUSE) else handler.post { vomSystemAngehalten() }
             return
         }
         einblendenBeimStart?.let {
@@ -308,6 +320,8 @@ class Media3Engine(private val context: Context) : AudioEngine {
     private companion object {
         const val MARKE = "Lauscher"
         const val TAKT = 200L
+        const val FOKUSVERSUCHE = 6
+        const val FOKUSPAUSE = 250L
         fun millis(sekunden: Double): Long = (sekunden * 1000).toLong()
     }
 }

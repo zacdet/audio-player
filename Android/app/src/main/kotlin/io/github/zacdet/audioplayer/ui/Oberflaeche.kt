@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import io.github.zacdet.audioplayer.Bilder
 import io.github.zacdet.audioplayer.Coverquelle
 import io.github.zacdet.audioplayer.Loeschauftrag
 import io.github.zacdet.audioplayer.Zeitangabe
@@ -75,13 +76,17 @@ import io.github.zacdet.audioplayer.kern.Autor
 import io.github.zacdet.audioplayer.kern.Bewertung
 import io.github.zacdet.audioplayer.kern.Buch
 import io.github.zacdet.audioplayer.kern.Kuenstler
+import io.github.zacdet.audioplayer.kern.M3uImport
 import io.github.zacdet.audioplayer.kern.MiniPlayer
 import io.github.zacdet.audioplayer.kern.Modus
 import io.github.zacdet.audioplayer.kern.Playlist
 import io.github.zacdet.audioplayer.kern.Playlistcover
 import io.github.zacdet.audioplayer.kern.Titel
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Eine Seite über der Übersicht. Sie merkt sich nur Kennungen, der Inhalt kommt immer frisch aus der Bibliothek. */
 sealed interface Seite {
@@ -135,7 +140,7 @@ enum class Blatt { ALS_NAECHSTES, KAPITEL, LESEZEICHEN, TEMPO }
 
 /** Wo man in der App gerade ist. */
 @Stable
-class Ansicht(val zustand: Zustand) {
+class Ansicht(val zustand: Zustand, private val bereich: CoroutineScope) {
     val seiten = mutableStateListOf<Seite>()
     var sucht by mutableStateOf(false)
     var suchbegriff by mutableStateOf("")
@@ -144,6 +149,63 @@ class Ansicht(val zustand: Zustand) {
     var fenster by mutableStateOf<Fenster?>(null)
     var blatt by mutableStateOf<Blatt?>(null)
     var coverFuer by mutableStateOf<Playlist?>(null)
+
+    /** Für welche Playlist die Bildauswahl gerade offen ist. */
+    var coverziel: Playlist? = null
+
+    // „Bibliothek neu einlesen“ und m3u-Import laufen weiter, wenn man die Einstellungen schließt.
+
+    var liestNeu by mutableStateOf(false)
+        private set
+    var einleseergebnis by mutableStateOf<String?>(null)
+        private set
+    var m3uErgebnis by mutableStateOf<M3uImport?>(null)
+        private set
+    var m3uFehler by mutableStateOf<String?>(null)
+        private set
+
+    fun liesNeuEin() {
+        if (liestNeu) return
+        liestNeu = true
+        bereich.launch {
+            einleseergebnis = zustand.allesNeuEinlesen()
+            liestNeu = false
+        }
+    }
+
+    fun importiereM3u(datei: Uri) {
+        m3uErgebnis = null
+        m3uFehler = null
+        bereich.launch {
+            val name = zustand.importdateien(listOf(datei)).single().name
+            // Erst die Endung: Eine versehentlich gewählte Audiodatei gehört nicht in den Speicher.
+            if (!Regex("""\.m3u8?$""", RegexOption.IGNORE_CASE).containsMatchIn(name)) {
+                m3uFehler = "„$name“ ist keine .m3u-Datei."
+                return@launch
+            }
+            val inhalt = zustand.bytes(datei, hoechstens = 8 shl 20)
+            val musik = zustand.aktuelleMusik()
+            when {
+                inhalt == null -> m3uFehler = "Die Datei konnte nicht gelesen werden."
+                musik == null -> m3uFehler = "Dein Ordner ist gerade nicht erreichbar."
+                else -> m3uErgebnis = zustand.daten.importiereM3u(name, inhalt, musik.titel)
+            }
+        }
+    }
+
+    fun setzeCover(bild: Uri) {
+        val playlist = coverziel ?: return
+        bereich.launch {
+            try {
+                // Große Fotos zuerst abseits des Haupt-Threads verkleinern.
+                val klein = zustand.bytes(bild, hoechstens = 64 shl 20)?.let { withContext(Dispatchers.Default) { Bilder.quadrat(it, 1200) } }
+                zustand.daten.setzeCover(klein ?: throw Playlistcover.KeinBild(), playlist)
+                zustand.bilder.vergiss()
+            } catch (_: IOException) {
+                fenster = Fenster.Meldung("Cover nicht gesetzt", "Das Bild ließ sich nicht laden.")
+            }
+        }
+    }
 
     fun oeffne(seite: Seite) {
         if (seiten.lastOrNull() != seite) seiten.add(seite)
@@ -192,13 +254,19 @@ class Ansicht(val zustand: Zustand) {
     }
 
     /** Dateien aus Dateiauswahl, „Öffnen mit“ oder „Teilen“: Erst die Frage, dann der Import. */
-    suspend fun importiereNachFrage(uris: List<Uri>) {
+    fun importiereNachFrage(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        val dateien = zustand.importdateien(uris)
-        playerOffen = false
-        einstellungenOffen = false
-        val offen = (fenster as? Fenster.Importfrage)?.dateien.orEmpty()
-        fenster = Fenster.Importfrage(offen + dateien)
+        if (zustand.ordnerlage == Zustand.Ordnerlage.FEHLT) {
+            fenster = Fenster.Meldung("Noch kein Ordner", "Wähle zuerst einen Ordner für deine Dateien und teile sie danach noch einmal.")
+            return
+        }
+        bereich.launch {
+            val dateien = zustand.importdateien(uris)
+            playerOffen = false
+            einstellungenOffen = false
+            val offen = (fenster as? Fenster.Importfrage)?.dateien.orEmpty()
+            fenster = Fenster.Importfrage(offen + dateien)
+        }
     }
 }
 
@@ -221,24 +289,11 @@ fun Hauptansicht(ansicht: Ansicht) {
     }
 
     val ordnerwahl = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(z::waehleOrdner) }
-    val dateiwahl = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-        ablauf.launch { ansicht.importiereNachFrage(it) }
-    }
-    var coverziel by remember { mutableStateOf<Playlist?>(null) }
-    val bildwahl = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { bild ->
-        val playlist = coverziel
-        if (bild != null && playlist != null) ablauf.launch {
-            try {
-                z.daten.setzeCover(z.bytes(bild) ?: throw Playlistcover.KeinBild(), playlist)
-                z.bilder.vergiss()
-            } catch (_: IOException) {
-                ansicht.fenster = Fenster.Meldung("Cover nicht gesetzt", "Das Bild ließ sich nicht laden.")
-            }
-        }
-    }
+    val dateiwahl = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { ansicht.importiereNachFrage(it) }
+    val bildwahl = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(ansicht::setzeCover) }
     LaunchedEffect(ansicht.coverFuer) {
         ansicht.coverFuer?.let {
-            coverziel = it
+            ansicht.coverziel = it
             ansicht.coverFuer = null
             bildwahl.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
@@ -287,6 +342,12 @@ fun Hauptansicht(ansicht: Ansicht) {
                 }
             }
         }
+        LaunchedEffect(z.meldung) {
+            z.meldung?.let {
+                ansicht.fenster = Fenster.Meldung(it.titel, it.text)
+                z.meldung = null
+            }
+        }
         SnackbarHost(meldungen, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 76.dp))
         Fensterinhalt(ansicht)
     }
@@ -313,7 +374,8 @@ private fun Bibliotheksansicht(ansicht: Ansicht, importieren: () -> Unit) {
     val dichte = LocalDensity.current
     var hoehe by remember { mutableIntStateOf(0) }
     val leiste = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val mini = z.laufend.miniPlayer
+    // Bei der Suche gehört der Platz den Treffern und der Tastatur.
+    val mini = z.laufend.miniPlayer.takeIf { !ansicht.sucht || ansicht.seiten.isNotEmpty() }
     val platz = if (mini == null) leiste + 8.dp else with(dichte) { hoehe.toDp() }
 
     Box(Modifier.fillMaxSize()) {

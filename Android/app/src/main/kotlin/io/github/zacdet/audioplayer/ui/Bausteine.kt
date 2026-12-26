@@ -1,5 +1,6 @@
 package io.github.zacdet.audioplayer.ui
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,10 +36,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.StarHalf
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.automirrored.rounded.StarHalf
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -85,6 +86,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -117,8 +119,9 @@ fun Cover(zustand: Zustand, quelle: Coverquelle, modifier: Modifier = Modifier, 
     ) {
         val kante = with(LocalDensity.current) { maxWidth.roundToPx() }
         var bild by remember(quelle.kennung, quelle.vorhanden) { mutableStateOf(zustand.bilder.vorhanden(quelle.kennung, kante)) }
-        LaunchedEffect(quelle.kennung, quelle.vorhanden) {
-            if (bild == null && quelle.vorhanden) bild = zustand.bilder.lade(quelle.kennung, kante) { zustand.cover(quelle) }
+        // Nach geänderten Dateien neu laden; bis dahin bleibt das alte Bild stehen.
+        LaunchedEffect(quelle.kennung, quelle.vorhanden, zustand.bilder.stand) {
+            if (quelle.vorhanden) bild = zustand.bilder.lade(quelle.kennung, kante) { zustand.cover(quelle) }
         }
         val da = bild
         if (da != null) {
@@ -145,8 +148,15 @@ fun Laufschrift(
     zeilen: Int = 1,
     mittig: Boolean = false,
 ) {
+    // Wer in Android „Animationen entfernen“ gewählt hat, bekommt „…“ statt Bewegung.
+    val steht = remember { !ValueAnimator.areAnimatorsEnabled() }
     var zuLang by remember(text, zeilen) { mutableStateOf(zeilen == 1) }
-    if (zuLang) {
+    if (steht) {
+        Text(
+            text, modifier, color = farbe, style = stil, fontWeight = gewicht, maxLines = zeilen, overflow = TextOverflow.Ellipsis,
+            textAlign = if (mittig) TextAlign.Center else null,
+        )
+    } else if (zuLang) {
         Text(
             text, modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2000, velocity = 35.dp),
             color = farbe, style = stil, fontWeight = gewicht, maxLines = 1, softWrap = false,
@@ -456,15 +466,19 @@ fun Ziehbalken(stelle: Double, dauer: Double, farbe: Color, name: String, ansage
                     fun wert(x: Float) = (x / size.width).coerceIn(0f, 1f) * dauer
                     var letzte = wert(unten.position.x)
                     zieht = true
-                    melden(letzte)
-                    val losgelassen = horizontalDrag(unten.id) {
-                        it.consume()
-                        letzte = wert(it.position.x)
+                    try {
                         melden(letzte)
+                        val losgelassen = horizontalDrag(unten.id) {
+                            it.consume()
+                            letzte = wert(it.position.x)
+                            melden(letzte)
+                        }
+                        if (losgelassen) spulen(letzte)
+                    } finally {
+                        // Auch wenn der Titel mitten im Ziehen wechselt.
+                        zieht = false
+                        melden(null)
                     }
-                    if (losgelassen) spulen(letzte)
-                    zieht = false
-                    melden(null)
                 }
             }
             .semantics {

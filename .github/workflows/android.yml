@@ -33,6 +33,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.4"
+          cache-read-only: false
       - run: gradle :kern:test --console=plain
 
   app:
@@ -51,6 +52,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.4"
+          cache-read-only: false
       - run: gradle :app:assembleDebug :app:lintDebug --console=plain
 
   rundgang:
@@ -66,6 +68,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.4"
+          cache-read-only: false
       - name: Beschleunigung für den Emulator freigeben
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -75,7 +78,11 @@ jobs:
         run: |
           (command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)) > /dev/null
           scripts/android/demo-bibliothek.sh "$RUNNER_TEMP/demo" & demo=$!
-          (cd Android && gradle :app:assembleDebug :app:assembleDebugAndroidTest --console=plain)
+          # Die Release-Fassung braucht eine Signatur; für die Probe genügt ein Wegwerfschlüssel.
+          export LAUSCHER_KEYSTORE="$RUNNER_TEMP/probe.p12" LAUSCHER_KEYSTORE_PASSWORT=nur-zur-probe
+          keytool -genkeypair -keystore "$LAUSCHER_KEYSTORE" -storetype pkcs12 -storepass "$LAUSCHER_KEYSTORE_PASSWORT" \
+            -alias lauscher -keyalg RSA -keysize 2048 -validity 2 -dname CN=Probe
+          (cd Android && gradle :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --console=plain)
           wait $demo
       - uses: reactivecircus/android-emulator-runner@v2.38.0
         with:

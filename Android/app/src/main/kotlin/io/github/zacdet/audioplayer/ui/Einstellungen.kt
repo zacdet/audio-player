@@ -40,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,7 +70,6 @@ import io.github.zacdet.audioplayer.kern.Akzentvorschlag
 import io.github.zacdet.audioplayer.kern.Bibliotheksdaten
 import io.github.zacdet.audioplayer.kern.Erscheinungsbild
 import io.github.zacdet.audioplayer.kern.Farbwert
-import io.github.zacdet.audioplayer.kern.M3uImport
 import io.github.zacdet.audioplayer.kern.importiereM3u
 import io.github.zacdet.audioplayer.titelzahl
 import io.github.zacdet.audioplayer.ui.Schrift.ziffern
@@ -113,7 +111,7 @@ fun Einstellungen(ansicht: Ansicht, ordnerWaehlen: () -> Unit) {
                 }
             }
             Gruppe("Musik", "Nicht zwischen direkt aufeinanderfolgenden Titeln eines Albums und nie bei Hörbüchern.") { Ueberblenden(z) }
-            Bibliothek(z, ordnerWaehlen)
+            Bibliothek(ansicht, ordnerWaehlen)
         }
     }
     if (farbwahlOffen) Unterblatt({ farbwahlOffen = false }) {
@@ -217,41 +215,18 @@ private fun Ueberblenden(z: Zustand) {
 }
 
 @Composable
-private fun Bibliothek(z: Zustand, ordnerWaehlen: () -> Unit) {
-    val ablauf = rememberCoroutineScope()
-    var importiert by remember { mutableStateOf<M3uImport?>(null) }
-    var fehler by remember { mutableStateOf<String?>(null) }
-    var liest by remember { mutableStateOf(false) }
-    var eingelesen by remember { mutableStateOf<String?>(null) }
-    val dateiwahl = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        importiert = null
-        fehler = null
-        ablauf.launch {
-            val name = withContext(Dispatchers.IO) { z.anzeigename(uri) }
-            val inhalt = z.bytes(uri)
-            when {
-                !Regex("""\.m3u8?$""", RegexOption.IGNORE_CASE).containsMatchIn(name) -> fehler = "„$name“ ist keine .m3u-Datei."
-                inhalt == null -> fehler = "Die Datei konnte nicht gelesen werden."
-                else -> importiert = z.daten.importiereM3u(name, inhalt, z.aktuelleMusik().titel)
-            }
-        }
-    }
+private fun Bibliothek(ansicht: Ansicht, ordnerWaehlen: () -> Unit) {
+    val z = ansicht.zustand
+    val dateiwahl = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(ansicht::importiereM3u) }
     Gruppe("Bibliothek") {
         Knopfzeile("Playlist aus .m3u importieren") { dateiwahl.launch(arrayOf("*/*")) }
         Linie()
-        Knopfzeile("Bibliothek neu einlesen", eingelesen.takeIf { !liest }, liest) {
-            liest = true
-            ablauf.launch {
-                eingelesen = z.allesNeuEinlesen()
-                liest = false
-            }
-        }
+        Knopfzeile("Bibliothek neu einlesen", ansicht.einleseergebnis.takeIf { !ansicht.liestNeu }, ansicht.liestNeu, tue = ansicht::liesNeuEin)
         Linie()
         Knopfzeile("Ordner", z.ordnername?.let { "„$it“ mit „Musik“ und „Hörbücher“ · tippen zum Ändern" }, tue = ordnerWaehlen)
     }
-    fehler?.let { Schriftzug(it, Modifier.padding(16.dp), Schrift.klein, farben.zweitschrift, zeilen = 4) }
-    importiert?.let { ergebnis ->
+    ansicht.m3uFehler?.let { Schriftzug(it, Modifier.padding(16.dp), Schrift.klein, farben.zweitschrift, zeilen = 4) }
+    ansicht.m3uErgebnis?.let { ergebnis ->
         Gruppe("Import") {
             Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Icon(Symbole.haken, null, tint = farben.akzent)
@@ -267,6 +242,8 @@ private fun Bibliothek(z: Zustand, ordnerWaehlen: () -> Unit) {
             for (zeile in ergebnis.nichtGefunden.take(200)) {
                 Schriftzug(zeile, Modifier.padding(vertical = 6.dp), Schrift.fuss.copy(fontFamily = FontFamily.Monospace), farben.zweitschrift, zeilen = 2)
             }
+            val rest = ergebnis.nichtGefunden.size - 200
+            if (rest > 0) Schriftzug("… und $rest weitere", Modifier.padding(vertical = 6.dp), Schrift.fuss, farben.zweitschrift)
         }
     }
 }

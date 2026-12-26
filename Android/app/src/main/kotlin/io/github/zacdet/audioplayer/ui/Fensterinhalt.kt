@@ -24,7 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,13 +45,11 @@ import io.github.zacdet.audioplayer.kern.Hoerbuchordnung
 import io.github.zacdet.audioplayer.kern.Import
 import io.github.zacdet.audioplayer.kern.Modus
 import io.github.zacdet.audioplayer.kern.Titel
-import kotlinx.coroutines.launch
 
 /** Zeigt das offene Fenster der Ansicht. */
 @Composable
 fun Fensterinhalt(ansicht: Ansicht) {
     val z = ansicht.zustand
-    val ablauf = rememberCoroutineScope()
     // Ein Fenster kann beim Schließen schon das nächste geöffnet haben; das bleibt.
     val fenster = ansicht.fenster ?: return
     val schliessen = { if (ansicht.fenster === fenster) ansicht.fenster = null }
@@ -73,7 +71,7 @@ fun Fensterinhalt(ansicht: Ansicht) {
             z.daten.loesche(fenster.playlist)
         }
         is Fenster.Loeschen -> Loeschabfrage(fenster.auftrag.name, fenster.auftrag.hinweis, fenster.auftrag.knopf, schliessen) {
-            z.loesche(fenster.auftrag)?.let { ansicht.fenster = Fenster.Meldung("Nicht gelöscht", it) }
+            z.loesche(fenster.auftrag)
         }
         is Fenster.LesezeichenSetzen -> Namensabfrage(
             "Lesezeichen setzen", "an der Stelle ${Zeitangabe.stelle(fenster.stelle, fenster.buch)}", "", schliessen, "Notiz (optional)", "Setzen",
@@ -81,12 +79,7 @@ fun Fensterinhalt(ansicht: Ansicht) {
         is Fenster.Importfrage -> Unterblatt(schliessen) {
             Importfrage(fenster) { ziel ->
                 schliessen()
-                ablauf.launch {
-                    val gescheitert = z.importiere(fenster.dateien, ziel)
-                    if (gescheitert.isNotEmpty()) ansicht.fenster = Fenster.Meldung(
-                        "Nicht importiert", gescheitert.take(8).joinToString("\n") + if (gescheitert.size > 8) "\n… und ${gescheitert.size - 8} weitere" else "",
-                    )
-                }
+                z.importiere(fenster.dateien, ziel, ansicht::sucheBeenden)
             }
         }
         is Fenster.Meldung -> AlertDialog(
@@ -100,7 +93,7 @@ fun Fensterinhalt(ansicht: Ansicht) {
 private fun Namensabfrage(
     titel: String, hinweis: String?, vorschlag: String, schliessen: () -> Unit, feld: String = "Name", knopf: String = "Sichern", fertig: (String) -> Unit,
 ) {
-    var text by remember { mutableStateOf(TextFieldValue(vorschlag, TextRange(vorschlag.length))) }
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(vorschlag, TextRange(vorschlag.length))) }
     val fokus = remember { FocusRequester() }
     LaunchedEffect(Unit) { fokus.requestFocus() }
     val sichern = {
