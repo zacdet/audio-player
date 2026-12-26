@@ -9,7 +9,9 @@ apks=Android/app/build/outputs/apk
 mkdir -p "$bilder"
 
 adb shell settings put system screen_off_timeout 1800000
-adb push "$demo" /sdcard/Lauscher > /dev/null
+# Der Speicher ist erst eine Weile nach dem Start eingehängt.
+for _ in $(seq 60); do adb shell mkdir -p /sdcard/Lauscher 2> /dev/null && break; sleep 2; done
+adb push "$demo/." /sdcard/Lauscher > /dev/null || exit 1
 adb install -r "$apks/debug/app-debug.apk"
 adb install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 adb logcat -c
