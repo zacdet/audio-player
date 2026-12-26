@@ -5,7 +5,7 @@ import java.io.EOFException
 import java.util.Base64
 
 /** Vorbis-Kommentare, wie FLAC und Ogg sie tragen. */
-internal class Vorbiskommentar(daten: ByteArray, private val mitCover: Boolean, start: Int = 0) {
+internal class Vorbiskommentar(leser: Leser, start: Long, ende: Long, private val mitCover: Boolean) {
     val texte = Texte()
     var hatCover = false
         private set
@@ -14,14 +14,13 @@ internal class Vorbiskommentar(daten: ByteArray, private val mitCover: Boolean, 
 
     init {
         try {
-            val leser = Leser(Speicherquelle(daten))
-            var stelle = start + 4 + leser.u32le(start.toLong())
+            var stelle = start + 4 + leser.u32le(start)
             val anzahl = leser.u32le(stelle)
             stelle += 4
             var i = 0L
-            while (i++ < anzahl) {
-                val laenge = leser.u32le(stelle).toInt()
-                eintrag(String(leser.bytes(stelle + 4, laenge), Charsets.UTF_8))
+            while (i++ < anzahl && stelle + 4 <= ende) {
+                val laenge = leser.u32le(stelle)
+                eintrag(leser, stelle + 4, minOf(laenge, ende - stelle - 4))
                 stelle += 4 + laenge
             }
         } catch (_: EOFException) {
@@ -29,22 +28,20 @@ internal class Vorbiskommentar(daten: ByteArray, private val mitCover: Boolean, 
         }
     }
 
-    private fun eintrag(text: String) {
-        val name = text.substringBefore('=', "")
-        val wert = text.substringAfter('=', "")
-        when (name.uppercase()) {
-            "" -> Unit
-            "METADATA_BLOCK_PICTURE" -> {
-                hatCover = true
-                if (mitCover) {
-                    try {
-                        bild(Base64.getMimeDecoder().decode(wert))
-                    } catch (_: IllegalArgumentException) {
-                        // Kein Base64: kein Cover.
-                    }
-                }
+    private fun eintrag(leser: Leser, stelle: Long, laenge: Long) {
+        if (laenge > BILDNAME.length && leser.ascii(stelle, BILDNAME.length).equals(BILDNAME, ignoreCase = true)) {
+            hatCover = true
+            if (!mitCover || laenge > Leser.GRENZE) return
+            val wert = leser.bytes(stelle + BILDNAME.length, (laenge - BILDNAME.length).toInt())
+            try {
+                bild(Base64.getMimeDecoder().decode(wert))
+            } catch (_: IllegalArgumentException) {
+                // Kein Base64: kein Cover.
             }
-            else -> texte.merke(name, wert)
+        } else if (laenge in 1..Leser.TEXTGRENZE) {
+            val text = String(leser.bytes(stelle, laenge.toInt()), Charsets.UTF_8)
+            val name = text.substringBefore('=', "")
+            if (name.isNotEmpty()) texte.merke(name, text.substringAfter('='))
         }
     }
 
@@ -80,7 +77,9 @@ internal class Vorbiskommentar(daten: ByteArray, private val mitCover: Boolean, 
 
     companion object {
         /** Ein Kommentar ohne Einträge. */
-        fun leer(mitCover: Boolean) = Vorbiskommentar(ByteArray(8), mitCover)
+        fun leer(mitCover: Boolean) = Vorbiskommentar(Leser(Speicherquelle(ByteArray(8))), 0, 8, mitCover)
+
+        private const val BILDNAME = "METADATA_BLOCK_PICTURE="
     }
 }
 
@@ -100,7 +99,7 @@ internal object Flac {
                     val proben = (leser.u8(inhalt + 13) and 15).toLong() shl 32 or leser.u32(inhalt + 14)
                     if (rate > 0) dauer = proben.toDouble() / rate
                 }
-                4 -> kommentar = Vorbiskommentar(leser.bytes(inhalt, laenge), mitCover)
+                4 -> kommentar = Vorbiskommentar(leser, inhalt, minOf(inhalt + laenge, leser.laenge), mitCover)
                 6 -> bilder.add(inhalt to laenge)
             }
             stelle = inhalt + laenge
@@ -115,7 +114,7 @@ internal object Flac {
 internal object Ogg {
     fun lies(leser: Leser, anfang: Long, mitCover: Boolean): Dateiangaben? {
         val nummer = leser.u32le(anfang + 14)
-        val pakete = pakete(leser, anfang, nummer)
+        val pakete = pakete(leser, anfang, nummer, if (mitCover) Leser.GRENZE else Leser.TEXTGRENZE)
         val kopf = pakete.firstOrNull() ?: return null
         val zweites = pakete.getOrNull(1) ?: ByteArray(0)
         val innen = Leser(Speicherquelle(kopf))
@@ -142,17 +141,17 @@ internal object Ogg {
         if (rate <= 0) return null
         val ende = letzteStelle(leser, nummer) ?: return null
         val kommentar =
-            if (zweites.size > kommentarstelle) Vorbiskommentar(zweites, mitCover, kommentarstelle)
+            if (zweites.size > kommentarstelle) Vorbiskommentar(Leser(Speicherquelle(zweites)), kommentarstelle.toLong(), zweites.size.toLong(), mitCover)
             else Vorbiskommentar.leer(mitCover)
         return kommentar.angaben((ende - vorlauf).toDouble() / rate)
     }
 
-    /** Die ersten beiden Pakete der Spur: Kopf und Kommentar, auch über mehrere Seiten. */
-    private fun pakete(leser: Leser, anfang: Long, nummer: Long): List<ByteArray> {
+    /** Die ersten beiden Pakete der Spur: Kopf und Kommentar, auch über mehrere Seiten; ab [grenze] abgeschnitten. */
+    private fun pakete(leser: Leser, anfang: Long, nummer: Long, grenze: Int): List<ByteArray> {
         val fertig = mutableListOf<ByteArray>()
         val laufend = ByteArrayOutputStream()
         var stelle = anfang
-        while (fertig.size < 2 && leser.ascii(stelle, 4) == "OggS" && laufend.size() < Leser.GRENZE) {
+        while (fertig.size < 2 && leser.ascii(stelle, 4) == "OggS" && laufend.size() < grenze) {
             val abschnitte = leser.u8(stelle + 26)
             var inhalt = stelle + 27 + abschnitte
             val gehoert = leser.u32le(stelle + 14) == nummer
@@ -169,6 +168,7 @@ internal object Ogg {
             }
             stelle = inhalt
         }
+        if (fertig.size == 1 && laufend.size() > 0) fertig.add(laufend.toByteArray())
         return fertig
     }
 

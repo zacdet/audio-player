@@ -50,9 +50,9 @@ class Einlesestand(val datei: File) {
     /** Scheitert das Schreiben, wird beim nächsten Mal mehr gelesen. */
     internal fun <A> speichern(ordner: Quellordner, dateien: Map<String, GemerkteDatei<A>>, art: KSerializer<A>) {
         try {
-            schreibeInEinemZug(datei, json.encodeToString(GemerkterOrdner.serializer(art), GemerkterOrdner(VERSION, ordner.kennung, dateien)))
+            schreibeInEinemZug(datei, json.encodeToString(GemerkterOrdner.serializer(art), GemerkterOrdner(VERSION, ordner.kennung, dateien)).toByteArray())
         } catch (_: IOException) {
-            datei.delete()
+            // Der alte Stand bleibt; was sich seitdem geändert hat, verrät der Dateistempel.
         }
     }
 }
@@ -73,14 +73,19 @@ class Abgleich<T>(
 )
 
 /** Ersetzt [ziel] in einem Zug: Bricht das Schreiben ab, bleibt die alte Datei ganz. */
-internal fun schreibeInEinemZug(ziel: File, text: String) {
+internal fun schreibeInEinemZug(ziel: File, inhalt: ByteArray) {
     ziel.parentFile?.mkdirs()
     val neu = File(ziel.path + ".neu")
-    neu.outputStream().use { strom ->
-        strom.write(text.toByteArray())
-        strom.fd.sync()
+    try {
+        neu.outputStream().use { strom ->
+            strom.write(inhalt)
+            strom.fd.sync()
+        }
+        if (!neu.renameTo(ziel)) throw IOException("„${ziel.name}“ ließ sich nicht ersetzen.")
+    } catch (fehler: IOException) {
+        neu.delete()
+        throw fehler
     }
-    if (!neu.renameTo(ziel)) throw IOException("„${ziel.name}“ ließ sich nicht ersetzen.")
 }
 
 /** Die Angaben, und ob sie gemerkt werden dürfen (nicht, wenn sich die Datei gerade nicht lesen ließ). */

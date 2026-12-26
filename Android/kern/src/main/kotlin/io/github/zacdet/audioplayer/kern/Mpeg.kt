@@ -91,8 +91,9 @@ internal object Mpeg {
 
     private fun folgt(leser: Leser, ab: Long, anzahl: Int): Boolean {
         var stelle = ab
-        repeat(anzahl) {
-            if (stelle >= leser.laenge - 4) return true
+        repeat(anzahl) { nummer ->
+            // Ein einzelner Treffer kurz vor dem Ende ist sonst oft Zufall.
+            if (stelle >= leser.laenge - 4) return nummer > 0 || stelle == leser.laenge
             stelle += (kopf(leser, stelle) ?: return leser.ascii(stelle, 3) == "TAG").laenge
         }
         return true

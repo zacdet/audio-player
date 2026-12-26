@@ -31,7 +31,10 @@ class Bibliotheksdaten(
 
     // Buchdaten
 
-    /** Der Eintrag, dessen Kennung passt; bei mehreren der mit der nächsten Länge. */
+    /**
+     * Der Eintrag, dessen Kennung passt; bei mehreren der mit der nächsten Länge. Eine frühere Kennung wie auf dem
+     * iPhone (ADR 0002, Nachtrag #56) braucht es nicht: So alte Einträge gibt es auf Android nie.
+     */
     private fun eintrag(kennung: Buchkennung): Buchdaten? =
         gemerktes.buecher.filter { it.kennung.passt(kennung) }.minByOrNull { abs(it.kennung.dauer - kennung.dauer) }
 

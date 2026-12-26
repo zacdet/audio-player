@@ -7,7 +7,7 @@ internal object Mp4 {
     private class Kasten(val typ: String, val inhalt: Long, val ende: Long)
 
     private class Spur(
-        val nummer: Long, val art: String, val zeitskala: Long, val dauer: Long, val kapitelspur: Long?,
+        val nummer: Long, val art: String, val zeitskala: Long, val dauer: Long, val kapitelspuren: List<Long>,
         val tabelle: Kasten?, val codec: String?,
     )
 
@@ -127,10 +127,12 @@ internal object Mp4 {
         val nummer = leser.u32(tkhd.inhalt + if (leser.u8(tkhd.inhalt) == 1) 20 else 12)
         val (skala, dauer) = skalaUndDauer(leser, mdhd)
         val chap = leser.kind(leser.kind(trak, "tref"), "chap")?.takeIf { it.ende - it.inhalt >= 4 }
+        // Neben den Namen kann eine Spur mit Kapitelbildern stehen, auch zuerst.
+        val kapitelspuren = chap?.let { List(minOf((it.ende - it.inhalt) / 4, 16).toInt()) { nr -> leser.u32(it.inhalt + nr * 4L) } }.orEmpty()
         val stbl = leser.kind(leser.kind(mdia, "minf"), "stbl")
         val stsd = leser.kind(stbl, "stsd")
         val codec = stsd?.let { leser.ascii(it.inhalt + 12, 4) }
-        return Spur(nummer, leser.ascii(hdlr.inhalt + 8, 4), skala, dauer, chap?.let { leser.u32(it.inhalt) }, stbl, codec)
+        return Spur(nummer, leser.ascii(hdlr.inhalt + 8, 4), skala, dauer, kapitelspuren, stbl, codec)
     }
 
     /** Länge einer in Stücken gespeicherten Datei (wie von Streams): `mehd`, sonst die Summe aus `sidx`. */
@@ -152,7 +154,9 @@ internal object Mp4 {
 
     private fun kapitel(leser: Leser, spuren: List<Spur>, ton: Spur, udta: Kasten?, dauer: Double): List<Kapitel> {
         val marken = try {
-            ton.kapitelspur?.let { nummer -> spuren.firstOrNull { it.nummer == nummer } }?.let { spurmarken(leser, it) }
+            ton.kapitelspuren.firstNotNullOfOrNull { nummer ->
+                spuren.firstOrNull { it.nummer == nummer }?.let { spurmarken(leser, it) }?.ifEmpty { null }
+            }
         } catch (_: EOFException) {
             null
         }.orEmpty().ifEmpty {

@@ -61,6 +61,7 @@ data class Playlistzeile(val eintrag: Playlisteintrag, val titel: Titel) {
 /** Alles, was die App dauerhaft merkt, als unveränderlicher Stand. Playlistcover liegen als Dateien daneben. */
 @Serializable
 data class Gemerktes(
+    /** Steht in jeder Datei, damit eine spätere Fassung alte erkennt und umrechnen kann. */
     val version: Int = 1,
     val buecher: List<Buchdaten> = emptyList(),
     val titel: List<Titeldaten> = emptyList(),
@@ -101,6 +102,9 @@ class Dateispeicher(private val datei: File) : Speicher {
     private val schreiber = Executors.newSingleThreadExecutor { Thread(it, "Lauscher-Speicher").apply { isDaemon = true } }
     private val offen = AtomicReference<Gemerktes?>()
 
+    /** Liegt noch eine unlesbare Datei am Platz, wird sie nicht ersetzt. */
+    private var gesperrt = false
+
     override fun laden(): Gemerktes {
         if (!datei.exists()) return Gemerktes()
         return try {
@@ -109,21 +113,23 @@ class Dateispeicher(private val datei: File) : Speicher {
             beiseite()
         } catch (_: IllegalArgumentException) {
             beiseite()
+        } catch (_: IOException) {
+            beiseite()
         }
     }
 
     /** Eine unlesbare Datei nie überschreiben: Sie bleibt daneben liegen. */
     private fun beiseite(): Gemerktes {
-        datei.renameTo(File(datei.path + ".unlesbar-" + System.currentTimeMillis()))
+        gesperrt = !datei.renameTo(File(datei.path + ".unlesbar-" + System.currentTimeMillis()))
         return Gemerktes()
     }
 
     override fun speichere(gemerktes: Gemerktes) {
-        if (offen.getAndSet(gemerktes) != null) return
+        if (gesperrt || offen.getAndSet(gemerktes) != null) return
         schreiber.execute {
             val stand = offen.getAndSet(null) ?: return@execute
             try {
-                schreibeInEinemZug(datei, json.encodeToString(Gemerktes.serializer(), stand))
+                schreibeInEinemZug(datei, json.encodeToString(Gemerktes.serializer(), stand).toByteArray())
             } catch (_: IOException) {
                 // Speicher voll: Die alte Datei bleibt ganz, die nächste Änderung versucht es wieder.
             }
@@ -136,7 +142,7 @@ class Dateispeicher(private val datei: File) : Speicher {
     }
 
     private companion object {
-        val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+        val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
     }
 }
 
@@ -161,10 +167,7 @@ class Playlistcover(private val ordner: File, private val zuschneiden: (ByteArra
 
     internal fun lege(bild: ByteArray, id: String) {
         val jpeg = zuschneiden(bild) ?: throw KeinBild()
-        ordner.mkdirs()
-        val neu = File(ordner, "$id.neu")
-        neu.writeBytes(jpeg)
-        if (!neu.renameTo(datei(id))) throw IOException("Das Cover ließ sich nicht ablegen.")
+        schreibeInEinemZug(datei(id), jpeg)
     }
 
     internal fun entferne(id: String) {

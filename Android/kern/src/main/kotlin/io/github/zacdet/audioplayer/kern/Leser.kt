@@ -53,7 +53,10 @@ internal class Leser(private val quelle: Datenquelle) {
     }
 
     companion object {
-        /** Größtes Stück am Block: Cover und Kommentare darüber gelten als kaputt. */
-        const val GRENZE = 48 shl 20
+        /** Größtes Stück am Block: Cover darüber gelten als kaputt. */
+        const val GRENZE = 24 shl 20
+
+        /** Größtes Stück, wenn kein Cover verlangt ist: Beim Einlesen sind mehrere Dateien gleichzeitig offen. */
+        const val TEXTGRENZE = 4 shl 20
     }
 }

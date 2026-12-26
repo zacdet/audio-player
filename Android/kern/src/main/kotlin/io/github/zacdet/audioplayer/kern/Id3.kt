@@ -47,11 +47,12 @@ internal class Id3(
             val groesse = syncsafe(leser.u32(anfang + 6))
             val ende = anfang + 10 + groesse + if (flags and 0x10 != 0) 10 else 0
             val sammler = Sammler(version, mitCover)
+            val grenze = if (mitCover) Leser.GRENZE else Leser.TEXTGRENZE
             if (version in 2..4) {
                 try {
                     if (flags and 0x80 != 0 && version < 4) {
                         // Ganzer Tag „unsynchronisiert“: erst zurückrechnen, dann lesen.
-                        val roh = ohneSync(leser.bytes(anfang + 10, minOf(groesse, leser.laenge - anfang - 10).toInt()))
+                        val roh = ohneSync(leser.bytes(anfang + 10, minOf(groesse, leser.laenge - anfang - 10, grenze.toLong()).toInt()))
                         val innen = Leser(Speicherquelle(roh))
                         sammler.rahmen(innen, nachZusatzkopf(innen, 0, version, flags), innen.laenge)
                     } else {
@@ -121,12 +122,11 @@ internal class Id3(
                 }
                 val flags = if (version == 2) 0 else leser.u8(stelle + 9)
                 val inhalt = stelle + kopf
-                if (groesse <= 0 || inhalt + groesse > bis) return
                 val name = alt[kurz] ?: kurz
-                if (name == "APIC" && !mitCover) {
-                    hatCover = true
-                } else if (name == "APIC" || name == "CHAP" || name.startsWith("T")) {
-                    if (groesse <= Leser.GRENZE) {
+                if (name == "APIC" && !mitCover && groesse > 0) hatCover = true
+                if (inhalt + groesse > bis) return
+                if (name == "APIC" && mitCover || name == "CHAP" || name.startsWith("T")) {
+                    if (groesse in 1..(if (name == "APIC") Leser.GRENZE else Leser.TEXTGRENZE)) {
                         auspacken(leser.bytes(inhalt, groesse.toInt()), flags)?.let { ziel(name, it) }
                     }
                 }
