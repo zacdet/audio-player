@@ -1,0 +1,5 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/creme" />
+    <foreground android:drawable="@drawable/ic_schnecke" />
+    <monochrome android:drawable="@drawable/ic_schnecke_einfarbig" />
+</adaptive-icon>

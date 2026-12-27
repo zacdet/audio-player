@@ -1,6 +1,6 @@
 # Lauscher
 
-iPhone-App für Musik und Hörbücher, später auch als Mac-App.
+App für Musik und Hörbücher, für iPhone und [Android](#android), später auch für den Mac.
 Begriffe: [GLOSSARY.md](GLOSSARY.md).
 
 ## Entscheidungen (Stand 2026-12-09)
@@ -18,7 +18,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - **Apple Music:** nicht in Version 1. Später als eigene Quelle nur für Musik, abgespielt an Ort und
   Stelle (nur lokale Titel ohne DRM; Abo- und Cloud-Titel gehen technisch nicht).
 - **Formate:** was iOS selbst abspielt (MP3, AAC/M4A, M4B, ALAC, FLAC, WAV, AIFF). Andere Dateien
-  erscheinen als „nicht abspielbar“.
+  erscheinen als „nicht abspielbar“. Android spielt zusätzlich OGG und Opus, aber kein AIFF; ALAC nur, wenn
+  das Handy es kann.
 - **Plattform:** zuerst iPhone, SwiftUI. Der Kern bleibt plattformneutral, damit eine Mac-App folgen kann.
 - **Sync (später):** über iCloud werden nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und
   Einstellungen abgeglichen, wenige Kilobyte. Die Audiodateien bleiben lokal auf jedem Gerät. Ein Buch
@@ -107,6 +108,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - Test-Fixtures: `bash scripts/fixtures/erzeuge.sh` (braucht ffmpeg und python3) schreibt kleine
   stille Audiodateien nach `Kern/Tests/KernTests/Fixtures/Quellordner/`.
 
+- `pruefe.sh` prüft nur Swift. Die Android-App (`Android/`) baut und testet GitHub bei jedem PR.
+
 Tickets: GitHub Issues in `zacdet/audio-player`.
 
 ## Aufs iPhone (ohne bezahlten Developer-Account)
@@ -145,3 +148,28 @@ Auf dem eigenen iPhone nicht beides mischen: Der tägliche Job aus dem Abschnitt
 kostenlosen Team. Vor der Installation über TestFlight den Job mit `einrichten.sh --entfernen` abschalten
 und Musik und Hörbücher sichern. Verweigert iOS die Installation über die vorhandene App, muss sie vorher
 gelöscht werden, und dabei gehen auch Fortschritt und Playlists verloren.
+
+## Android
+
+Eigene App in Kotlin unter `Android/`, mit denselben Funktionen wie auf dem iPhone, für Handys ab Android 10.
+`Android/kern` ist die Übertragung von `Kern/` nach Kotlin samt Tests, `Android/app` die Oberfläche. Ändert
+sich das Verhalten in einem der beiden Kerne, gehört die Änderung auch in den anderen.
+
+**Herunterladen:** Die fertige APK hängt am neuesten
+[Release](https://github.com/zacdet/audio-player/releases). Das Repo ist privat, deshalb muss der Browser auf
+dem Handy bei GitHub angemeldet sein. Die Schritte stehen beim Release. Ein Update wird einfach darüber
+installiert, Bibliothek und Fortschritt bleiben.
+
+**Anders als auf dem iPhone:**
+
+- Beim ersten Start wählst du einen Ordner auf dem Handy; darin legt die App `Musik/` und `Hörbücher/` an.
+- Kein CarPlay und kein Android Auto.
+- Nach einem Anruf oder wenn eine andere App spielt, bleibt die Wiedergabe angehalten.
+
+**Neue Version veröffentlichen:** `git tag android-v1.2.3 origin/main` und den Tag pushen. GitHub baut die APK,
+signiert sie und legt das Release an. Der Signaturschlüssel liegt als GitHub-Secret im Repo und als Sicherung
+unter `~/Library/Application Support/lauscher/android/`. Geht er verloren, lassen sich installierte Apps nicht
+mehr aktualisieren.
+
+**Prüfungen auf GitHub** (`.github/workflows/android.yml`): Tests des Kerns, Build mit Lint und ein Rundgang, der
+die App im Emulator mit einer erfundenen Bibliothek bedient. Die Bilder davon hängen als `rundgang` am Lauf.

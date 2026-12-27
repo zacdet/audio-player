@@ -5,6 +5,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Nimmt Befehle (abspielen, Pause, springen, spulen, Tempo, Titel weiter/zurück, Warteschlange, Bewertung, Shuffle,
@@ -546,9 +548,9 @@ class Abspielsteuerung(
      * eine andere Datei desselben Buchs, behält sie ihre Daten.
      */
     @Throws(IOException::class)
-    fun loesche(buch: Buch, bibliothek: List<Buch>, ordner: Quellordner) {
+    suspend fun loesche(buch: Buch, bibliothek: List<Buch>, ordner: Quellordner) {
         nimmHeraus(buch)
-        ordner.loesche(buch.url)
+        withContext(Dispatchers.IO) { ordner.loesche(buch.url) }
         daten.vergiss(buch, bibliothek.filter { it.url != buch.url })
     }
 
@@ -557,21 +559,23 @@ class Abspielsteuerung(
      * übrigen trotzdem; danach kommt der erste Fehler.
      */
     @Throws(IOException::class)
-    fun loesche(titel: List<Titel>, bibliothek: List<Titel>, ordner: Quellordner) {
+    suspend fun loesche(titel: List<Titel>, bibliothek: List<Titel>, ordner: Quellordner) {
         nimmHeraus(titel)
         val weg = mutableListOf<Titel>()
         var fehler: IOException? = null
-        for (eintrag in titel) {
-            try {
-                ordner.loesche(eintrag.url)
-                weg.add(eintrag)
-            } catch (neuer: IOException) {
-                fehler = fehler ?: neuer
+        withContext(Dispatchers.IO) {
+            for (eintrag in titel) {
+                try {
+                    ordner.loesche(eintrag.url)
+                    weg.add(eintrag)
+                } catch (neuer: IOException) {
+                    fehler = fehler ?: neuer
+                }
             }
-        }
-        // Liegt ein Titel direkt im Quellordner, bleibt der Quellordner.
-        for (pfad in weg.map { ordnerpfad(it.pfad) }.filter { it.isNotEmpty() }.toSet()) {
-            ordner.raeumeOrdner(pfad) { it.startsWith(".") || it.lowercase() in ordnercoverNamen }
+            // Liegt ein Titel direkt im Quellordner, bleibt der Quellordner.
+            for (pfad in weg.map { ordnerpfad(it.pfad) }.filter { it.isNotEmpty() }.toSet()) {
+                ordner.raeumeOrdner(pfad) { it.startsWith(".") || it.lowercase() in ordnercoverNamen }
+            }
         }
         val orte = weg.mapTo(HashSet()) { it.url }
         daten.vergiss(weg, bibliothek.filter { it.url !in orte })

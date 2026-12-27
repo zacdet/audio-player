@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.DisplayName
 
 // Bücher, Titel und Alben löschen (#43): die Datei verschwindet aus dem Quellordner, mit ihr alles,
@@ -47,7 +48,7 @@ class LoeschenTest {
         daten.benenne(effi, "Effi")
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(effi, listOf(effi), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(effi, listOf(effi), Dateiordner(ordner)) }
 
         wahr(!gibt("Effi Briest.m4b"))
         // Kommt dieselbe Datei wieder (etwa neu importiert), beginnt sie ohne alte Daten.
@@ -68,7 +69,7 @@ class LoeschenTest {
         steuerung.abspielen(effi)
         engine.laeuftBis(300)
 
-        steuerung.loesche(effi, listOf(effi), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(effi, listOf(effi), Dateiordner(ordner)) }
 
         wahr(!steuerung.spielt)
         wahr(!engine.spielt)
@@ -92,7 +93,7 @@ class LoeschenTest {
         steuerung.wechsleModus(Modus.HOERBUECHER)
         gleich(steuerung.miniPlayer?.inhalt, Abspielinhalt.EinBuch(effi))
 
-        steuerung.loesche(effi, listOf(effi), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(effi, listOf(effi), Dateiordner(ordner)) }
 
         gleich(steuerung.miniPlayer?.inhalt, Abspielinhalt.EinTitel(lied), "Das Pausierte aus dem anderen Modus bleibt stehen")
         gleich(steuerung.titel, lied, "Musik läuft unberührt weiter")
@@ -106,7 +107,7 @@ class LoeschenTest {
         daten.merkePosition(120.0, effi)
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(effi, listOf(effi, kopie), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(effi, listOf(effi, kopie), Dateiordner(ordner)) }
 
         wahr(!gibt("Effi Briest.m4b"))
         wahr(gibt("Kopie/Effi Briest.m4b"))
@@ -126,7 +127,7 @@ class LoeschenTest {
         val andere = daten.legePlaylistAn(name = "Andere", titel = listOf(eins))
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner)) }
 
         wahr(!gibt("Album/Eins.mp3"))
         val wieder = titel("Album/Eins.mp3", name = "Eins")
@@ -145,7 +146,7 @@ class LoeschenTest {
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
         steuerung.abspielen(listOf(eins, zwei))
 
-        steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner)) }
 
         wahr(!steuerung.spielt)
         gleich(engine.geladen, null)
@@ -167,7 +168,7 @@ class LoeschenTest {
         steuerung.anhaengen(y)
         steuerung.anhaengen(x)
 
-        steuerung.loesche(listOf(x, album[0], album[2]), album + listOf(x, y), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(x, album[0], album[2]), album + listOf(x, y), Dateiordner(ordner)) }
 
         gleich(steuerung.titel, album[1])
         wahr(steuerung.spielt)
@@ -192,7 +193,7 @@ class LoeschenTest {
         steuerung.naechsterTitel()
         gleich(steuerung.titel, x)
 
-        steuerung.loesche(listOf(eins), listOf(eins, x), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins), listOf(eins, x), Dateiordner(ordner)) }
 
         gleich(steuerung.titel, x)
         wahr(steuerung.spielt)
@@ -213,7 +214,7 @@ class LoeschenTest {
         steuerung.pausieren()
         gleich(steuerung.miniPlayer?.inhalt, Abspielinhalt.EinTitel(eins))
 
-        steuerung.loesche(listOf(eins), listOf(eins), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins), listOf(eins), Dateiordner(ordner)) }
 
         gleich(steuerung.miniPlayer?.inhalt, Abspielinhalt.EinBuch(effi))
         steuerung.wechsleModus(Modus.HOERBUECHER)
@@ -230,7 +231,7 @@ class LoeschenTest {
         wahr(ordner.resolve("Gesperrt").setWritable(false))
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        assertFailsWith<IOException> { steuerung.loesche(listOf(zwei, eins), listOf(eins, zwei), Dateiordner(ordner)) }
+        assertFailsWith<IOException> { runBlocking { steuerung.loesche(listOf(zwei, eins), listOf(eins, zwei), Dateiordner(ordner)) } }
         ordner.resolve("Gesperrt").setWritable(true)
 
         wahr(!gibt("Album/Eins.mp3"))
@@ -251,7 +252,7 @@ class LoeschenTest {
         datei("Band/Album/.DS_Store")
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(listOf(eins, zwei), listOf(eins, zwei), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins, zwei), listOf(eins, zwei), Dateiordner(ordner)) }
 
         wahr(!gibt("Band/Album"))
         wahr(gibt("Band"), "leere Ordner bleiben stehen")
@@ -265,10 +266,10 @@ class LoeschenTest {
         datei("Album/cover.jpg")
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner)) }
         wahr(gibt("Album/cover.jpg"), "Zwei liegt noch darin")
 
-        steuerung.loesche(listOf(zwei), listOf(zwei), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(zwei), listOf(zwei), Dateiordner(ordner)) }
         wahr(!gibt("Album"))
     }
 
@@ -281,7 +282,7 @@ class LoeschenTest {
         datei("cover.jpg")
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(listOf(eins, lose), listOf(eins, lose), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(listOf(eins, lose), listOf(eins, lose), Dateiordner(ordner)) }
 
         wahr(gibt("Album/booklet.pdf"))
         wahr(gibt("cover.jpg"))
@@ -294,7 +295,7 @@ class LoeschenTest {
         datei("Reihe/cover.jpg")
         val steuerung = Abspielsteuerung(engine = engine, daten = daten)
 
-        steuerung.loesche(band, listOf(band), Dateiordner(ordner))
+        runBlocking { steuerung.loesche(band, listOf(band), Dateiordner(ordner)) }
 
         wahr(gibt("Reihe/cover.jpg"))
     }
@@ -316,8 +317,8 @@ class LoeschenTest {
             daten.setzeBewertung(Bewertung.GEFAELLT_MIR, eins)
             liste = daten.legePlaylistAn(name = "Liste", titel = listOf(eins, zwei))
             val steuerung = Abspielsteuerung(engine = engine, daten = daten)
-            steuerung.loesche(effi, listOf(effi), Dateiordner(ordner))
-            steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner))
+            runBlocking { steuerung.loesche(effi, listOf(effi), Dateiordner(ordner)) }
+            runBlocking { steuerung.loesche(listOf(eins), listOf(eins, zwei), Dateiordner(ordner)) }
             gleich(daten.bewertung(eins), null, "auch der Zwischenspeicher der Titeldaten ist frisch")
         }
 

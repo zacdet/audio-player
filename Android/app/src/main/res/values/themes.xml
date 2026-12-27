@@ -1,0 +1,3 @@
+<resources>
+    <style name="Lauscher" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
