@@ -62,6 +62,18 @@ class RundgangTest {
     private fun druecke(teil: String) = finde(name(teil)).click()
     private fun zurueck() = geraet.pressBack()
 
+    /** Tippt erst, wenn der Knopf stillsteht: Die Tastatur schiebt das Fenster, ein früher Tipp träfe daneben und schlösse es. */
+    private fun tippeRuhend(was: BySelector) {
+        var vorher = finde(was).visibleBounds
+        repeat(20) {
+            Thread.sleep(300)
+            val jetzt = finde(was)
+            if (jetzt.visibleBounds == vorher) return jetzt.click()
+            vorher = jetzt.visibleBounds
+        }
+        throw AssertionError("Kommt nicht zur Ruhe: $was")
+    }
+
     private fun wischeRechts(zeile: String) {
         val hoehe = finde(text(zeile)).visibleCenter.y
         geraet.swipe(geraet.displayWidth / 5, hoehe, geraet.displayWidth * 4 / 5, hoehe, 20)
@@ -155,7 +167,7 @@ class RundgangTest {
         tippe("Neue Playlist")
         finde(By.clazz("android.widget.EditText")).text = "Für unterwegs"
         bild("07-neue-playlist")
-        finde(By.text("Sichern")).click()
+        tippeRuhend(By.text("Sichern"))
         warteBis("Playlist angelegt") { z.daten.playlists.singleOrNull()?.eintraege?.size == 1 }
 
         // Nach unten gezogen schließt der Player; der Mini-Player bleibt.
@@ -218,7 +230,7 @@ class RundgangTest {
         zurueck()
         druecke("Lesezeichen setzen")
         finde(By.clazz("android.widget.EditText")).text = "Hier weiter"
-        finde(By.text("Setzen")).click()
+        tippeRuhend(By.text("Setzen"))
         warteBis("Lesezeichen da") { z.daten.lesezeichen(z.steuerung.buch!!).singleOrNull()?.notiz == "Hier weiter" }
         tippe("Kapitel 2 von 8")
         finde(text("Kapitel 5"))
