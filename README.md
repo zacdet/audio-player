@@ -156,9 +156,8 @@ Eigene App in Kotlin unter `Android/`, mit denselben Funktionen wie auf dem iPho
 sich das Verhalten in einem der beiden Kerne, gehört die Änderung auch in den anderen.
 
 **Herunterladen:** Die fertige APK hängt am neuesten
-[Release](https://github.com/zacdet/audio-player/releases). Das Repo ist privat, deshalb muss der Browser auf
-dem Handy bei GitHub angemeldet sein. Die Schritte stehen beim Release. Ein Update wird einfach darüber
-installiert, Bibliothek und Fortschritt bleiben.
+[Release](https://github.com/zacdet/audio-player/releases), die Schritte stehen dort. Ein Update wird einfach
+darüber installiert, Bibliothek und Fortschritt bleiben.
 
 **Anders als auf dem iPhone:**
 
@@ -173,3 +172,8 @@ mehr aktualisieren.
 
 **Prüfungen auf GitHub** (`.github/workflows/android.yml`): Tests des Kerns, Build mit Lint und ein Rundgang, der
 die App im Emulator mit einer erfundenen Bibliothek bedient. Die Bilder davon hängen als `rundgang` am Lauf.
+
+## Lizenz
+
+[GNU General Public License, Version 3](LICENSE) (GPL-3.0). Du darfst Lauscher nutzen, ändern und weitergeben.
+Gibst du eine geänderte Fassung weiter, gehört ihr Quelltext unter derselben Lizenz dazu.
