@@ -5,7 +5,8 @@
 # Aufruf: bash scripts/testflight/hochladen.sh [--pruefen]
 #   --pruefen: nur bauen und das Archiv prüfen, ohne Signatur, Account und Upload
 #
-# TESTFLIGHT_TEAM:  Team-ID; ohne Angabe das bezahlte Team aus Xcode, nach Rückfrage
+# TESTFLIGHT_TEAM:  Team-ID; gilt ohne Rückfrage und ohne den Blick in Xcodes Liste der Teams.
+#                   Ohne Angabe: das bezahlte Team aus Xcode, nach Rückfrage
 # TESTFLIGHT_STAND: anderer Git-Stand als origin/main, nur zusammen mit --pruefen
 set -euo pipefail
 
@@ -38,28 +39,25 @@ for kennung, t in sorted(teams.items()):
 '
 }
 
-if ! $pruefen; then
+if ! $pruefen && [[ -n "${TESTFLIGHT_TEAM:-}" ]]; then
+  # Xcode führt ein zur Mitgliedschaft hochgestuftes Team weiter als kostenlos. Die genannte ID gilt
+  # deshalb ungeprüft; ein wirklich kostenloses Team lehnt Apple beim Signieren oder Hochladen ab.
+  team="$TESTFLIGHT_TEAM"
+elif ! $pruefen; then
   bekannt="$(teams)"
   bezahlt="$(grep '^bezahlt ' <<<"$bekannt" || true)"
-  [[ -n "$bezahlt" ]] || abbruch "Xcode kennt noch kein bezahltes Team.
-Xcode → Einstellungen → Accounts: Apple Account mit der Developer-Mitgliedschaft anmelden.
-Steht dort nur „Personal Team“, ist die Mitgliedschaft noch nicht freigeschaltet, oder du musst dich
-in Xcode einmal ab- und wieder anmelden."
-
-  if [[ -n "${TESTFLIGHT_TEAM:-}" ]]; then
-    zeile="$(grep "^bezahlt $TESTFLIGHT_TEAM " <<<"$bezahlt" || true)"
-    [[ -n "$zeile" ]] || abbruch "Team $TESTFLIGHT_TEAM ist in Xcode kein bezahltes Team. Bekannt sind:
-$bekannt"
-  elif [[ "$(wc -l <<<"$bezahlt")" -gt 1 ]]; then
-    abbruch "Xcode kennt mehrere bezahlte Teams, bitte eins mit TESTFLIGHT_TEAM=<Team-ID> wählen:
+  [[ -n "$bezahlt" ]] || abbruch "Xcode kennt kein bezahltes Team. Bekannt sind:
+${bekannt:-keine}
+Ist die Mitgliedschaft auf developer.apple.com/account aktiv, die Team-ID von dort angeben:
+TESTFLIGHT_TEAM=<Team-ID> bash scripts/testflight/hochladen.sh
+Sonst in Xcode → Einstellungen → Accounts den Apple Account mit der Mitgliedschaft anmelden."
+  [[ "$(wc -l <<<"$bezahlt")" -eq 1 ]] || abbruch \
+    "Xcode kennt mehrere bezahlte Teams, bitte eins mit TESTFLIGHT_TEAM=<Team-ID> wählen:
 $bezahlt"
-  else
-    zeile="$bezahlt"
-    antwort=""
-    read -r -p "Hochladen mit dem Team „$(cut -d' ' -f3- <<<"$zeile")“ ($(cut -d' ' -f2 <<<"$zeile"))? [j/N] " antwort || true
-    [[ "$antwort" == [jJ]* ]] || abbruch "Abgebrochen, nichts hochgeladen."
-  fi
-  team="$(cut -d' ' -f2 <<<"$zeile")"
+  team="$(cut -d' ' -f2 <<<"$bezahlt")"
+  antwort=""
+  read -r -p "Hochladen mit dem Team „$(cut -d' ' -f3- <<<"$bezahlt")“ ($team)? [j/N] " antwort || true
+  [[ "$antwort" == [jJ]* ]] || abbruch "Abgebrochen, nichts hochgeladen."
 fi
 
 arbeit="$(mktemp -d)"
