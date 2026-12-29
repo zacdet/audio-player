@@ -131,8 +131,10 @@ App Store Connect hoch. Die Buildnummer entsteht aus Datum und Uhrzeit, im Repo 
 
 Einmalig vorher:
 
-1. Xcode → Einstellungen → Accounts: Apple Account mit der bezahlten Mitgliedschaft anmelden. Dort muss
-   ein Team ohne „(Personal Team)“ stehen.
+1. Xcode → Einstellungen → Accounts: Apple Account mit der bezahlten Mitgliedschaft anmelden. Steht
+   dort weiter „(Personal Team)“, obwohl die Mitgliedschaft auf
+   [developer.apple.com/account](https://developer.apple.com/account) aktiv ist, das Skript mit der
+   Team-ID von dort starten: `TESTFLIGHT_TEAM=<Team-ID> bash scripts/testflight/hochladen.sh`.
 2. iPhone anschließen und die App einmal aus Xcode mit diesem Team starten. Das registriert das Gerät,
    ohne das Xcode kein Entwicklungsprofil anlegt.
 3. [App Store Connect](https://appstoreconnect.apple.com): offene Verträge annehmen, dann unter „Apps“
