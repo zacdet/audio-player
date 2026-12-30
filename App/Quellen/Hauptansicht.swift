@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 /// „+“ gewählten.
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
+    let speicherort: Speicherort
 
     @State private var buecher: [Buch] = []
     @State private var musik: Musikbibliothek = .leer
@@ -29,6 +30,8 @@ struct Hauptansicht: View {
     @State private var importauftrag: Importauftrag?
     @State private var abfrageOffen = false
     @State private var importfehler: [String] = []
+    /// Import gewünscht, aber der eigene Ordner ist nicht erreichbar.
+    @State private var importOhneOrdner = false
     /// Zählt abgeschlossene Importe; jede Änderung liest die Bibliothek sofort neu ein.
     @State private var importe = 0
     @State private var miniPlayerHoehe: CGFloat = 0
@@ -42,6 +45,9 @@ struct Hauptansicht: View {
     /// Solange gesucht wird, macht der Mini-Player Platz: iOS setzt das Suchfeld auch nach unten, dort
     /// läge er darüber (#96). In einem geöffneten Treffer ist er wieder da.
     private var suchfeldFrei: Bool { suchfeldDa && pfad.isEmpty }
+
+    /// Bei nicht erreichbarem Ordner nur, solange noch etwas läuft; sonst führte er zu fehlenden Dateien.
+    private var miniPlayerDa: Bool { !suchfeldFrei && (speicherort.basis != nil || steuerung.spielt) }
 
     /// Die eingelesenen Bücher mit deinen heutigen Korrekturen; folgt jeder Korrektur sofort.
     private var korrigierteBuecher: [Buch] { steuerung.daten.korrigiert(buecher) }
@@ -93,7 +99,7 @@ struct Hauptansicht: View {
                     }
                     ToolbarItem(placement: .daumen(linkshaender)) {
                         Button {
-                            dateiwahlOffen = true
+                            if speicherort.basis == nil { importOhneOrdner = true } else { dateiwahlOffen = true }
                         } label: {
                             Image(systemName: "plus")
                         }
@@ -109,10 +115,10 @@ struct Hauptansicht: View {
         .buchaktionen(steuerung: steuerung, buecher: korrigierteBuecher)
         // „Löschen“ aus den Kontextmenüs von Büchern, Titeln und Alben, auch in Serie, Album und Suche.
         .loeschaktionen(steuerung: steuerung, buecher: buecher, musik: musik, geloescht: geloeschteAusblenden)
-        .environment(\.miniPlayerHoehe, steuerung.miniPlayer == nil || suchfeldFrei ? 0 : miniPlayerHoehe)
+        .environment(\.miniPlayerHoehe, steuerung.miniPlayer == nil || !miniPlayerDa ? 0 : miniPlayerHoehe)
         // Liegt über dem Stack; den Platz darunter halten die Ansichten selbst frei (`platzFuerMiniPlayer`).
         .overlay(alignment: .bottom) {
-            if let mini = steuerung.miniPlayer, !suchfeldFrei {
+            if let mini = steuerung.miniPlayer, miniPlayerDa {
                 MiniPlayerLeiste(mini: mini, steuerung: steuerung) {
                     steuerung.laden(mini.inhalt)
                     playerOffen = true
@@ -121,7 +127,7 @@ struct Hauptansicht: View {
             }
         }
         .sheet(isPresented: $einstellungenOffen) {
-            Einstellungen(steuerung: steuerung, neuEinlesen: allesNeuEinlesen)
+            Einstellungen(steuerung: steuerung, speicherort: speicherort, neuEinlesen: allesNeuEinlesen)
         }
         .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
             if case .success(let dateien) = auswahl, !dateien.isEmpty { importAnfragen(dateien) }
@@ -143,6 +149,11 @@ struct Hauptansicht: View {
             Button("OK") { importfehler = [] }
         } message: {
             Text(importfehler.joined(separator: "\n"))
+        }
+        .alert("Ordner nicht erreichbar", isPresented: $importOhneOrdner) {
+            Button("OK") {}
+        } message: {
+            Text("Lauscher findet deinen Ordner gerade nicht und kann nichts importieren. Wähle den Ordner neu und versuche es dann noch einmal.")
         }
         // An die App geteilt oder in der Dateien-App mit „Öffnen in“ gewählt.
         .onOpenURL { url in
@@ -172,15 +183,34 @@ struct Hauptansicht: View {
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue, geänderte
         // und gelöschte Dateien erkennen. Ohne Änderung kostet das nur die Liste der Dateien.
-        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe)) {
+        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe, speicherort: speicherort.kennung, erreichbar: speicherort.basis != nil)) {
             guard phase == .active else { return }
+            speicherort.pruefen()
             await einlesen(modus)
+        }
+        // Ein anderer Ordner ist eine andere Bibliothek: nichts vom bisherigen stehen lassen.
+        .onChange(of: speicherort.kennung) {
+            steuerung.allesEntladen()
+            playerOffen = false
+            pfad = NavigationPath()
+            sucheBeenden()
+            buecher = []
+            musik = .leer
+            eingelesen = []
+        }
+        // Der Hinweis steht an der Wurzel; Album, Serie oder Suche lägen sonst darüber.
+        .onChange(of: speicherort.basis == nil) { _, fehlt in
+            guard fehlt else { return }
+            pfad = NavigationPath()
+            sucheBeenden()
         }
     }
 
     @ViewBuilder
     private var inhalt: some View {
-        if sucht {
+        if case let .nichtErreichbar(name) = speicherort.zustand {
+            OrdnerFehltHinweis(name: name, speicherort: speicherort)
+        } else if sucht {
             Suchansicht(
                 suchbegriff: suchbegriff, modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
                 abspielenBuch: buchAbspielen, abspielenTitel: titelAbspielen, zufaellig: zufaelligAbspielen
@@ -256,19 +286,28 @@ struct Hauptansicht: View {
     /// Öffnet die Abfrage „Musik oder Hörbuch?“. Kommen weitere Dateien, solange sie offen ist (mehrere
     /// Dateien geteilt), werden sie angehängt. Player und Einstellungen gehen zu, sonst erschiene die
     /// Abfrage nicht.
+    ///
+    /// Ist der eigene Ordner nicht erreichbar, kommt statt der Abfrage ein Hinweis, und Geteiltes
+    /// verschwindet wie bei „Abbrechen“ aus dem Eingang.
     private func importAnfragen(_ dateien: [URL]) {
         if importauftrag != nil {
             importauftrag?.dateien.append(contentsOf: dateien)
             return
         }
-        importauftrag = Importauftrag(dateien: dateien)
+        speicherort.pruefen()
+        let moeglich = speicherort.basis != nil
+        if moeglich {
+            importauftrag = Importauftrag(dateien: dateien)
+        } else {
+            Import.verwerfen(dateien, dokumente: speicherort.dokumente)
+        }
         let verdeckt = playerOffen || einstellungenOffen
         playerOffen = false
         einstellungenOffen = false
         Task {
             // Erst wenn Player bzw. Einstellungen zu sind, lässt sich die Abfrage zeigen.
             if verdeckt { try? await Task.sleep(for: Self.schliessdauer) }
-            abfrageOffen = true
+            if moeglich { abfrageOffen = true } else { importOhneOrdner = true }
         }
     }
 
@@ -280,12 +319,17 @@ struct Hauptansicht: View {
     private func abfrageGeschlossen() {
         guard let auftrag = importauftrag else { return }
         importauftrag = nil
-        Import.verwerfen(auftrag.dateien, in: .documentsDirectory)
+        Import.verwerfen(auftrag.dateien, dokumente: speicherort.dokumente)
     }
 
     /// Kopiert in den gewählten Quellordner, wechselt in dessen Modus und liest ihn sofort neu ein.
     private func importieren(_ auftrag: Importauftrag, nach ziel: Modus) async {
-        let fehlgeschlagen = await auftrag.ausfuehren(nach: ziel)
+        guard let basis = speicherort.basis else {
+            Import.verwerfen(auftrag.dateien, dokumente: speicherort.dokumente)
+            importOhneOrdner = true
+            return
+        }
+        let fehlgeschlagen = await auftrag.ausfuehren(nach: ziel, in: basis, dokumente: speicherort.dokumente)
         importfehler = fehlgeschlagen
         // Nur wenn etwas angekommen ist, in dessen Modus wechseln.
         if fehlgeschlagen.count < auftrag.dateien.count {
@@ -298,6 +342,9 @@ struct Hauptansicht: View {
     /// Nimmt Bücher und Titel, deren Datei fehlt, sofort aus der Bibliothek, ohne auf das nächste
     /// Einlesen zu warten.
     private func geloeschteAusblenden() {
+        // Fehlt der ganze Ordner, ist nichts gelöscht; dann steht der Hinweis da.
+        speicherort.pruefen()
+        guard speicherort.basis != nil else { return }
         let gibt = { (url: URL) in FileManager.default.fileExists(atPath: url.path) }
         buecher.removeAll { !gibt($0.url) }
         musik = Musikbibliothek(titel: musik.titel.filter { gibt($0.url) })
@@ -306,6 +353,8 @@ struct Hauptansicht: View {
     /// „Bibliothek neu einlesen“ in den Einstellungen: beide Quellordner, nicht nur der aktive Modus,
     /// und jede Datei, auch wenn der Einlesestand sie schon kennt.
     private func allesNeuEinlesen() async -> String {
+        speicherort.pruefen()
+        guard speicherort.basis != nil else { return "Der Ordner ist nicht erreichbar." }
         await einlesen(.hoerbuecher, allesNeu: true)
         await einlesen(.musik, allesNeu: true)
         let buchzahl = buecher.count == 1 ? "1 Buch" : "\(buecher.count) Bücher"
@@ -316,28 +365,39 @@ struct Hauptansicht: View {
     /// Zeigt zuerst den Einlesestand vom letzten Mal, falls noch nichts da ist, und gleicht dann mit
     /// dem Quellordner ab: Geöffnet werden nur neue und geänderte Dateien (#83).
     private func einlesen(_ modus: Modus, allesNeu: Bool = false) async {
-        let ordner = Quellordner.url(für: modus, in: .documentsDirectory)
-        let stand = Einlesestand(für: modus, in: .applicationSupportDirectory)
+        guard let ordner = try? speicherort.quellordner(für: modus) else { return }
+        let stand = speicherort.einlesestand(für: modus)
+        // Wurde inzwischen ein anderer Ordner gewählt, gehört das Gelesene nicht mehr hierher.
+        let kennung = speicherort.kennung
+        var gilt: Bool { speicherort.kennung == kennung }
         do {
             switch modus {
             case .hoerbuecher:
-                if buecher.isEmpty, let gemerkt = await Bibliothek.gemerkteBuecher(in: ordner, stand: stand) {
+                if buecher.isEmpty, let gemerkt = await Bibliothek.gemerkteBuecher(in: ordner, stand: stand), gilt {
                     zeige(gemerkt)
                     eingelesen.insert(modus)
                 }
-                zeige(try await Bibliothek.buecher(in: ordner, stand: stand, allesNeu: allesNeu).inhalt)
+                let abgeglichen = try await Bibliothek.buecher(in: ordner, stand: stand, allesNeu: allesNeu).inhalt
+                guard gilt else { return }
+                zeige(abgeglichen)
             case .musik:
-                if musik.titel.isEmpty, let gemerkt = await Bibliothek.gemerkteMusik(in: ordner, stand: stand) {
+                if musik.titel.isEmpty, let gemerkt = await Bibliothek.gemerkteMusik(in: ordner, stand: stand), gilt {
                     musik = gemerkt
                     eingelesen.insert(modus)
                 }
                 let abgeglichen = try await Bibliothek.musik(in: ordner, stand: stand, allesNeu: allesNeu).inhalt
+                guard gilt else { return }
                 if abgeglichen != musik { musik = abgeglichen }
             }
             eingelesen.insert(modus)
         } catch is CancellationError {
             // Die App wurde verlassen oder der Modus gewechselt; das nächste Einlesen macht weiter.
+        } catch is OrdnerNichtErreichbar where gilt {
+            // Was gemerkt oder schon zu sehen ist, bleibt; ist der Ordner wirklich weg, kommt der Hinweis.
+            speicherort.pruefen()
+            eingelesen.insert(modus)
         } catch {
+            guard gilt else { return }
             eingelesen.insert(modus)
             print("\(modus.bezeichnung) konnten nicht eingelesen werden: \(error)")
         }
@@ -363,6 +423,8 @@ private struct Einlesegrund: Equatable {
     let phase: ScenePhase
     let modus: Modus
     let importe: Int
+    let speicherort: String
+    let erreichbar: Bool
 }
 
 struct ModusUmschalter: View {
@@ -395,11 +457,11 @@ struct ModusUmschalter: View {
 }
 
 #Preview("Hell") {
-    Hauptansicht(steuerung: .vorschau())
+    Hauptansicht(steuerung: .vorschau(), speicherort: .vorschau())
 }
 
 #Preview("Dunkel") {
-    Hauptansicht(steuerung: .vorschau())
+    Hauptansicht(steuerung: .vorschau(), speicherort: .vorschau())
         .preferredColorScheme(.dark)
 }
 
@@ -407,6 +469,14 @@ extension Abspielsteuerung {
     /// Spielt nichts und merkt nichts; nur für Vorschauen.
     static func vorschau() -> Abspielsteuerung {
         Abspielsteuerung(engine: VorschauEngine(), daten: Bibliotheksdaten(speicher: SpeicherImArbeitsspeicher()))
+    }
+}
+
+extension Speicherort {
+    /// Ein leerer Ordner im temporären Verzeichnis; nur für Vorschauen.
+    static func vorschau() -> Speicherort {
+        let ordner = URL.temporaryDirectory.appendingPathComponent("Vorschau", isDirectory: true)
+        return Speicherort(dokumente: ordner, speicher: ordner)
     }
 }
 

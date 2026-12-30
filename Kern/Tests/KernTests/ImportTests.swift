@@ -46,7 +46,7 @@ struct ImportTests {
         defer { ablage.wegraeumen() }
         let quelle = try ablage.datei("Feuerkelch.mp3", inhalt: "buch")
 
-        try Import.uebernehmen(quelle, nach: .hoerbuecher, in: ablage.dokumente)
+        try Import.uebernehmen(quelle, nach: .hoerbuecher, in: ablage.dokumente, dokumente: ablage.dokumente)
 
         #expect(try ablage.inhalt(von: .hoerbuecher) == ["Feuerkelch.mp3": "buch"])
         #expect(try ablage.inhalt(von: .musik) == [:])
@@ -61,7 +61,7 @@ struct ImportTests {
         _ = try ablage.datei("Lied.mp3", inhalt: "alt", in: musik)
         _ = try ablage.datei("Lied 2.mp3", inhalt: "auch alt", in: musik)
 
-        let ziel = try Import.uebernehmen(try ablage.datei("Lied.mp3", inhalt: "neu"), nach: .musik, in: ablage.dokumente)
+        let ziel = try Import.uebernehmen(try ablage.datei("Lied.mp3", inhalt: "neu"), nach: .musik, in: ablage.dokumente, dokumente: ablage.dokumente)
 
         #expect(try ablage.inhalt(von: .musik) == ["Lied.mp3": "alt", "Lied 2.mp3": "auch alt", "Lied 3.mp3": "neu"])
         #expect(ziel.lastPathComponent == "Lied 3.mp3")
@@ -74,7 +74,7 @@ struct ImportTests {
         let hoerbuecher = Quellordner.url(für: .hoerbuecher, in: ablage.dokumente)
         let buch = try ablage.datei("Reihe/Band 1.m4b", inhalt: "buch", in: hoerbuecher)
 
-        let ziel = try Import.uebernehmen(buch, nach: .hoerbuecher, in: ablage.dokumente)
+        let ziel = try Import.uebernehmen(buch, nach: .hoerbuecher, in: ablage.dokumente, dokumente: ablage.dokumente)
 
         #expect(try FileManager.default.contentsOfDirectory(atPath: hoerbuecher.appendingPathComponent("Reihe").path) == ["Band 1.m4b"])
         #expect(try FileManager.default.contentsOfDirectory(atPath: hoerbuecher.path) == ["Reihe"])
@@ -88,7 +88,7 @@ struct ImportTests {
         let eingang = ablage.dokumente.appendingPathComponent("Inbox", isDirectory: true)
         let geteilt = try ablage.datei("Feuerkelch.m4b", inhalt: "buch", in: eingang)
 
-        try Import.uebernehmen(geteilt, nach: .hoerbuecher, in: ablage.dokumente)
+        try Import.uebernehmen(geteilt, nach: .hoerbuecher, in: ablage.dokumente, dokumente: ablage.dokumente)
 
         #expect(try ablage.inhalt(von: .hoerbuecher) == ["Feuerkelch.m4b": "buch"])
         #expect(!FileManager.default.fileExists(atPath: geteilt.path))
@@ -102,7 +102,7 @@ struct ImportTests {
         let geteilt = try ablage.datei("Feuerkelch.m4b", inhalt: "buch", in: eingang)
         let gewaehlt = try ablage.datei("Lied.mp3", inhalt: "lied")
 
-        Import.verwerfen([geteilt, gewaehlt], in: ablage.dokumente)
+        Import.verwerfen([geteilt, gewaehlt], dokumente: ablage.dokumente)
 
         #expect(!FileManager.default.fileExists(atPath: geteilt.path))
         #expect(FileManager.default.fileExists(atPath: gewaehlt.path))
@@ -128,5 +128,21 @@ struct ImportTests {
 
         #expect(Import.vorauswahl(für: [buch1, buch2]) == .hoerbuecher)
         #expect(Import.vorauswahl(für: [buch1, lied]) == .musik)
+    }
+
+    @Test("Mit eigenem Ordner als Speicherort: Aus dem Eingang im Dokumente-Ordner wird dorthin verschoben")
+    func ausEingangInEigenenOrdner() throws {
+        let ablage = try Ablage()
+        defer { ablage.wegraeumen() }
+        let eigener = ablage.anderswo.appendingPathComponent("Lauscher", isDirectory: true)
+        try Quellordner.anlegen(in: eigener)
+        let geteilt = try ablage.datei("Lied.mp3", inhalt: "lied", in: ablage.dokumente.appendingPathComponent("Inbox"))
+
+        let ziel = try Import.uebernehmen(geteilt, nach: .musik, in: eigener, dokumente: ablage.dokumente)
+
+        #expect(ziel.path == eigener.appendingPathComponent("Musik/Lied.mp3").path)
+        #expect(FileManager.default.fileExists(atPath: ziel.path))
+        #expect(!FileManager.default.fileExists(atPath: geteilt.path))
+        #expect(try ablage.inhalt(von: .musik) == [:])
     }
 }

@@ -40,6 +40,27 @@ struct EinlesestandTests {
     private let zweiter = "Testalbum/02 Zweiter Titel.mp3"
     private let band = "Die Testreihe/Band 2 [dQw4w9WgXcQ].m4b"
 
+    // MARK: - Nicht erreichbar
+
+    @Test("Fehlt der Quellordner, wirft das Einlesen, und der Stand bleibt", arguments: [false, true])
+    func fehlenderQuellordnerLaesstStand(allesNeu: Bool) async throws {
+        let ablage = try Ablage()
+        defer { ablage.wegraeumen() }
+        _ = try await Bibliothek.musik(in: ablage.musik, stand: ablage.stand(.musik))
+        _ = try await Bibliothek.buecher(in: ablage.hoerbuecher, stand: ablage.stand(.hoerbuecher))
+        let vorher = try Modus.allCases.map { try Data(contentsOf: ablage.stand($0).datei) }
+        try FileManager.default.removeItem(at: ablage.dokumente)
+
+        await #expect(throws: (any Error).self) {
+            try await Bibliothek.musik(in: ablage.musik, stand: ablage.stand(.musik), allesNeu: allesNeu)
+        }
+        await #expect(throws: (any Error).self) {
+            try await Bibliothek.buecher(in: ablage.hoerbuecher, stand: ablage.stand(.hoerbuecher), allesNeu: allesNeu)
+        }
+
+        #expect(try Modus.allCases.map { try Data(contentsOf: ablage.stand($0).datei) } == vorher)
+    }
+
     // MARK: - Unverändert
 
     @Test("Ohne Stand wird jede Datei gelesen, danach keine mehr")

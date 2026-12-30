@@ -644,6 +644,30 @@ public final class Abspielsteuerung {
         if let titel { titelLaden(titel) }
     }
 
+    // MARK: - Speicherort
+
+    /// Hält an, merkt die Stelle des Buchs und gibt alle Dateien frei; auch „Als Nächstes“ und der
+    /// Mini-Player sind danach leer. Für den Wechsel des Speicherorts: Was geladen, geparkt oder
+    /// angehängt ist, zeigt auf Dateien im bisherigen Ordner.
+    public func allesEntladen() {
+        merken(gehoert: spielt)
+        engine.entladen()
+        spielt = false
+        buch = nil
+        titel = nil
+        geparktesBuch = nil
+        geparkteMusik = nil
+        warteschlange = []
+        quelle = []
+        reihenfolge = []
+        stelle = 0
+        ausWarteschlange = false
+        ueberspringtNichts = false
+        position = 0
+        gemerkt = nil
+        tempo = 1
+    }
+
     // MARK: - Löschen
 
     /// Nimmt das Buch mit dieser Datei aus der Wiedergabe, ohne seine Stelle zu merken: Ist es geladen,

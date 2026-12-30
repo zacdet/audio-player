@@ -1,9 +1,9 @@
 import Foundation
 
-/// Die Ordner `Musik/` und `Hörbücher/` im Dokumente-Ordner der App.
+/// Die Ordner `Musik/` und `Hörbücher/` im Speicherort (`Speicherort`).
 /// Wo eine Datei liegt, entscheidet, zu welchem Modus sie gehört.
 public enum Quellordner {
-    /// Der Quellordner eines Modus unterhalb von `basis` (in der App: der Dokumente-Ordner).
+    /// Der Quellordner eines Modus unterhalb von `basis` (in der App: der Speicherort).
     public static func url(für modus: Modus, in basis: URL) -> URL {
         basis.appendingPathComponent(ordnername(für: modus), isDirectory: true)
     }
@@ -25,4 +25,26 @@ public enum Quellordner {
             )
         }
     }
+
+    /// Wirft `OrdnerNichtErreichbar`, wenn sich `ordner` nicht auflisten lässt. Wer aus dem Ordner liest
+    /// oder darin löscht, fragt das vorher: Ein fehlender Ordner sähe sonst aus wie ein leerer.
+    static func pruefen(_ ordner: URL) throws {
+        do {
+            _ = try FileManager.default.contentsOfDirectory(atPath: ordner.path)
+        } catch {
+            throw OrdnerNichtErreichbar()
+        }
+    }
+
+    /// Der Quellordner, unter dem `datei` mit dem relativen Pfad `pfad` liegt.
+    static func wurzel(von datei: URL, pfad: String) -> URL {
+        pfad.split(separator: "/").reduce(datei) { ort, _ in ort.deletingLastPathComponent() }
+    }
+}
+
+/// Der Speicherort oder ein Quellordner darin ist gerade nicht da oder nicht lesbar. Das heißt nicht,
+/// dass er leer ist: Einlesestand und Bibliotheksdaten bleiben dann, wie sie sind.
+public struct OrdnerNichtErreichbar: LocalizedError {
+    public init() {}
+    public var errorDescription: String? { "Der Ordner mit deinen Dateien ist gerade nicht erreichbar." }
 }

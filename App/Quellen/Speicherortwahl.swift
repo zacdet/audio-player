@@ -1,0 +1,116 @@
+import Kern
+import SwiftUI
+
+/// „Speicherort“ in den Einstellungen (#114): zeigt, wo die Dateien liegen, lässt einen eigenen Ordner
+/// wählen und führt zurück zum Standardordner.
+struct Speicherortabschnitt: View {
+    let speicherort: Speicherort
+    @State private var ordnerwahlOffen = false
+    @State private var fehler: String?
+
+    var body: some View {
+        Section {
+            LabeledContent("Ordner") {
+                Text(ordner)
+            }
+            .accessibilityElement(children: .combine)
+            Button(speicherort.zustand == .standard ? "Eigenen Ordner wählen…" : "Anderen Ordner wählen…") {
+                ordnerwahlOffen = true
+            }
+            .ordnerwahl(offen: $ordnerwahlOffen, speicherort: speicherort)
+            if speicherort.zustand != .standard {
+                Button("Zurück zum Standardordner", action: zurueck)
+            }
+        } header: {
+            Text("Speicherort")
+        } footer: {
+            Text(erklaerung)
+        }
+        .alert("Nicht geändert", isPresented: Binding(get: { fehler != nil }, set: { if !$0 { fehler = nil } })) {
+            Button("OK") { fehler = nil }
+        } message: {
+            Text(fehler ?? "")
+        }
+    }
+
+    private var ordner: String {
+        switch speicherort.zustand {
+        case .standard: "Standardordner"
+        case let .eigener(name): name
+        case let .nichtErreichbar(name): "\(name) (nicht erreichbar)"
+        }
+    }
+
+    private var erklaerung: String {
+        switch speicherort.zustand {
+        case .standard:
+            "Deine Dateien liegen im Ordner von Lauscher und verschwinden, wenn du die App löschst. In einem eigenen Ordner bleiben sie. Beim Wechsel bleiben vorhandene Dateien, wo sie sind."
+        case .eigener:
+            "Deine Dateien liegen in deinem Ordner und bleiben, auch wenn du Lauscher löschst. Nach einer Neuinstallation wählst du ihn hier wieder. Beim Wechsel bleiben vorhandene Dateien, wo sie sind."
+        case .nichtErreichbar:
+            "Lauscher findet deinen Ordner gerade nicht. Fortschritt, Lesezeichen und Playlists sind noch da."
+        }
+    }
+
+    private func zurueck() {
+        do {
+            try speicherort.zurueckZumStandardordner()
+        } catch {
+            fehler = error.localizedDescription
+        }
+    }
+}
+
+/// Statt der Bibliothek, solange der eigene Ordner nicht erreichbar ist: Eine leere Liste sähe aus, als
+/// wäre alles weg.
+struct OrdnerFehltHinweis: View {
+    let name: String
+    let speicherort: Speicherort
+    @State private var ordnerwahlOffen = false
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Ordner nicht erreichbar", systemImage: "folder.badge.questionmark")
+        } description: {
+            Text("Lauscher findet den Ordner „\(name)“ nicht. Vielleicht wurde er verschoben oder gelöscht. Fortschritt, Lesezeichen und Playlists sind noch da.")
+        } actions: {
+            Button("Ordner neu wählen") { ordnerwahlOffen = true }
+                .buttonStyle(.borderedProminent)
+                .ordnerwahl(offen: $ordnerwahlOffen, speicherort: speicherort)
+        }
+    }
+}
+
+extension View {
+    /// Die Ordnerauswahl des Systems; ein gewählter Ordner wird Speicherort. Eignet er sich nicht, sagt
+    /// ein Hinweis, warum, und bietet die Auswahl gleich wieder an.
+    func ordnerwahl(offen: Binding<Bool>, speicherort: Speicherort) -> some View {
+        modifier(Ordnerwahl(offen: offen, speicherort: speicherort))
+    }
+}
+
+private struct Ordnerwahl: ViewModifier {
+    @Binding var offen: Bool
+    let speicherort: Speicherort
+    @State private var fehler: String?
+
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(isPresented: $offen, allowedContentTypes: [.folder]) { auswahl in
+                do {
+                    try speicherort.waehle(auswahl.get())
+                } catch {
+                    fehler = error.localizedDescription
+                }
+            }
+            .alert(
+                "Ordner nicht geeignet",
+                isPresented: Binding(get: { fehler != nil }, set: { if !$0 { fehler = nil } })
+            ) {
+                Button("Anderen Ordner wählen") { offen = true }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text(fehler ?? "")
+            }
+    }
+}

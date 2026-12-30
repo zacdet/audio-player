@@ -3,7 +3,9 @@ import Foundation
 extension Abspielsteuerung {
     /// Löscht die Datei des Buchs aus dem Quellordner und vergisst, was die App zu ihm merkt.
     /// `bibliothek`: alle Bücher; bleibt darin eine andere Datei desselben Buchs, behält sie ihre Daten.
+    /// Ist der Quellordner nicht erreichbar, wirft der Aufruf und ändert nichts.
     public func loesche(_ buch: Buch, aus bibliothek: [Buch]) throws {
+        try Quellordner.pruefen(Quellordner.wurzel(von: buch.url, pfad: buch.pfad))
         entferne(buch)
         try Self.entferneDatei(buch.url)
         daten.vergiss(buch, bleibende: bibliothek.filter { $0.url != buch.url })
@@ -12,8 +14,11 @@ extension Abspielsteuerung {
     /// Löscht die Dateien der Titel (ein Titel oder ein ganzes Album) aus dem Quellordner und vergisst
     /// Bewertung und Playlist-Einträge. `bibliothek`: alle Titel; bleibt darin eine andere Datei
     /// desselben Titels, behält sie ihre Daten. Scheitert eine Datei, gehen die übrigen trotzdem;
-    /// danach kommt der erste Fehler.
+    /// danach kommt der erste Fehler. Ist der Quellordner nicht erreichbar, wirft der Aufruf und ändert nichts.
     public func loesche(_ titel: [Titel], aus bibliothek: [Titel]) throws {
+        for wurzel in Set(titel.map { Quellordner.wurzel(von: $0.url, pfad: $0.pfad) }) {
+            try Quellordner.pruefen(wurzel)
+        }
         entferne(titel)
         var weg: [Titel] = []
         var fehler: (any Error)?

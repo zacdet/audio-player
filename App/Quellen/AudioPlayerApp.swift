@@ -5,10 +5,12 @@ import SwiftUI
 @main
 struct AudioPlayerApp: App {
     @State private var steuerung: Abspielsteuerung
+    @State private var speicherort: Speicherort
     private let sperrbildschirm: Sperrbildschirm
 
     init() {
-        Self.quellordnerAnlegen()
+        // Legt `Musik/` und `Hörbücher/` an, sichtbar in der Dateien-App und im Finder.
+        _speicherort = State(initialValue: Speicherort(dokumente: .documentsDirectory, speicher: .applicationSupportDirectory))
         Self.audioSitzungEinrichten()
         let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher(), coverordner: Self.coverordner))
         _steuerung = State(initialValue: steuerung)
@@ -17,18 +19,8 @@ struct AudioPlayerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Hauptansicht(steuerung: steuerung)
+            Hauptansicht(steuerung: steuerung, speicherort: speicherort)
                 .darstellung(aus: steuerung.daten)
-        }
-    }
-
-    /// `Musik/` und `Hörbücher/` im Dokumente-Ordner, sichtbar in der Dateien-App und im Finder.
-    private static func quellordnerAnlegen() {
-        let dokumente = URL.documentsDirectory
-        do {
-            try Quellordner.anlegen(in: dokumente)
-        } catch {
-            print("Quellordner konnten nicht angelegt werden: \(error)")
         }
     }
 
