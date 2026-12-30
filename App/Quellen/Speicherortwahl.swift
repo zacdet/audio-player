@@ -98,9 +98,13 @@ private struct Ordnerwahl: ViewModifier {
         content
             .fileImporter(isPresented: $offen, allowedContentTypes: [.folder]) { auswahl in
                 do {
-                    try speicherort.waehle(auswahl.get())
+                    try speicherort.waehle(Self.gewaehlt(auswahl.get()))
                 } catch {
-                    fehler = error.localizedDescription
+                    Task {
+                        // Solange die Auswahl zugeht, erschiene der Hinweis nicht.
+                        try? await Task.sleep(for: Hauptansicht.schliessdauer)
+                        fehler = error.localizedDescription
+                    }
                 }
             }
             .alert(
@@ -112,5 +116,15 @@ private struct Ordnerwahl: ViewModifier {
             } message: {
                 Text(fehler ?? "")
             }
+    }
+
+    /// Nur für die Bildschirmprüfung im Simulator, in dessen Ordnerauswahl sich „Öffnen“ fernsteuern
+    /// lässt, das Antippen eines Ordners aber nicht: Das Startargument `-speicherortOrdner <Pfad>` gilt
+    /// dann statt des geöffneten Ordners.
+    private static func gewaehlt(_ ordner: URL) -> URL {
+        #if DEBUG
+        if let pfad = UserDefaults.standard.string(forKey: "speicherortOrdner") { return URL(filePath: pfad) }
+        #endif
+        return ordner
     }
 }

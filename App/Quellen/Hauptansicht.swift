@@ -47,7 +47,7 @@ struct Hauptansicht: View {
     private var suchfeldFrei: Bool { suchfeldDa && pfad.isEmpty }
 
     /// Bei nicht erreichbarem Ordner nur, solange noch etwas läuft; sonst führte er zu fehlenden Dateien.
-    private var miniPlayerDa: Bool { !suchfeldFrei && (speicherort.basis != nil || steuerung.spielt) }
+    private var miniPlayerDa: Bool { !suchfeldFrei && (speicherort.erreichbar || steuerung.spielt) }
 
     /// Die eingelesenen Bücher mit deinen heutigen Korrekturen; folgt jeder Korrektur sofort.
     private var korrigierteBuecher: [Buch] { steuerung.daten.korrigiert(buecher) }
@@ -99,7 +99,7 @@ struct Hauptansicht: View {
                     }
                     ToolbarItem(placement: .daumen(linkshaender)) {
                         Button {
-                            if speicherort.basis == nil { importOhneOrdner = true } else { dateiwahlOffen = true }
+                            if !speicherort.erreichbar { importOhneOrdner = true } else { dateiwahlOffen = true }
                         } label: {
                             Image(systemName: "plus")
                         }
@@ -153,7 +153,7 @@ struct Hauptansicht: View {
         .alert("Ordner nicht erreichbar", isPresented: $importOhneOrdner) {
             Button("OK") {}
         } message: {
-            Text("Lauscher findet deinen Ordner gerade nicht und kann nichts importieren. Wähle den Ordner neu und versuche es dann noch einmal.")
+            Text("Lauscher findet deinen Ordner gerade nicht und kann nichts importieren. Wähle den Ordner neu und versuche es dann noch einmal. Geteilte Dateien findest du in der Dateien-App unter „Lauscher“ im Ordner „Inbox“.")
         }
         // An die App geteilt oder in der Dateien-App mit „Öffnen in“ gewählt.
         .onOpenURL { url in
@@ -183,13 +183,13 @@ struct Hauptansicht: View {
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue, geänderte
         // und gelöschte Dateien erkennen. Ohne Änderung kostet das nur die Liste der Dateien.
-        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe, speicherort: speicherort.kennung, erreichbar: speicherort.basis != nil)) {
+        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe, wechsel: speicherort.wechsel, erreichbar: speicherort.erreichbar)) {
             guard phase == .active else { return }
             speicherort.pruefen()
             await einlesen(modus)
         }
-        // Ein anderer Ordner ist eine andere Bibliothek: nichts vom bisherigen stehen lassen.
-        .onChange(of: speicherort.kennung) {
+        // Die Dateien liegen woanders: nichts stehen lassen, was auf den bisherigen Ort zeigt.
+        .onChange(of: speicherort.wechsel) {
             steuerung.allesEntladen()
             playerOffen = false
             pfad = NavigationPath()
@@ -199,8 +199,8 @@ struct Hauptansicht: View {
             eingelesen = []
         }
         // Der Hinweis steht an der Wurzel; Album, Serie oder Suche lägen sonst darüber.
-        .onChange(of: speicherort.basis == nil) { _, fehlt in
-            guard fehlt else { return }
+        .onChange(of: speicherort.erreichbar) { _, erreichbar in
+            guard !erreichbar else { return }
             pfad = NavigationPath()
             sucheBeenden()
         }
@@ -287,20 +287,16 @@ struct Hauptansicht: View {
     /// Dateien geteilt), werden sie angehängt. Player und Einstellungen gehen zu, sonst erschiene die
     /// Abfrage nicht.
     ///
-    /// Ist der eigene Ordner nicht erreichbar, kommt statt der Abfrage ein Hinweis, und Geteiltes
-    /// verschwindet wie bei „Abbrechen“ aus dem Eingang.
+    /// Ist der eigene Ordner nicht erreichbar, kommt statt der Abfrage ein Hinweis; Geteiltes bleibt
+    /// im Eingang, es könnte die einzige Kopie sein.
     private func importAnfragen(_ dateien: [URL]) {
         if importauftrag != nil {
             importauftrag?.dateien.append(contentsOf: dateien)
             return
         }
         speicherort.pruefen()
-        let moeglich = speicherort.basis != nil
-        if moeglich {
-            importauftrag = Importauftrag(dateien: dateien)
-        } else {
-            Import.verwerfen(dateien, dokumente: speicherort.dokumente)
-        }
+        let moeglich = speicherort.erreichbar
+        if moeglich { importauftrag = Importauftrag(dateien: dateien) }
         let verdeckt = playerOffen || einstellungenOffen
         playerOffen = false
         einstellungenOffen = false
@@ -312,7 +308,7 @@ struct Hauptansicht: View {
     }
 
     /// Ungefähr die Dauer, in der ein Blatt bzw. der Player zugeht.
-    private static let schliessdauer = Duration.milliseconds(600)
+    static let schliessdauer = Duration.milliseconds(600)
 
     /// Abgebrochen (bestätigt wurde vorher schon `importauftrag` geleert): Geteiltes aus dem Eingang
     /// entfernen, damit es nicht in der Dateien-App liegen bleibt.
@@ -325,7 +321,8 @@ struct Hauptansicht: View {
     /// Kopiert in den gewählten Quellordner, wechselt in dessen Modus und liest ihn sofort neu ein.
     private func importieren(_ auftrag: Importauftrag, nach ziel: Modus) async {
         guard let basis = speicherort.basis else {
-            Import.verwerfen(auftrag.dateien, dokumente: speicherort.dokumente)
+            // Erst wenn die Abfrage zu ist, lässt sich der Hinweis zeigen.
+            try? await Task.sleep(for: Self.schliessdauer)
             importOhneOrdner = true
             return
         }
@@ -344,7 +341,7 @@ struct Hauptansicht: View {
     private func geloeschteAusblenden() {
         // Fehlt der ganze Ordner, ist nichts gelöscht; dann steht der Hinweis da.
         speicherort.pruefen()
-        guard speicherort.basis != nil else { return }
+        guard speicherort.erreichbar else { return }
         let gibt = { (url: URL) in FileManager.default.fileExists(atPath: url.path) }
         buecher.removeAll { !gibt($0.url) }
         musik = Musikbibliothek(titel: musik.titel.filter { gibt($0.url) })
@@ -354,7 +351,7 @@ struct Hauptansicht: View {
     /// und jede Datei, auch wenn der Einlesestand sie schon kennt.
     private func allesNeuEinlesen() async -> String {
         speicherort.pruefen()
-        guard speicherort.basis != nil else { return "Der Ordner ist nicht erreichbar." }
+        guard speicherort.erreichbar else { return "Der Ordner ist nicht erreichbar." }
         await einlesen(.hoerbuecher, allesNeu: true)
         await einlesen(.musik, allesNeu: true)
         let buchzahl = buecher.count == 1 ? "1 Buch" : "\(buecher.count) Bücher"
@@ -368,8 +365,8 @@ struct Hauptansicht: View {
         guard let ordner = try? speicherort.quellordner(für: modus) else { return }
         let stand = speicherort.einlesestand(für: modus)
         // Wurde inzwischen ein anderer Ordner gewählt, gehört das Gelesene nicht mehr hierher.
-        let kennung = speicherort.kennung
-        var gilt: Bool { speicherort.kennung == kennung }
+        let wechsel = speicherort.wechsel
+        var gilt: Bool { speicherort.wechsel == wechsel }
         do {
             switch modus {
             case .hoerbuecher:
@@ -423,7 +420,7 @@ private struct Einlesegrund: Equatable {
     let phase: ScenePhase
     let modus: Modus
     let importe: Int
-    let speicherort: String
+    let wechsel: Int
     let erreichbar: Bool
 }
 

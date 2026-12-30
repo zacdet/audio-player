@@ -16,8 +16,12 @@ _Avoid_: Wiedergabeleiste, Now Playing
 Der Ordner, dessen Inhalt einem Modus gehört: `Musik/` oder `Hörbücher/`. Wo eine Datei liegt, entscheidet, ob sie Musik oder Hörbuch ist.
 _Avoid_: Bibliotheksordner, Library
 
+**Speicherort**:
+Der eine Ordner, in dem beide Quellordner liegen. Standard ist der Ordner der App („Standardordner“); in den Einstellungen lässt sich ein eigener Ordner auf dem iPhone wählen, der auch nach dem Löschen der App bleibt. Fehlt der eigene Ordner, ist der Speicherort „nicht erreichbar“: Das ist etwas anderes als leer, und Lauscher vergisst dabei nichts. Der Eingang (`Inbox`) gehört nicht dazu, er liegt immer im Ordner der App.
+_Avoid_: Basisordner, Pfad, Bibliotheksordner
+
 **Einlesestand**:
-Was Lauscher sich vom letzten Einlesen eines Quellordners merkt: je Datei die gelesenen Angaben samt Größe und Änderungsdatum. Beim Start erscheint daraus sofort die Bibliothek; geöffnet werden danach nur Dateien, die neu sind oder sich geändert haben. „Bibliothek neu einlesen“ in den Einstellungen liest trotzdem alles. Er lässt sich jederzeit aus den Dateien neu bilden und gehört nicht zu den Daten, die an einer Kennung hängen.
+Was Lauscher sich vom letzten Einlesen eines Quellordners merkt: je Datei die gelesenen Angaben samt Größe und Änderungsdatum. Beim Start erscheint daraus sofort die Bibliothek; geöffnet werden danach nur Dateien, die neu sind oder sich geändert haben. „Bibliothek neu einlesen“ in den Einstellungen liest trotzdem alles. Jeder Speicherort hat seinen eigenen. Er lässt sich jederzeit aus den Dateien neu bilden und gehört nicht zu den Daten, die an einer Kennung hängen.
 _Avoid_: Cache, Zwischenspeicher, Index
 
 **Import**:

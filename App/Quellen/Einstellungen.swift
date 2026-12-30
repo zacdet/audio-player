@@ -4,9 +4,9 @@ import UniformTypeIdentifiers
 
 /// Die Einstellungen nach Mockup: „Darstellung“ mit Erscheinungsbild (System / Hell / Dunkel) und
 /// Akzentfarbe (sechs Vorschläge oder „+“ mit dem Farbwähler des Systems), eine kleine Vorschau,
-/// „Musik“ mit „Überblenden“ (0–12 s, #49), „Speicherort“ (#114) und „Bibliothek“ mit „Playlist aus .m3u importieren“ und
-/// „Bibliothek neu einlesen“. Die Darstellung gilt sofort in der ganzen App (`DarstellungAnwenden`);
-/// sie und das Überblenden liegen in den Bibliotheksdaten.
+/// „Musik“ mit „Überblenden“ (0–12 s, #49), „Speicherort“ (#114) und „Bibliothek“ mit „Playlist aus
+/// .m3u importieren“ und „Bibliothek neu einlesen“. Die Darstellung gilt sofort in der ganzen App
+/// (`DarstellungAnwenden`); sie und das Überblenden liegen in den Bibliotheksdaten.
 ///
 /// Der m3u-Import liest die gewählte Datei einmalig, sucht ihre Titel in `Musik/` und legt eine normale
 /// Playlist an; Audiodateien werden nicht kopiert. Danach steht das Ergebnis darunter, mit den

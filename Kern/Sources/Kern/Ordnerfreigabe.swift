@@ -54,7 +54,10 @@ public struct Systemfreigabe: Ordnerfreigabe {
 
     public func aufloesen(_ merkzettel: Data) throws -> (ordner: URL, veraltet: Bool) {
         var veraltet = false
-        let ordner = try URL(resolvingBookmarkData: merkzettel, bookmarkDataIsStale: &veraltet)
+        // Ohne die Option öffnet schon das Auflösen den Zugriff, und kein `schliessen` gehörte dazu.
+        let ordner = try URL(
+            resolvingBookmarkData: merkzettel, options: .withoutImplicitStartAccessing, bookmarkDataIsStale: &veraltet
+        )
         return (ordner, veraltet)
     }
 

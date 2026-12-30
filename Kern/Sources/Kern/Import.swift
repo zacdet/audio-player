@@ -11,7 +11,7 @@ public enum Import {
         return alleM4b ? .hoerbuecher : .musik
     }
 
-    /// Kopiert `datei` in den Quellordner von `modus` unterhalb von `basis` (der
+    /// Kopiert `datei` in den Quellordner von `modus` unterhalb von `basis` (dem
     /// Speicherort) und gibt den Ort der Kopie zurück. `dokumente` ist der Dokumente-Ordner der App; darin
     /// liegt der Eingang, auch wenn der Speicherort ein eigener Ordner ist. Gibt es dort schon eine Datei dieses
     /// Namens, bleibt sie unverändert, und die Kopie heißt wie im Finder „Name 2.mp3“, „Name 3.mp3“, …

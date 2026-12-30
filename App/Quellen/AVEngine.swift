@@ -57,7 +57,9 @@ final class AVEngine: AudioEngine {
             forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main
         ) { [weak self, weak neu] zeit in
             MainActor.assumeIsolated {
-                guard let self, self.player === neu, self.offeneSpruenge == 0, self.player.currentItem != nil else { return }
+                guard let self, self.player === neu, self.offeneSpruenge == 0,
+                      // Eine Datei, die sich nicht öffnen lässt, meldet 0 und überschriebe die gemerkte Stelle.
+                      self.player.currentItem?.status == .readyToPlay else { return }
                 self.beiFortschritt?(zeit.seconds)
             }
         }

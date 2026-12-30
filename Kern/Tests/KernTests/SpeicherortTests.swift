@@ -71,6 +71,18 @@ struct SpeicherortTests {
         #expect(try danach.quellordner(für: .musik).istGleicherOrt(wie: neu.appendingPathComponent("Musik")))
     }
 
+    @Test("Wer „Auf meinem iPhone“ selbst wählt, sieht diesen Namen statt des internen")
+    func ganzOben() throws {
+        defer { aufraeumen() }
+        let oben = wurzel.appendingPathComponent("File Provider Storage", isDirectory: true)
+        try FileManager.default.createDirectory(at: oben, withIntermediateDirectories: true)
+        let ort = start()
+
+        try ort.waehle(oben)
+
+        #expect(ort.zustand == .eigener(name: "Auf meinem iPhone"))
+    }
+
     @Test("Eine veraltete Freigabe wird erneuert und gemerkt")
     func veralteteFreigabe() throws {
         defer { aufraeumen() }
@@ -207,7 +219,77 @@ struct SpeicherortTests {
         #expect(freigabe.offen == 1)
     }
 
+    @Test("Nicht erreichbar und denselben Ordner neu gewählt: Der Einlesestand bleibt")
+    func derselbeOrdnerNachAusfall() throws {
+        defer { aufraeumen() }
+        try start().waehle(eigener)
+        freigabe.ungueltig = [1]
+        let ort = start()
+        let stand = ort.einlesestand(für: .musik)
+
+        try ort.waehle(eigener)
+
+        #expect(ort.zustand == .eigener(name: "Lauscher Musik"))
+        #expect(ort.einlesestand(für: .musik) == stand)
+    }
+
+    // MARK: - Wechsel
+
+    @Test("Als Wechsel zählt, was Dateien an einen anderen Ort bringt: Wahl, Umbenennen, Rückkehr")
+    func wechsel() throws {
+        defer { aufraeumen() }
+        let ort = start()
+        var zuletzt = ort.wechsel
+        func gewechselt() -> Bool {
+            defer { zuletzt = ort.wechsel }
+            return ort.wechsel != zuletzt
+        }
+        ort.pruefen()
+        #expect(!gewechselt())
+        try ort.waehle(eigener)
+        #expect(gewechselt())
+        try ort.waehle(eigener)
+        ort.pruefen()
+        #expect(!gewechselt())
+
+        // Weg und unverändert wieder da: dieselben Dateien.
+        freigabe.ungueltig = [1, 2]
+        ort.pruefen()
+        freigabe.ungueltig = []
+        ort.pruefen()
+        #expect(ort.erreichbar)
+        #expect(!gewechselt())
+
+        let neu = wurzel.appendingPathComponent("Auf meinem iPhone/Umbenannt", isDirectory: true)
+        try FileManager.default.moveItem(at: eigener, to: neu)
+        freigabe.umgezogen = neu
+        ort.pruefen()
+        #expect(gewechselt())
+
+        try ort.zurueckZumStandardordner()
+        #expect(gewechselt())
+    }
+
     // MARK: - Abgelehnt
+
+    @Test("Ein Ordner, in den sich nichts schreiben lässt, wird abgelehnt, auch mit Quellordnern darin")
+    func nurLesbar() throws {
+        defer { aufraeumen() }
+        try Quellordner.anlegen(in: eigener)
+        let quellordner = Modus.allCases.map { Quellordner.url(für: $0, in: eigener) }
+        for ordner in quellordner + [eigener] {
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: ordner.path)
+        }
+        defer {
+            for ordner in [eigener] + quellordner {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ordner.path)
+            }
+        }
+        let ort = start()
+
+        #expect(throws: Ordnerablehnung.nichtBenutzbar) { try ort.waehle(eigener) }
+        #expect(ort.zustand == .standard)
+    }
 
     @Test("Ein abgelehnter Ordner ändert nichts, und darin entsteht nichts")
     func abgelehnt() throws {

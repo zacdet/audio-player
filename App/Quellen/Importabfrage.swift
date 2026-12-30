@@ -72,9 +72,8 @@ struct Importabfrage: View {
 
 extension Importauftrag {
     /// Kopiert die Dateien abseits der Oberfläche in den Quellordner von `modus` unter `basis` (dem
-    /// Speicherort) und gibt die Namen
-    /// der Dateien zurück, die nicht übernommen werden konnten. Der Zugriff auf Dateien außerhalb der
-    /// App (Dateiauswahl, „Öffnen in“) gilt nur während des Kopierens.
+    /// Speicherort) und gibt die Namen der Dateien zurück, die nicht übernommen werden konnten. Der
+    /// Zugriff auf Dateien außerhalb der App (Dateiauswahl, „Öffnen in“) gilt nur während des Kopierens.
     func ausfuehren(nach modus: Modus, in basis: URL, dokumente: URL) async -> [String] {
         let dateien = dateien
         return await Task.detached(priority: .userInitiated) {

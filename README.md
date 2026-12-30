@@ -12,9 +12,16 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - **Umschalter:** Der Titel oben („Musik ⌄“) schaltet den Modus um (Mockup-Variante C), weil selten
   gewechselt wird. Die App öffnet sich im zuletzt benutzten Modus.
 - **Wiedergabe:** Es läuft nie Musik und Hörbuch gleichzeitig.
-- **Dateien:** Jeder Modus hat einen Quellordner (`Musik/`, `Hörbücher/`) im Speicher der App, sichtbar in
+- **Dateien:** Jeder Modus hat einen Quellordner (`Musik/`, `Hörbücher/`) am Speicherort, sichtbar in
   der Dateien-App und im Finder. Dazu kommt der Import über „Teilen“ und den Dateiauswahl-Dialog.
   Der Quellordner entscheidet, ob etwas Musik oder Hörbuch ist.
+- **Speicherort:** Standard ist der Ordner der App; er verschwindet mit ihr. In den Einstellungen lässt sich
+  freiwillig ein eigener Ordner unter „Auf meinem iPhone“ wählen: Lauscher legt darin `Musik/` und `Hörbücher/`
+  an und spielt direkt von dort, und die Dateien bleiben auch nach dem Löschen der App. Nach einer
+  Neuinstallation wählt man ihn einmal neu. Ist er nicht erreichbar, erscheint ein Hinweis statt einer leeren
+  Bibliothek, und nichts wird vergessen. Ordner in iCloud Drive, bei anderen Anbietern, auf Sticks und der
+  Ordner der App selbst werden abgelehnt. Beim Wechsel bleiben vorhandene Dateien liegen, und die Wiedergabe
+  hält an.
 - **Apple Music:** nicht in Version 1. Später als eigene Quelle nur für Musik, abgespielt an Ort und
   Stelle (nur lokale Titel ohne DRM; Abo- und Cloud-Titel gehen technisch nicht).
 - **Formate:** was iOS selbst abspielt (MP3, AAC/M4A, M4B, ALAC, FLAC, WAV, AIFF). Andere Dateien

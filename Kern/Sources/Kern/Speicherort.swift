@@ -24,6 +24,10 @@ public final class Speicherort {
     public private(set) var basis: URL?
     /// Unterscheidet die gewählten Ordner voneinander; bleibt gleich, solange die Wahl gilt.
     public private(set) var kennung = Speicherort.standardkennung
+    /// Zählt hoch, sobald die Dateien an einem anderen Ort liegen: anderer Ordner gewählt oder derselbe
+    /// umbenannt. Alles, was noch auf Dateien am alten Ort zeigt, ist dann hinfällig.
+    public private(set) var wechsel = 0
+    public var erreichbar: Bool { basis != nil }
     /// Der Dokumente-Ordner der App: Standardordner und immer Ort des Eingangs (`Inbox`).
     public let dokumente: URL
 
@@ -32,6 +36,9 @@ public final class Speicherort {
     /// Der Ordner, dessen Zugriff gerade offen ist. Er bleibt es, solange der Ordner gilt: Die
     /// Wiedergabe öffnet Dateien auch bei gesperrtem iPhone.
     @ObservationIgnored private var offen: URL?
+
+    /// Die letzte `basis`; bleibt stehen, während der Ordner nicht erreichbar ist.
+    @ObservationIgnored private var letzterOrt: URL?
 
     private static let standardkennung = "standard"
 
@@ -80,14 +87,16 @@ public final class Speicherort {
             if ordner.istGleicherOrt(wie: dokumente) || ordner.liegt(unter: dokumente) { throw Ordnerablehnung.gehoertZurApp }
             if freigabe.lage(von: ordner).nichtAufDemIPhone { throw Ordnerablehnung.nichtAufDemIPhone }
             let bisher = try? gemerkteWahl()
-            let derselbe = bisher != nil && basis?.istGleicherOrt(wie: ordner) == true
+            // Auch wenn er zuletzt nicht erreichbar war: Neu gewählt behält er seinen Einlesestand.
+            let derselbe = bisher.map { URL(filePath: $0.pfad).istGleicherOrt(wie: ordner) } ?? false
             let wahl: Wahl
             do {
                 try Quellordner.pruefen(ordner)
                 try Quellordner.anlegen(in: ordner)
+                for modus in Modus.allCases { try Self.schreibprobe(in: Quellordner.url(für: modus, in: ordner)) }
                 wahl = Wahl(
                     kennung: derselbe ? kennung : UUID().uuidString, name: Self.name(von: ordner),
-                    merkzettel: try freigabe.merkzettel(für: ordner)
+                    pfad: ordner.path, merkzettel: try freigabe.merkzettel(für: ordner)
                 )
                 try merke(wahl)
             } catch {
@@ -139,6 +148,7 @@ public final class Speicherort {
         }
         var wahl = gemerkt
         wahl.name = Self.name(von: ordner)
+        wahl.pfad = ordner.path
         if veraltet, let neu = try? freigabe.merkzettel(für: ordner) { wahl.merkzettel = neu }
         // Scheitert das, gilt die bisherige Freigabe weiter; der nächste Start versucht es wieder.
         if wahl != gemerkt { try? merke(wahl) }
@@ -163,13 +173,28 @@ public final class Speicherort {
 
     /// Setzt nur, was sich ändert, damit `pruefen` ohne Neuigkeit keine Ansicht neu aufbaut.
     private func setze(_ zustand: Zustand, basis: URL?, kennung: String) {
+        // Derselbe Ort in anderer Schreibweise (`/var/…`, `/private/var/…`) ist keine Neuigkeit.
+        let umgezogen = basis.map { letzterOrt?.istGleicherOrt(wie: $0) != true } ?? false
+        if self.kennung != kennung || umgezogen { wechsel += 1 }
+        let neu = umgezogen || basis == nil ? basis : letzterOrt
+        if self.basis != neu { self.basis = neu }
+        if let neu { letzterOrt = neu }
         if self.zustand != zustand { self.zustand = zustand }
-        if self.basis != basis { self.basis = basis }
         if self.kennung != kennung { self.kennung = kennung }
     }
 
+    /// Wirft, wenn sich in `ordner` nichts anlegen lässt. `Quellordner.anlegen` merkt das nicht, wenn es
+    /// die Quellordner schon gibt.
+    private static func schreibprobe(in ordner: URL) throws {
+        let probe = ordner.appendingPathComponent(".lauscher-\(UUID().uuidString)")
+        try Data().write(to: probe)
+        try FileManager.default.removeItem(at: probe)
+    }
+
     private static func name(von ordner: URL) -> String {
-        (try? ordner.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? ordner.lastPathComponent
+        // So heißt „Auf meinem iPhone“ im Dateisystem; in der Auswahl ist es selbst wählbar.
+        if ordner.lastPathComponent == "File Provider Storage" { return "Auf meinem iPhone" }
+        return (try? ordner.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? ordner.lastPathComponent
     }
 
     // MARK: - Gemerkte Wahl
@@ -178,6 +203,8 @@ public final class Speicherort {
         let kennung: String
         /// Für den Hinweis, wenn der Ordner nicht mehr zu finden ist.
         var name: String
+        /// Zuletzt bekannter Ort; daran wird derselbe Ordner erkannt, wenn der Merkzettel nicht mehr gilt.
+        var pfad: String
         var merkzettel: Data
     }
 
