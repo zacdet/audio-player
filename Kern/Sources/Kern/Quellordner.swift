@@ -9,7 +9,7 @@ public enum Quellordner {
     }
 
     /// Fest, unabhängig von der Bezeichnung in der App: Die Ordner gehören den Dateien des Menschen.
-    private static func ordnername(für modus: Modus) -> String {
+    static func ordnername(für modus: Modus) -> String {
         switch modus {
         case .musik: "Musik"
         case .hoerbuecher: "Hörbücher"

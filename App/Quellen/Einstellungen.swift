@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
 struct Einstellungen: View {
     let steuerung: Abspielsteuerung
     let speicherort: Speicherort
+    let umzug: Umzug
     /// Liest beide Quellordner neu ein und sagt, was gefunden wurde.
     let neuEinlesen: () async -> String
     @Environment(\.dismiss) private var schliessen
@@ -56,7 +57,7 @@ struct Einstellungen: View {
                 } footer: {
                     Text("Nicht zwischen direkt aufeinanderfolgenden Titeln eines Albums und nie bei Hörbüchern.")
                 }
-                Speicherortabschnitt(speicherort: speicherort)
+                Speicherortabschnitt(speicherort: speicherort, umzug: umzug)
                 Section("Bibliothek") {
                     Button {
                         dateiwahlOffen = true
@@ -116,6 +117,7 @@ struct Einstellungen: View {
                     Button("Fertig") { schliessen() }
                 }
             }
+            .umzugsblatt(umzug, speicherort: speicherort)
             .sheet(isPresented: $farbwaehlerOffen) {
                 Farbwaehler(farbe: daten.akzentfarbe.uiFarbe) { daten.setze(akzentfarbe: .eigene($0)) }
                     .presentationDetents([.medium, .large])

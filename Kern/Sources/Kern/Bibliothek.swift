@@ -72,9 +72,7 @@ public enum Bibliothek {
         var anfang: String?
         for case let url as URL in aufzaehlung {
             let werte = try? url.resourceValues(forKeys: schluessel)
-            guard werte?.isRegularFile == true else { continue }
-            let typ = werte?.contentType ?? UTType(filenameExtension: url.pathExtension)
-            guard typ?.conforms(to: .audio) == true else { continue }
+            guard werte?.isRegularFile == true, istAudio(url) else { continue }
             var stempel: Dateistempel?
             if let groesse = werte?.fileSize, let geaendert = werte?.contentModificationDate {
                 stempel = Dateistempel(groesse: groesse, geaendert: geaendert)
@@ -92,6 +90,12 @@ public enum Bibliothek {
         return funde.sorted { $0.pfad < $1.pfad }
     }
 
+    /// Ob `datei` in der Bibliothek erscheint; Cover und anderes nicht.
+    static func istAudio(_ datei: URL) -> Bool {
+        let typ = (try? datei.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: datei.pathExtension)
+        return typ?.conforms(to: .audio) == true
+    }
+
     static func relativerPfad(von datei: URL, unter wurzel: URL) -> String {
         let voll = datei.standardizedFileURL.resolvingSymlinksInPath().path
         let basis = wurzel.path.hasSuffix("/") ? wurzel.path : wurzel.path + "/"
@@ -100,7 +104,7 @@ public enum Bibliothek {
 
     /// `merken` ist falsch, wenn sich die Datei gerade nicht lesen ließ, obwohl ihr Format abspielbar
     /// wäre, oder das Einlesen abgebrochen wurde: Beim nächsten Mal wird sie wieder versucht.
-    private static func buch(aus datei: URL, pfad: String) async -> (buch: Buch, merken: Bool) {
+    static func buch(aus datei: URL, pfad: String) async -> (buch: Buch, merken: Bool) {
         let dateiname = datei.deletingPathExtension().lastPathComponent
         let ausDateiname = Buchname.ausDateiname(dateiname)
         let nichtAbspielbar = Buch(

@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 struct Hauptansicht: View {
     let steuerung: Abspielsteuerung
     let speicherort: Speicherort
+    let umzug: Umzug
 
     @State private var buecher: [Buch] = []
     @State private var musik: Musikbibliothek = .leer
@@ -127,8 +128,12 @@ struct Hauptansicht: View {
             }
         }
         .sheet(isPresented: $einstellungenOffen) {
-            Einstellungen(steuerung: steuerung, speicherort: speicherort, neuEinlesen: allesNeuEinlesen)
+            Einstellungen(steuerung: steuerung, speicherort: speicherort, umzug: umzug, neuEinlesen: allesNeuEinlesen)
         }
+        // Solange Einstellungen, Player oder Importabfrage offen sind, ließe es sich hier nicht zeigen.
+        .umzugsblatt(umzug, speicherort: speicherort, frei: !einstellungenOffen && !playerOffen && importauftrag == nil)
+        .umzugswache(umzug)
+        .task { await umzug.beimStart() }
         .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
             if case .success(let dateien) = auswahl, !dateien.isEmpty { importAnfragen(dateien) }
         }
@@ -183,7 +188,7 @@ struct Hauptansicht: View {
         }
         // Beim Öffnen, bei jeder Rückkehr in die App und beim Wechsel in den Modus: neue, geänderte
         // und gelöschte Dateien erkennen. Ohne Änderung kostet das nur die Liste der Dateien.
-        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe, wechsel: speicherort.wechsel, erreichbar: speicherort.erreichbar)) {
+        .task(id: Einlesegrund(phase: phase, modus: modus, importe: importe, umzuege: umzug.laeufe, wechsel: speicherort.wechsel, erreichbar: speicherort.erreichbar)) {
             guard phase == .active else { return }
             speicherort.pruefen()
             await einlesen(modus)
@@ -209,7 +214,7 @@ struct Hauptansicht: View {
     @ViewBuilder
     private var inhalt: some View {
         if case let .nichtErreichbar(name) = speicherort.zustand {
-            OrdnerFehltHinweis(name: name, speicherort: speicherort)
+            OrdnerFehltHinweis(name: name, speicherort: speicherort, umzug: umzug)
         } else if sucht {
             Suchansicht(
                 suchbegriff: suchbegriff, modus: modus, buecher: korrigierteBuecher, musik: musik, steuerung: steuerung,
@@ -420,6 +425,7 @@ private struct Einlesegrund: Equatable {
     let phase: ScenePhase
     let modus: Modus
     let importe: Int
+    let umzuege: Int
     let wechsel: Int
     let erreichbar: Bool
 }
@@ -454,11 +460,11 @@ struct ModusUmschalter: View {
 }
 
 #Preview("Hell") {
-    Hauptansicht(steuerung: .vorschau(), speicherort: .vorschau())
+    Hauptansicht(steuerung: .vorschau(), speicherort: .vorschau(), umzug: Umzug(speicherort: .vorschau()))
 }
 
 #Preview("Dunkel") {
-    Hauptansicht(steuerung: .vorschau(), speicherort: .vorschau())
+    Hauptansicht(steuerung: .vorschau(), speicherort: .vorschau(), umzug: Umzug(speicherort: .vorschau()))
         .preferredColorScheme(.dark)
 }
 
