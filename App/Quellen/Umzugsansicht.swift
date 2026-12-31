@@ -29,10 +29,11 @@ struct Umzugsansicht: View {
 
     static func dateien(_ anzahl: Int) -> String { anzahl == 1 ? "1 Datei" : "\(anzahl) Dateien" }
 
-    private var ziel: String {
+    /// Wo die Dateien hinsollen, als Antwort auf „wo?“.
+    private var amZiel: String {
         switch speicherort.zustand {
-        case .standard: "den Standardordner"
-        case let .eigener(name), let .nichtErreichbar(name): "„\(name)“"
+        case .standard: "im Standardordner"
+        case let .eigener(name), let .nichtErreichbar(name): "in „\(name)“"
         }
     }
 
@@ -43,7 +44,7 @@ struct Umzugsansicht: View {
             if angebot.unterbrochen {
                 Text("Lauscher wurde beendet, bevor alles verschoben war. Es ist nichts verloren gegangen.")
             }
-            Text("\(Self.dateien(angebot.anzahl)) (\(angebot.bytes.formatted(.byteCount(style: .file)))) \(angebot.anzahl == 1 ? "liegt" : "liegen") noch am alten Ort: \(angebot.orte.formatted(.list(type: .and))). In der Bibliothek erscheint nur, was in \(ziel) liegt.")
+            Text("\(Self.dateien(angebot.anzahl)) (\(angebot.bytes.formatted(.byteCount(style: .file)))) \(angebot.anzahl == 1 ? "liegt" : "liegen") noch am alten Ort: \(angebot.orte.formatted(.list(type: .and))). In der Bibliothek erscheint nur, was \(amZiel) liegt.")
             if angebot.fehlenderPlatz > 0 {
                 Text("Zum Verschieben ist zu wenig Speicher frei. Mach auf dem iPhone noch mindestens \(angebot.fehlenderPlatz.formatted(.byteCount(style: .file))) frei.")
                     .foregroundStyle(.primary)
@@ -95,7 +96,7 @@ struct Umzugsansicht: View {
             titel: vollstaendig ? "Alles verschoben" : "Noch nicht alles verschoben"
         ) {
             if ergebnis.verschoben > 0 {
-                Text("\(Self.dateien(ergebnis.verschoben)) \(ergebnis.verschoben == 1 ? "liegt" : "liegen") jetzt in \(ziel).")
+                Text("\(Self.dateien(ergebnis.verschoben)) \(ergebnis.verschoben == 1 ? "liegt" : "liegen") jetzt \(amZiel).")
             } else if vollstaendig {
                 Text("Am alten Ort liegt nichts mehr.")
             }
