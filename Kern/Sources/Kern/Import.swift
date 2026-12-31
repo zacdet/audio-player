@@ -23,12 +23,9 @@ public enum Import {
         // Im Eingang legt iOS Dateien ab, die eine andere App übergibt; er ist in der Dateien-App
         // sichtbar. Von dort wird verschoben statt kopiert, damit nichts doppelt liegen bleibt.
         let ausEingang = datei.liegt(unter: eingang(in: dokumente))
-        let stamm = datei.deletingPathExtension().lastPathComponent
-        let endung = datei.pathExtension
         var nummer = 1
         while true {
-            let name = nummer == 1 ? stamm : "\(stamm) \(nummer)"
-            let ziel = ordner.appendingPathComponent(endung.isEmpty ? name : "\(name).\(endung)")
+            let ziel = ordner.appendingPathComponent(Quellordner.dateiname(datei.lastPathComponent, nummer: nummer))
             do {
                 // Kein vorheriges `fileExists`: Scheitert das Kopieren an einer vorhandenen Datei,
                 // kommt die nächste Nummer; so wird nie etwas überschrieben.

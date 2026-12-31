@@ -6,7 +6,6 @@ import SwiftUI
 struct Umzugsansicht: View {
     let umzug: Umzug
     let speicherort: Speicherort
-    @State private var prueft = false
 
     var body: some View {
         Group {
@@ -17,7 +16,8 @@ struct Umzugsansicht: View {
             } else if let angebot = umzug.angebot {
                 frage(angebot)
             } else {
-                fertig(Umzug.Ergebnis())
+                // Inzwischen liegt an keinem erreichbaren Ort mehr etwas, oder der Speicherort selbst fehlt.
+                fertig(Umzug.Ergebnis(abbruch: speicherort.erreichbar ? nil : .ordnerNichtErreichbar, fehlend: umzug.fehlend))
             }
         }
         .presentationDetents([.medium, .large])
@@ -28,6 +28,8 @@ struct Umzugsansicht: View {
     }
 
     static func dateien(_ anzahl: Int) -> String { anzahl == 1 ? "1 Datei" : "\(anzahl) Dateien" }
+
+    private static func liegen(_ anzahl: Int) -> String { "\(dateien(anzahl)) \(anzahl == 1 ? "liegt" : "liegen")" }
 
     /// Wo die Dateien hinsollen, als Antwort auf „wo?“.
     private var amZiel: String {
@@ -40,29 +42,23 @@ struct Umzugsansicht: View {
     // MARK: - Frage
 
     private func frage(_ angebot: Umzug.Angebot) -> some View {
-        Blatt(symbol: "folder", titel: angebot.unterbrochen ? "Weiter verschieben?" : "Dateien mitnehmen?") {
+        Blatt(symbol: "folder", titel: angebot.unterbrochen ? "Weiter verschieben?" : "Dateien verschieben?") {
             if angebot.unterbrochen {
                 Text("Lauscher wurde beendet, bevor alles verschoben war. Es ist nichts verloren gegangen.")
             }
-            Text("\(Self.dateien(angebot.anzahl)) (\(angebot.bytes.formatted(.byteCount(style: .file)))) \(angebot.anzahl == 1 ? "liegt" : "liegen") noch am alten Ort: \(angebot.orte.formatted(.list(type: .and))). In der Bibliothek erscheint nur, was \(amZiel) liegt.")
+            if angebot.anzahl == 0 {
+                Text("Am alten Ort (\(angebot.orte.formatted(.list(type: .and)))) liegt noch etwas, das sich zuletzt nicht öffnen ließ.")
+            } else {
+                Text("\(Self.liegen(angebot.anzahl)) noch am alten Ort: \(angebot.orte.formatted(.list(type: .and))), zusammen \(angebot.bytes.formatted(.byteCount(style: .file))). In der Bibliothek erscheint nur, was \(amZiel) liegt.")
+            }
             if angebot.fehlenderPlatz > 0 {
                 Text("Zum Verschieben ist zu wenig Speicher frei. Mach auf dem iPhone noch mindestens \(angebot.fehlenderPlatz.formatted(.byteCount(style: .file))) frei.")
                     .foregroundStyle(.primary)
             }
         } knoepfe: {
-            if angebot.fehlenderPlatz > 0 {
-                Hauptknopf("Erneut prüfen") {
-                    Task {
-                        prueft = true
-                        await umzug.suchen()
-                        prueft = false
-                    }
-                }
-                .disabled(prueft)
-            } else {
-                Hauptknopf("Verschieben", action: starten)
-            }
-            Nebenknopf("Nicht jetzt") { umzug.fragt = false }
+            // Prüft den Platz noch einmal und beginnt, sobald er reicht.
+            Hauptknopf(angebot.fehlenderPlatz > 0 ? "Erneut versuchen" : "Verschieben", action: starten)
+            Nebenknopf("Nicht jetzt", action: umzug.spaeter)
         }
     }
 
@@ -90,41 +86,43 @@ struct Umzugsansicht: View {
 
     @ViewBuilder
     private func fertig(_ ergebnis: Umzug.Ergebnis) -> some View {
-        let vollstaendig = ergebnis.offen.isEmpty && ergebnis.abbruch == nil
+        // Ob ein erneuter Versuch jetzt etwas brächte. Fehlt nur ein früherer Ort, hilft er nicht.
+        let nichtsOffen = ergebnis.offen.isEmpty && ergebnis.abbruch == nil && ergebnis.uebrig == 0
+        let vollstaendig = nichtsOffen && ergebnis.fehlend.isEmpty
         Blatt(
             symbol: vollstaendig ? "checkmark.circle" : "exclamationmark.circle",
             titel: vollstaendig ? "Alles verschoben" : "Noch nicht alles verschoben"
         ) {
             if ergebnis.verschoben > 0 {
-                Text("\(Self.dateien(ergebnis.verschoben)) \(ergebnis.verschoben == 1 ? "liegt" : "liegen") jetzt \(amZiel).")
+                Text("\(Self.liegen(ergebnis.verschoben)) jetzt \(amZiel).")
             } else if vollstaendig {
                 Text("Am alten Ort liegt nichts mehr.")
             }
-            if let abbruch = ergebnis.abbruch {
-                Text(Self.erklaerung(abbruch))
-                if ergebnis.uebrig > 0 {
-                    Text("\(Self.dateien(ergebnis.uebrig)) \(ergebnis.uebrig == 1 ? "liegt" : "liegen") noch am alten Ort. Es ist nichts verloren gegangen.")
-                }
+            if let abbruch = ergebnis.abbruch { Text(Self.erklaerung(abbruch)) }
+            if ergebnis.uebrig > 0 {
+                Text("\(Self.liegen(ergebnis.uebrig)) noch am alten Ort. Es ist nichts verloren gegangen.")
+            }
+            if !ergebnis.fehlend.isEmpty {
+                Text("Nicht erreichbar: \(ergebnis.fehlend.formatted(.list(type: .and))). Dort können noch Dateien von dir liegen. Sobald der Ordner wieder da ist, kannst du sie verschieben.")
             }
             if !ergebnis.offen.isEmpty { liegengeblieben(ergebnis.offen) }
             if !vollstaendig {
                 Text("Weitermachen kannst du auch später in den Einstellungen unter „Speicherort“.")
             }
         } knoepfe: {
-            if vollstaendig {
-                Hauptknopf("Fertig") { umzug.fragt = false }
+            if nichtsOffen {
+                Hauptknopf("Fertig", action: umzug.spaeter)
             } else {
                 Hauptknopf(ergebnis.abbruch == .angehalten ? "Weiter verschieben" : "Erneut versuchen", action: starten)
-                Nebenknopf("Später") { umzug.fragt = false }
+                Nebenknopf("Später", action: umzug.spaeter)
             }
         }
     }
 
     /// Je Grund ein Absatz mit den Namen darunter.
     private func liegengeblieben(_ offen: [Umzug.Offen]) -> some View {
-        let gruende: [Umzug.Grund] = [.nameVergeben, .nichtKopiert, .nichtGeloescht, .nichtLesbar]
-        return VStack(alignment: .leading, spacing: 16) {
-            ForEach(gruende.filter { grund in offen.contains { $0.grund == grund } }, id: \.self) { grund in
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(Umzug.Grund.allCases.filter { grund in offen.contains { $0.grund == grund } }, id: \.self) { grund in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(Self.erklaerung(grund))
                     LazyVStack(alignment: .leading, spacing: 4) {
@@ -233,9 +231,11 @@ private struct Nebenknopf: View {
 
 extension View {
     /// Zeigt das Blatt zum Umzug über dieser Ansicht. Es hängt an der Hauptansicht und an den
-    /// Einstellungen, denn zeigen kann es nur, was gerade oben liegt; `frei` sagt, ob das hier ist.
-    func umzugsblatt(_ umzug: Umzug, speicherort: Speicherort, frei: Bool = true) -> some View {
-        sheet(isPresented: Binding(get: { umzug.fragt && frei }, set: { if !$0, frei, !umzug.laeuft { umzug.fragt = false } })) {
+    /// Einstellungen, denn zeigen kann es nur, was gerade oben liegt; `frei` sagt, ob das hier ist. Auch
+    /// beim Schließen wird es frisch gefragt: Wird das Blatt nur verdrängt, etwa von der Importabfrage,
+    /// ist das kein „Nicht jetzt“, und es kommt danach wieder.
+    func umzugsblatt(_ umzug: Umzug, speicherort: Speicherort, frei: @escaping () -> Bool = { true }) -> some View {
+        sheet(isPresented: Binding(get: { umzug.fragt && frei() }, set: { if !$0, frei(), !umzug.laeuft { umzug.spaeter() } })) {
             Umzugsansicht(umzug: umzug, speicherort: speicherort)
         }
     }
@@ -249,14 +249,21 @@ extension View {
 
 private struct Umzugswache: ViewModifier {
     let umzug: Umzug
+    @Environment(\.scenePhase) private var phase
     @State private var hintergrund = UIBackgroundTaskIdentifier.invalid
 
     func body(content: Content) -> some View {
-        content.onChange(of: umzug.laeuft) { _, laeuft in
-            UIApplication.shared.isIdleTimerDisabled = laeuft
-            beenden()
-            if laeuft { hintergrund = UIApplication.shared.beginBackgroundTask(withName: "Umzug", expirationHandler: beenden) }
-        }
+        content
+            .onChange(of: umzug.laeuft) { _, laeuft in
+                UIApplication.shared.isIdleTimerDisabled = laeuft
+                if !laeuft { beenden() }
+            }
+            // Bei jedem Verlassen neu: Die Zeit, die iOS gibt, gilt nur für einmal.
+            .onChange(of: phase) { _, phase in
+                beenden()
+                guard phase == .background, umzug.laeuft else { return }
+                hintergrund = UIApplication.shared.beginBackgroundTask(withName: "Umzug", expirationHandler: beenden)
+            }
     }
 
     private func beenden() {

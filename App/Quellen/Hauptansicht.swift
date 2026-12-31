@@ -33,6 +33,8 @@ struct Hauptansicht: View {
     @State private var importfehler: [String] = []
     /// Import gewünscht, aber der eigene Ordner ist nicht erreichbar.
     @State private var importOhneOrdner = false
+    /// Ob das Blatt zum Umzug hier erscheinen kann.
+    @State private var umzugsblattFrei = false
     /// Zählt abgeschlossene Importe; jede Änderung liest die Bibliothek sofort neu ein.
     @State private var importe = 0
     @State private var miniPlayerHoehe: CGFloat = 0
@@ -49,6 +51,9 @@ struct Hauptansicht: View {
 
     /// Bei nicht erreichbarem Ordner nur, solange noch etwas läuft; sonst führte er zu fehlenden Dateien.
     private var miniPlayerDa: Bool { !suchfeldFrei && (speicherort.erreichbar || steuerung.spielt) }
+
+    /// Einstellungen, Player oder Importabfrage liegen über dieser Ansicht oder kommen gleich.
+    private var verdeckt: Bool { einstellungenOffen || playerOffen || importauftrag != nil || abfrageOffen }
 
     /// Die eingelesenen Bücher mit deinen heutigen Korrekturen; folgt jeder Korrektur sofort.
     private var korrigierteBuecher: [Buch] { steuerung.daten.korrigiert(buecher) }
@@ -130,8 +135,13 @@ struct Hauptansicht: View {
         .sheet(isPresented: $einstellungenOffen) {
             Einstellungen(steuerung: steuerung, speicherort: speicherort, umzug: umzug, neuEinlesen: allesNeuEinlesen)
         }
-        // Solange Einstellungen, Player oder Importabfrage offen sind, ließe es sich hier nicht zeigen.
-        .umzugsblatt(umzug, speicherort: speicherort, frei: !einstellungenOffen && !playerOffen && importauftrag == nil)
+        .umzugsblatt(umzug, speicherort: speicherort) { umzugsblattFrei && !verdeckt }
+        .task(id: verdeckt) {
+            // Erst wenn das andere ganz zu ist, ließe sich das Blatt zeigen; vorher verschluckt iOS es.
+            umzugsblattFrei = false
+            guard !verdeckt, (try? await Task.sleep(for: Self.schliessdauer)) != nil else { return }
+            umzugsblattFrei = true
+        }
         .umzugswache(umzug)
         .task { await umzug.beimStart() }
         .fileImporter(isPresented: $dateiwahlOffen, allowedContentTypes: [.audio], allowsMultipleSelection: true) { auswahl in
@@ -302,11 +312,11 @@ struct Hauptansicht: View {
         speicherort.pruefen()
         let moeglich = speicherort.erreichbar
         if moeglich { importauftrag = Importauftrag(dateien: dateien) }
-        let verdeckt = playerOffen || einstellungenOffen
+        let verdeckt = playerOffen || einstellungenOffen || umzug.fragt
         playerOffen = false
         einstellungenOffen = false
         Task {
-            // Erst wenn Player bzw. Einstellungen zu sind, lässt sich die Abfrage zeigen.
+            // Erst wenn Player, Einstellungen bzw. das Blatt zum Umzug zu sind, lässt sich die Abfrage zeigen.
             if verdeckt { try? await Task.sleep(for: Self.schliessdauer) }
             if moeglich { abfrageOffen = true } else { importOhneOrdner = true }
         }

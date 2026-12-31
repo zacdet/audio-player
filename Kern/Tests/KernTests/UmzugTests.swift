@@ -385,7 +385,7 @@ struct UmzugTests {
         let (ort, umzug) = start()
         try ort.waehle(eigener)
         await umzug.anbieten()
-        umzug.fragt = false
+        umzug.spaeter()
 
         let danach = start().umzug
         await danach.beimStart()
@@ -534,8 +534,134 @@ struct UmzugTests {
         #expect(umzug.ergebnis == Umzug.Ergebnis(
             verschoben: 1, offen: [.init(name: "Zu", ordner: "Meine Musik", grund: .nichtLesbar)]
         ))
+        #expect(umzug.angebot?.orte == ["Meine Musik"], "bleibt in den Einstellungen erreichbar")
         await umzug.starten()
         #expect(bestand(anderer) == ["Musik/A.mp3": "a", "Musik/Zu/B.mp3": "b"])
+    }
+
+    @Test("Wird das Original nach dem Vergleich ersetzt, bleibt die neue Fassung")
+    func originalErsetzt() async throws {
+        defer { aufraeumen() }
+        try lege("alt", "Musik/Lied.mp3", in: dokumente)
+        try lege("alt", "Musik/Lied.mp3", in: eigener)
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        let original = dokumente.appendingPathComponent("Musik/Lied.mp3")
+        dateien.vorPruefung = { try? Data("neu!".utf8).write(to: original) }
+
+        await umzug.starten()
+
+        #expect(bestand(dokumente) == ["Musik/Lied.mp3": "neu!"])
+        #expect(umzug.ergebnis?.offen.map(\.grund) == [.nichtKopiert])
+    }
+
+    @Test("Fehlt ein früherer Ordner, heißt es nicht „alles verschoben“, und er bleibt gemerkt")
+    func fruehererFehlt() async throws {
+        defer { aufraeumen() }
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        try legeSammlung(in: eigener)
+        try ort.waehle(anderer)
+        let beiseite = wurzel.appendingPathComponent("Beiseite")
+        try FileManager.default.moveItem(at: eigener, to: beiseite)
+
+        await umzug.starten()
+
+        #expect(umzug.ergebnis == Umzug.Ergebnis(fehlend: ["Meine Musik"]))
+        try FileManager.default.moveItem(at: beiseite, to: eigener)
+        await umzug.suchen()
+        #expect(umzug.angebot?.anzahl == 5)
+        #expect(umzug.fehlend.isEmpty)
+    }
+
+    @Test("Ein früherer Ordner, der wieder Speicherort ist, fehlt nicht, auch wenn seine alte Freigabe nicht mehr gilt")
+    func fruehererWiederGewaehlt() async throws {
+        defer { aufraeumen() }
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        try ort.waehle(anderer)
+        freigabe.ungueltig = [1]
+        try ort.waehle(eigener)
+
+        await umzug.suchen()
+
+        #expect(umzug.fehlend.isEmpty)
+    }
+
+    @Test("Kommt während des Umzugs am alten Ort etwas dazu, bleibt er gemerkt")
+    func neuesWaehrenddessen() async throws {
+        defer { aufraeumen() }
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        try lege("a", "Musik/A.mp3", in: eigener)
+        try ort.waehle(anderer)
+        let neu = eigener.appendingPathComponent("Musik/Neu.mp3")
+        dateien.vorKopie = { _ in try? Data("neu".utf8).write(to: neu) }
+
+        await umzug.starten()
+
+        #expect(umzug.ergebnis == Umzug.Ergebnis(verschoben: 1, uebrig: 1))
+        #expect(umzug.angebot?.anzahl == 1)
+        dateien.vorKopie = nil
+        await umzug.starten()
+        #expect(bestand(anderer) == ["Musik/A.mp3": "a", "Musik/Neu.mp3": "neu"])
+    }
+
+    @Test("Sind die gemerkten Orte unlesbar, sagt das Ergebnis es, und nichts wird überschrieben")
+    func unlesbarGemerkt() async throws {
+        defer { aufraeumen() }
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        try lege("a", "Musik/A.mp3", in: dokumente)
+        let gemerkt = speicher.appendingPathComponent("Umzug.plist")
+        try Data("kaputt".utf8).write(to: gemerkt)
+
+        await umzug.starten()
+
+        #expect(umzug.ergebnis == Umzug.Ergebnis(verschoben: 1, fehlend: ["Früherer Ordner"]))
+        #expect(try Data(contentsOf: gemerkt) == Data("kaputt".utf8))
+        // Einen anderen Ordner zu wählen, geht trotzdem.
+        try ort.waehle(anderer)
+        try lege("b", "Musik/B.mp3", in: eigener)
+        await umzug.starten()
+        #expect(bestand(anderer) == ["Musik/A.mp3": "a", "Musik/B.mp3": "b"])
+    }
+
+    @Test("Anhalten wirkt auch, während noch gezählt wird")
+    func anhaltenBeimPlanen() async throws {
+        defer { aufraeumen() }
+        try legeSammlung(in: dokumente)
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        let lauf = Task { await umzug.starten() }
+        while !umzug.laeuft { await Task.yield() }
+
+        umzug.anhalten()
+        await lauf.value
+
+        #expect(umzug.ergebnis == Umzug.Ergebnis(uebrig: 5, abbruch: .angehalten))
+        #expect(bestand(dokumente) == sammlung)
+    }
+
+    @Test("Nach einem Absturz abgelehnt: Der nächste Start fragt nicht noch einmal; halbe Kopien sind überall weg")
+    func absturzAbgelehnt() async throws {
+        defer { aufraeumen() }
+        let (ort, umzug) = start()
+        try ort.waehle(eigener)
+        try legeSammlung(in: dokumente)
+        ort.umzugLaeuft = true
+        try lege("halb", ".lauscher-umzug/x/Halb.mp3", in: eigener)
+        try ort.waehle(anderer)
+        await umzug.beimStart()
+        #expect(umzug.fragt)
+        #expect(bestand(eigener).isEmpty)
+
+        umzug.spaeter()
+
+        let danach = start().umzug
+        await danach.beimStart()
+        #expect(!danach.fragt)
+        #expect(danach.angebot?.anzahl == 5)
     }
 
     // MARK: - Daten
@@ -579,6 +705,8 @@ final class StoerbareDateien: Umzugsdateien, @unchecked Sendable {
     var vorKopie: (@Sendable (Int) -> Void)?
     var kopie: (@Sendable (Int, URL, URL) throws -> Void)?
     var loeschenScheitert = false
+    /// Nach dem Vergleich, unmittelbar bevor das Original noch einmal angesehen wird.
+    var vorPruefung: (@Sendable () -> Void)?
     /// Beim wievielten Löschen der Lauf stehen bleibt, bis `weiter()` kommt.
     var haengtBeimLoeschen: Int?
     var frei: Int64?
@@ -602,6 +730,11 @@ final class StoerbareDateien: Umzugsdateien, @unchecked Sendable {
         }
         if loeschenScheitert { throw CocoaError(.fileWriteNoPermission) }
         try echte.loesche(datei)
+    }
+
+    func schreibeFest(_ datei: URL) throws {
+        try echte.schreibeFest(datei)
+        vorPruefung?()
     }
 
     func freierPlatz(in ordner: URL) -> Int64? { frei }

@@ -175,6 +175,7 @@ darüber installiert, Bibliothek und Fortschritt bleiben.
 **Anders als auf dem iPhone:**
 
 - Beim ersten Start wählst du einen Ordner auf dem Handy; darin legt die App `Musik/` und `Hörbücher/` an.
+- Kein Umzug: Wählst du später einen anderen Ordner, bleiben die Dateien im alten liegen.
 - Kein CarPlay und kein Android Auto.
 - Nach einem Anruf oder wenn eine andere App spielt, bleibt die Wiedergabe angehalten.
 

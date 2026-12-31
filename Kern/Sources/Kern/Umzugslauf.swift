@@ -5,6 +5,8 @@ protocol Umzugsdateien: Sendable {
     func kopiere(_ datei: URL, nach ziel: URL) throws
     /// Löscht eine einzelne Datei, nie einen Ordner.
     func loesche(_ datei: URL) throws
+    /// Kehrt erst zurück, wenn die Datei auch einen Stromausfall überstünde.
+    func schreibeFest(_ datei: URL) throws
     /// Nil, wenn das System es nicht sagt.
     func freierPlatz(in ordner: URL) -> Int64?
 }
@@ -18,6 +20,14 @@ struct Systemdateien: Umzugsdateien {
     func loesche(_ datei: URL) throws {
         // `unlink` statt `removeItem`: Das löschte auch einen Ordner samt Inhalt.
         guard unlink(datei.path) == 0 || errno == ENOENT else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+    }
+
+    func schreibeFest(_ datei: URL) throws {
+        let griff = try FileHandle(forReadingFrom: datei)
+        defer { try? griff.close() }
+        guard fcntl(griff.fileDescriptor, F_FULLFSYNC) == 0 || fsync(griff.fileDescriptor) == 0 else {
+            throw POSIXError(.init(rawValue: errno) ?? .EIO)
+        }
     }
 
     func freierPlatz(in ordner: URL) -> Int64? {
@@ -54,15 +64,14 @@ struct Umzugslauf: Sendable {
         var bytes: Int64 { gut.reduce(0) { $0 + $1.groesse } }
         var istLeer: Bool { gut.isEmpty && unlesbar.isEmpty }
         var orte: [String] {
-            let stellen = Set(gut.map(\.quelle))
+            let stellen = Set(gut.map(\.quelle) + unlesbar.map(\.quelle))
             return quellen.indices.filter(stellen.contains).map { quellen[$0].name }
         }
-    }
 
-    struct Ausgang: Sendable {
-        var ergebnis: Umzug.Ergebnis
-        /// Stellen der früheren Orte, an denen nichts mehr zu verschieben ist.
-        var leer: [Int]
+        /// Ob an diesem Ort nichts mehr zu verschieben ist.
+        func istLeer(_ quelle: Int) -> Bool {
+            !gut.contains { $0.quelle == quelle } && !unlesbar.contains { $0.quelle == quelle }
+        }
     }
 
     let plan: Plan
@@ -73,17 +82,21 @@ struct Umzugslauf: Sendable {
     // MARK: - Planen
 
     /// Listet alle Dateien in den Quellordnern von `quellen`, auch Cover und anderes, aber nichts
-    /// Verstecktes. Was schon in einem Quellordner von `ziel` liegt (ineinander liegende Orte), zählt nicht.
+    /// Verstecktes und keine Verweise; beides zeigt die Bibliothek nicht. Was schon in einem Quellordner von `ziel` liegt (ineinander liegende Orte), zählt nicht.
     @concurrent
     static func plane(quellen: [(String, URL)], ziel: URL) async -> Plan {
         var plan = Plan(quellen: quellen.map { (name: $0.0, ordner: $0.1) })
         let zielordner = Set(Modus.allCases.compactMap { Eintrag(Quellordner.url(für: $0, in: ziel), folgen: true)?.stelle })
 
         for (stelle, quelle) in plan.quellen.enumerated() {
+            guard (try? Quellordner.pruefen(quelle.ordner)) != nil else {
+                plan.unlesbar.append((stelle, quelle.name))
+                continue
+            }
             for modus in Modus.allCases {
                 let wurzel = Quellordner.url(für: modus, in: quelle.ordner)
-                // Fehlt nur dieser Quellordner, ist hier nichts; `starten` hat den Ort selbst schon geprüft.
-                guard Eintrag(wurzel, folgen: true) != nil else { continue }
+                // Fehlt nur dieser Quellordner, ist hier nichts.
+                if Eintrag.fehlt(wurzel) { continue }
 
                 func sammle(_ unterordner: String) {
                     let ordner = unterordner.isEmpty ? wurzel : wurzel.appendingPathComponent(unterordner)
@@ -95,7 +108,7 @@ struct Umzugslauf: Sendable {
                     for name in namen.sorted() where !name.hasPrefix(".") {
                         let pfad = unterordner.isEmpty ? name : unterordner + "/" + name
                         guard let eintrag = Eintrag(wurzel.appendingPathComponent(pfad)) else {
-                            plan.unlesbar.append((stelle, name))
+                            if !Eintrag.fehlt(wurzel.appendingPathComponent(pfad)) { plan.unlesbar.append((stelle, name)) }
                             continue
                         }
                         switch eintrag.art {
@@ -117,7 +130,7 @@ struct Umzugslauf: Sendable {
     // MARK: - Ausführen
 
     @concurrent
-    func ausfuehren() async -> Ausgang {
+    func ausfuehren() async -> Umzug.Ergebnis {
         var ergebnis = Umzug.Ergebnis()
         var fortschritt = Umzug.Fortschritt(gesamt: plan.gut.count, gesamtBytes: plan.bytes)
         ergebnis.offen = plan.unlesbar.map { .init(name: $0.name, ordner: plan.quellen[$0.quelle].name, grund: .nichtLesbar) }
@@ -125,8 +138,7 @@ struct Umzugslauf: Sendable {
         for (stelle, gut) in plan.gut.enumerated() {
             do {
                 try Task.checkCancellation()
-                try await verschiebe(gut)
-                ergebnis.verschoben += 1
+                if try await verschiebe(gut) { ergebnis.verschoben += 1 }
                 entferneLeereOrdner(ueber: gut)
             } catch let grund as Hindernis {
                 ergebnis.offen.append(.init(name: gut.name, ordner: plan.quellen[gut.quelle].name, grund: grund.grund))
@@ -145,9 +157,7 @@ struct Umzugslauf: Sendable {
         }
 
         Self.raeumeAuf(in: ziel)
-        let namenMitRest = Set(ergebnis.offen.map(\.ordner))
-        let leer = ergebnis.abbruch == nil ? plan.quellen.indices.filter { !namenMitRest.contains(plan.quellen[$0].name) } : []
-        return Ausgang(ergebnis: ergebnis, leer: Array(leer))
+        return ergebnis
     }
 
     private struct Hindernis: Error { let grund: Umzug.Grund }
@@ -173,29 +183,30 @@ struct Umzugslauf: Sendable {
     }
 
     /// Verschiebt eine Datei. Das Original wird erst gelöscht, wenn am Ziel unter dem endgültigen Namen
-    /// eine Datei liegt, die Byte für Byte gleich und auf den Datenträger geschrieben ist.
-    private func verschiebe(_ gut: Gut) async throws {
+    /// eine Datei liegt, die Byte für Byte gleich und auf den Datenträger geschrieben ist. Falsch, wenn es
+    /// die Datei inzwischen nicht mehr gibt.
+    private func verschiebe(_ gut: Gut) async throws -> Bool {
         // Vor `createDirectory`: Das legte einen verschwundenen Zielordner leer neu an.
         guard istErreichbar(quellordner(gut)), istErreichbar(zielordner(gut)) else { throw OrdnerNichtErreichbar() }
         let original = quellordner(gut).appendingPathComponent(gut.pfad)
         // Inzwischen gelöscht oder von Hand verschoben: nichts zu tun.
-        guard let vorher = Eintrag(original) else { return }
-        guard vorher.art == .datei else { throw CocoaError(.fileReadUnknown) }
+        if Eintrag.fehlt(original) { return false }
+        guard let vorher = Eintrag(original), vorher.art == .datei else { throw CocoaError(.fileReadUnknown) }
         let ordner = zielordner(gut).appendingPathComponent(gut.pfad).deletingLastPathComponent()
         try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
 
         var nummer = 1
         while true {
-            let name = Self.name(gut.name, nummer: nummer)
+            let name = Quellordner.dateiname(gut.name, nummer: nummer)
             let endgueltig = ordner.appendingPathComponent(name)
             if let dort = Eintrag(endgueltig) {
                 // Dieselbe Datei über einen anderen Weg: Mit dem Original verschwände sie ganz.
                 if dort.stelle == vorher.stelle { throw CocoaError(.fileWriteFileExists) }
                 if dort.art == .datei, dort.groesse == vorher.groesse, try Self.inhaltsgleich(original, endgueltig) {
                     if nummer > 1 { try await pruefeKennung(gut, original: original, umbenannt: endgueltig) }
-                    try Self.schreibeFest(endgueltig)
-                    try loesche(original)
-                    return
+                    try dateien.schreibeFest(endgueltig)
+                    try loesche(original, wenn: vorher)
+                    return true
                 }
                 nummer += 1
                 continue
@@ -204,34 +215,30 @@ struct Umzugslauf: Sendable {
             let kopie = try Self.ablage(in: ziel).appendingPathComponent(name)
             defer { try? FileManager.default.removeItem(at: kopie.deletingLastPathComponent()) }
             try dateien.kopiere(original, nach: kopie)
-            try Self.schreibeFest(kopie)
-            guard try Self.inhaltsgleich(original, kopie), Eintrag(original) == vorher else { throw Hindernis(grund: .nichtKopiert) }
+            try dateien.schreibeFest(kopie)
+            guard try Self.inhaltsgleich(original, kopie) else { throw Hindernis(grund: .nichtKopiert) }
             if nummer > 1 { try await pruefeKennung(gut, original: original, umbenannt: kopie) }
+            guard Eintrag(original) == vorher else { throw Hindernis(grund: .nichtKopiert) }
             // Scheitert, statt zu überschreiben, wenn der Name inzwischen vergeben ist; dann von vorn.
             guard renamex_np(kopie.path, endgueltig.path, UInt32(RENAME_EXCL)) == 0 else {
                 if errno == EEXIST { continue }
                 throw POSIXError(.init(rawValue: errno) ?? .EIO)
             }
-            try loesche(original)
-            return
+            try loesche(original, wenn: vorher)
+            return true
         }
     }
 
-    private func loesche(_ original: URL) throws {
+    /// Löscht das Original nur, wenn es noch dieselbe Datei ist, die verglichen wurde. Hat sie jemand
+    /// inzwischen ersetzt oder geändert, gibt es die neue Fassung am Ziel noch nicht.
+    private func loesche(_ original: URL, wenn vorher: Eintrag) throws {
+        guard Eintrag(original) == vorher else { throw Hindernis(grund: .nichtKopiert) }
         do {
             try dateien.loesche(original)
         } catch {
             print("Original nicht gelöscht: \(error)")
             throw Hindernis(grund: .nichtGeloescht)
         }
-    }
-
-    /// Wie im Finder und beim Import: „Name 2.mp3“, „Name 3.mp3“, …
-    private static func name(_ name: String, nummer: Int) -> String {
-        guard nummer > 1 else { return name }
-        let endung = (name as NSString).pathExtension
-        let stamm = "\((name as NSString).deletingPathExtension) \(nummer)"
-        return endung.isEmpty ? stamm : "\(stamm).\(endung)"
     }
 
     /// Ohne Tags steckt der Dateiname in der Kennung. Unter einem anderen Namen fände Lauscher dann
@@ -295,7 +302,13 @@ struct Umzugslauf: Sendable {
         let groesse: Int64
         let sekunden: Int, nanosekunden: Int
 
-        /// Nil, wenn es ihn nicht gibt. `folgen`: Verweisen folgen; sonst sind sie `anderes`.
+        /// Ob es dort sicher nichts gibt. Lässt es sich nicht feststellen, ist das etwas anderes.
+        static func fehlt(_ url: URL) -> Bool {
+            var werte = stat()
+            return lstat(url.path, &werte) != 0 && errno == ENOENT
+        }
+
+        /// Nil, wenn es ihn nicht gibt oder er sich nicht ansehen lässt (`fehlt`). `folgen`: Verweisen folgen; sonst sind sie `anderes`.
         init?(_ url: URL, folgen: Bool = false) {
             var werte = stat()
             guard (folgen ? stat(url.path, &werte) : lstat(url.path, &werte)) == 0 else { return nil }
@@ -328,15 +341,6 @@ struct Umzugslauf: Sendable {
             }
             guard let weiter else { return false }
             if !weiter { return true }
-        }
-    }
-
-    /// Kehrt erst zurück, wenn die Datei auch einen Stromausfall überstünde.
-    private static func schreibeFest(_ datei: URL) throws {
-        let griff = try FileHandle(forReadingFrom: datei)
-        defer { try? griff.close() }
-        guard fcntl(griff.fileDescriptor, F_FULLFSYNC) == 0 || fsync(griff.fileDescriptor) == 0 else {
-            throw POSIXError(.init(rawValue: errno) ?? .EIO)
         }
     }
 }

@@ -24,7 +24,7 @@ struct Speicherortabschnitt: View {
                 Button("Zurück zum Standardordner", action: zurueck)
             }
             if let angebot = umzug.angebot {
-                Button("\(Umzugsansicht.dateien(angebot.anzahl)) hierher verschieben…", action: umzug.fragen)
+                Button("\(angebot.anzahl == 0 ? "Dateien" : Umzugsansicht.dateien(angebot.anzahl)) hierher verschieben…", action: umzug.fragen)
             }
         } header: {
             Text("Speicherort")

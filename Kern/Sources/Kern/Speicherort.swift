@@ -88,7 +88,7 @@ public final class Speicherort {
             if freigabe.lage(von: ordner).nichtAufDemIPhone { throw Ordnerablehnung.nichtAufDemIPhone }
             let bisher = try? gemerkteWahl()
             // Auch wenn er zuletzt nicht erreichbar war: Neu gewählt behält er seinen Einlesestand.
-            let derselbe = bisher.map { URL(filePath: $0.pfad).istGleicherOrt(wie: ordner) } ?? false
+            let derselbe = bisher?.liegt(an: ordner) ?? false
             let wahl: Wahl
             do {
                 // Zuerst: Scheitert danach etwas, gilt der bisherige Ordner weiter, und nichts ist vergessen.
@@ -106,6 +106,7 @@ public final class Speicherort {
                 throw Ordnerablehnung.nichtBenutzbar
             }
             if !derselbe { vergissEinlesestand(von: bisher) }
+            vergissFruehere(an: ordner)
             uebernimm(ordner, geoeffnet: geoeffnet, wahl: wahl)
         } catch {
             if geoeffnet { freigabe.schliessen(ordner) }
@@ -137,14 +138,28 @@ public final class Speicherort {
     }
 
     private func gilt(_ gemerkt: Wahl) throws {
+        let (ordner, geoeffnet, wahl) = try oeffne(gemerkt)
+        do {
+            // Erst jetzt, nachdem der Ordner da ist: `anlegen` würde einen gelöschten leer neu erschaffen.
+            try Quellordner.anlegen(in: ordner)
+        } catch {
+            if geoeffnet { freigabe.schliessen(ordner) }
+            throw error
+        }
+        // Scheitert das, gilt die bisherige Freigabe weiter; der nächste Start versucht es wieder.
+        if wahl != gemerkt { try? merke(wahl) }
+        uebernimm(ordner, geoeffnet: geoeffnet, wahl: wahl)
+    }
+
+    /// Findet den gemerkten Ordner und öffnet den Zugriff. Wirft, wenn er nicht da ist oder nicht mehr
+    /// fest auf dem iPhone liegt. `wahl` nennt den heutigen Namen und Ort, mit erneuertem Merkzettel.
+    private func oeffne(_ gemerkt: Wahl) throws -> (ordner: URL, geoeffnet: Bool, wahl: Wahl) {
         let (ordner, veraltet) = try freigabe.aufloesen(gemerkt.merkzettel)
         let geoeffnet = freigabe.oeffnen(ordner)
         do {
             let lage = freigabe.lage(von: ordner)
             guard !lage.nichtAufDemIPhone, !lage.imPapierkorb else { throw OrdnerNichtErreichbar() }
-            // Erst nachsehen, dann anlegen: `anlegen` würde einen gelöschten Ordner leer neu erschaffen.
             try Quellordner.pruefen(ordner)
-            try Quellordner.anlegen(in: ordner)
         } catch {
             if geoeffnet { freigabe.schliessen(ordner) }
             throw error
@@ -153,9 +168,7 @@ public final class Speicherort {
         wahl.name = Self.name(von: ordner)
         wahl.pfad = ordner.path
         if veraltet, let neu = try? freigabe.merkzettel(für: ordner) { wahl.merkzettel = neu }
-        // Scheitert das, gilt die bisherige Freigabe weiter; der nächste Start versucht es wieder.
-        if wahl != gemerkt { try? merke(wahl) }
-        uebernimm(ordner, geoeffnet: geoeffnet, wahl: wahl)
+        return (ordner, geoeffnet, wahl)
     }
 
     private func uebernimm(_ ordner: URL, geoeffnet: Bool, wahl: Wahl) {
@@ -213,40 +226,39 @@ public final class Speicherort {
     }
 
     /// Alle anderen Orte, die gerade erreichbar sind: der Standardordner, wenn ein eigener Ordner gilt,
-    /// und jeder früher gewählte Ordner, aus dem noch nicht alles verschoben ist. `alleDa` ist falsch,
-    /// wenn einer davon gerade fehlt.
-    func oeffneFruehere() -> (orte: [FruehererOrt], alleDa: Bool) {
-        guard let basis else { return ([], false) }
+    /// und jeder früher gewählte Ordner, aus dem noch nicht alles verschoben ist. `fehlend`: die Namen
+    /// derer, die es gerade nicht sind.
+    func oeffneFruehere() -> (orte: [FruehererOrt], fehlend: [String]) {
+        guard let basis else { return ([], []) }
         var orte: [FruehererOrt] = []
-        var alleDa = true
         if zustand != .standard {
             orte.append(FruehererOrt(name: "Standardordner", ordner: dokumente, kennung: nil, geoeffnet: false))
         }
-        for var wahl in umzugsstand.fruehere {
-            guard let (ordner, veraltet) = try? freigabe.aufloesen(wahl.merkzettel) else {
-                alleDa = false
-                continue
-            }
-            // Inzwischen wieder der Speicherort.
-            if ordner.istGleicherOrt(wie: basis) { continue }
-            let geoeffnet = freigabe.oeffnen(ordner)
-            let lage = freigabe.lage(von: ordner)
-            guard !lage.nichtAufDemIPhone, !lage.imPapierkorb, (try? Quellordner.pruefen(ordner)) != nil else {
-                if geoeffnet { freigabe.schliessen(ordner) }
-                alleDa = false
-                continue
-            }
-            wahl.name = Self.name(von: ordner)
-            wahl.pfad = ordner.path
-            if veraltet, let neu = try? freigabe.merkzettel(für: ordner) { wahl.merkzettel = neu }
-            var stand = umzugsstand
-            if let stelle = stand.fruehere.firstIndex(where: { $0.kennung == wahl.kennung }), stand.fruehere[stelle] != wahl {
-                stand.fruehere[stelle] = wahl
-                try? merke(stand)
-            }
-            orte.append(FruehererOrt(name: wahl.name, ordner: ordner, kennung: wahl.kennung, geoeffnet: geoeffnet))
+        let gemerkt: Umzugsstand
+        do {
+            gemerkt = try umzugsstand()
+        } catch {
+            print("Frühere Orte nicht lesbar: \(error)")
+            return (orte, ["Früherer Ordner"])
         }
-        return (orte, alleDa)
+        var stand = gemerkt
+        var fehlend: [String] = []
+        for (stelle, wahl) in gemerkt.fruehere.enumerated() {
+            do {
+                let (ordner, geoeffnet, heute) = try oeffne(wahl)
+                // Inzwischen wieder der Speicherort.
+                if ordner.istGleicherOrt(wie: basis) {
+                    if geoeffnet { freigabe.schliessen(ordner) }
+                    continue
+                }
+                stand.fruehere[stelle] = heute
+                orte.append(FruehererOrt(name: heute.name, ordner: ordner, kennung: heute.kennung, geoeffnet: geoeffnet))
+            } catch {
+                fehlend.append(wahl.name)
+            }
+        }
+        if stand != gemerkt { try? merke(stand) }
+        return (orte, fehlend)
     }
 
     func schliesse(_ orte: [FruehererOrt]) {
@@ -256,32 +268,38 @@ public final class Speicherort {
     /// Erst wenn dort nichts mehr zu verschieben ist.
     func vergiss(_ ort: FruehererOrt) {
         guard let kennung = ort.kennung else { return }
-        var stand = umzugsstand
-        stand.fruehere.removeAll { $0.kennung == kennung }
-        try? merke(stand)
+        aendereUmzugsstand { $0.fruehere.removeAll { $0.kennung == kennung } }
     }
 
     /// Ob gerade ein Umzug läuft; steht es beim Start noch da, wurde die App mittendrin beendet.
     var umzugLaeuft: Bool {
-        get { umzugsstand.laeuft }
-        set {
-            var stand = umzugsstand
-            guard stand.laeuft != newValue else { return }
-            stand.laeuft = newValue
-            do { try merke(stand) } catch { print("Umzugsstand konnte nicht gespeichert werden: \(error)") }
-        }
+        get { (try? umzugsstand())?.laeuft ?? false }
+        set { aendereUmzugsstand { $0.laeuft = newValue } }
     }
 
-    private struct Umzugsstand: Codable {
+    private struct Umzugsstand: Codable, Hashable {
         var fruehere: [Wahl] = []
         var laeuft = false
     }
 
     private var umzugsdatei: URL { speicher.appendingPathComponent("Umzug.plist") }
 
-    private var umzugsstand: Umzugsstand {
-        guard let daten = try? Data(contentsOf: umzugsdatei) else { return Umzugsstand() }
-        return (try? PropertyListDecoder().decode(Umzugsstand.self, from: daten)) ?? Umzugsstand()
+    /// Wirft, wenn die Datei da, aber unlesbar ist: Das darf nicht aussehen wie „kein früherer Ort“.
+    private func umzugsstand() throws -> Umzugsstand {
+        guard FileManager.default.fileExists(atPath: umzugsdatei.path) else { return Umzugsstand() }
+        return try PropertyListDecoder().decode(Umzugsstand.self, from: Data(contentsOf: umzugsdatei))
+    }
+
+    /// Ändert nichts, wenn der bisherige Stand unlesbar ist; überschrieben wäre er verloren.
+    private func aendereUmzugsstand(_ aenderung: (inout Umzugsstand) -> Void) {
+        do {
+            let bisher = try umzugsstand()
+            var stand = bisher
+            aenderung(&stand)
+            if stand != bisher { try merke(stand) }
+        } catch {
+            print("Umzugsstand konnte nicht geändert werden: \(error)")
+        }
     }
 
     private func merke(_ stand: Umzugsstand) throws {
@@ -289,12 +307,25 @@ public final class Speicherort {
         try PropertyListEncoder().encode(stand).write(to: umzugsdatei, options: .atomic)
     }
 
+    /// Wirft, wenn sich der Ort nicht merken lässt; dann darf auch kein anderer gelten.
     private func merkeFrueheren(_ wahl: Wahl?) throws {
         guard let wahl else { return }
-        var stand = umzugsstand
-        stand.fruehere.removeAll { $0.kennung == wahl.kennung || URL(filePath: $0.pfad).istGleicherOrt(wie: URL(filePath: wahl.pfad)) }
+        var stand: Umzugsstand
+        do {
+            stand = try umzugsstand()
+        } catch is DecodingError {
+            // Beschädigt: beiseitelegen statt überschreiben, sonst ließe sich nie wieder ein Ordner wählen.
+            try FileManager.default.moveItem(at: umzugsdatei, to: speicher.appendingPathComponent("Umzug-\(UUID().uuidString).plist"))
+            stand = Umzugsstand()
+        }
+        stand.fruehere.removeAll { $0.kennung == wahl.kennung || $0.liegt(an: URL(filePath: wahl.pfad)) }
         stand.fruehere.append(wahl)
         try merke(stand)
+    }
+
+    /// `ordner` ist wieder der Speicherort; seine frühere Freigabe wird nicht mehr gebraucht.
+    private func vergissFruehere(an ordner: URL) {
+        aendereUmzugsstand { $0.fruehere.removeAll { $0.liegt(an: ordner) } }
     }
 
     // MARK: - Gemerkte Wahl
@@ -306,6 +337,8 @@ public final class Speicherort {
         /// Zuletzt bekannter Ort; daran wird derselbe Ordner erkannt, wenn der Merkzettel nicht mehr gilt.
         var pfad: String
         var merkzettel: Data
+
+        func liegt(an ordner: URL) -> Bool { URL(filePath: pfad).istGleicherOrt(wie: ordner) }
     }
 
     private var wahldatei: URL { speicher.appendingPathComponent("Speicherort.plist") }
