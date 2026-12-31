@@ -42,6 +42,8 @@ public protocol BuchdatenSpeicher: AnyObject {
     /// Ersetzt die Einträge mit den Kennungen `alte`; danach meinen sie alle dieses Buch. Ohne passenden
     /// Eintrag kommt ein neuer hinzu.
     func speichere(_ daten: Buchdaten, statt alte: [Buchkennung])
+    /// Vereinigt den Eintrag unter der früheren Kennung mit dem unter der heutigen.
+    func schlage(_ frueher: Buchkennung, zu heute: Buchkennung)
     /// Entfernt den Eintrag mit genau dieser Kennung samt Lesezeichen.
     func loescheBuchdaten(_ kennung: Buchkennung)
     /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
@@ -72,6 +74,8 @@ public protocol BuchdatenSpeicher: AnyObject {
     func speichere(albumsterne: Int?, fuer albumID: String)
     /// Meldet, dass sich der Inhalt an der App vorbei geändert hat (aus iCloud).
     var beiAbgleich: (() -> Void)? { get set }
+    /// Bringt die lokale Kopie auf den heutigen Stand, falls der Speicher eine führt.
+    func sichereKopie()
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
@@ -105,6 +109,12 @@ public final class Bibliotheksdaten {
             abgleiche += 1
             beiAbgleich?()
         }
+    }
+
+    /// Aufrufen, wenn die App in den Hintergrund geht: Dort kann der Mensch sich von iCloud abmelden, und
+    /// danach zählt die lokale Kopie.
+    public func sichereKopie() {
+        speicher.sichereKopie()
     }
 
     /// Die gemerkte Position eines Buchs, auch wenn die Datei inzwischen anders heißt oder liegt.
@@ -568,7 +578,9 @@ public final class Bibliotheksdaten {
               let alt = eintrag(für: buch) else { return }
         speicher.loescheBuchdaten(alt.kennung)
         // Aus iCloud kann dazu noch der Eintrag unter der früheren Kennung gekommen sein.
-        if let frueher = Self.fruehererEintrag(von: buch, neben: bleibende, in: speicher.alleBuchdaten()) { speicher.loescheBuchdaten(frueher.kennung) }
+        if let frueher = Self.fruehererEintrag(von: buch, neben: bleibende, in: speicher.alleBuchdaten()) {
+            speicher.loescheBuchdaten(frueher.kennung)
+        }
         stand += 1
     }
 
@@ -584,9 +596,7 @@ public final class Bibliotheksdaten {
         for buch in buecher where buch.fruehereKennung != nil {
             guard let heute = Self.eintrag(für: buch.kennung, in: alle),
                   let frueher = Self.fruehererEintrag(von: buch, neben: buecher, in: alle) else { continue }
-            var neu = Buchdaten.zusammengefuehrt([heute, frueher].map { Fassung($0, geaendert: nil) })
-            neu.kennung = heute.kennung
-            speicher.speichere(neu, statt: [heute.kennung, frueher.kennung])
+            speicher.schlage(frueher.kennung, zu: heute.kennung)
             alle = speicher.alleBuchdaten()
             geaendert = true
         }
@@ -661,6 +671,7 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     public init() {}
 
     public var beiAbgleich: (() -> Void)?
+    public func sichereKopie() {}
 
     public func albumarten() -> [String: Albumart] { gemerkteAlbumarten }
     private var gemerkteAlbumsterne: [String: Int] = [:]
@@ -682,6 +693,14 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
     public func speichere(_ daten: Buchdaten, statt alte: [Buchkennung]) {
         eintraege.removeAll { alte.contains($0.kennung) }
         eintraege.append(daten)
+    }
+
+    public func schlage(_ frueher: Buchkennung, zu heute: Buchkennung) {
+        let beide = eintraege.filter { $0.kennung == frueher || $0.kennung == heute }
+        guard !beide.isEmpty else { return }
+        var neu = Buchdaten.zusammengefuehrt(beide.map { Fassung($0, geaendert: nil) })
+        neu.kennung = heute
+        speichere(neu, statt: beide.map(\.kennung))
     }
 
     public func loescheBuchdaten(_ kennung: Buchkennung) {

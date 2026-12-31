@@ -8,7 +8,7 @@ import Kern
 enum Schemaanlage {
     static func startenWennGewuenscht() {
         guard UserDefaults.standard.bool(forKey: "icloudSchemaAnlegen") else { return }
-        guard let container = Bundle.main.object(forInfoDictionaryKey: "LauscherIcloudContainer") as? String, !container.isEmpty else {
+        guard let container = Bundle.main.icloudContainer else {
             print("SCHEMA FEHLER: Build ohne iCloud-Berechtigung")
             exit(1)
         }

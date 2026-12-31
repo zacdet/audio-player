@@ -33,9 +33,9 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   das Handy es kann.
 - **Plattform:** zuerst iPhone, SwiftUI. Der Kern bleibt plattformneutral, damit eine Mac-App folgen kann.
 - **iCloud-Sicherung:** Nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und Einstellungen
-  liegen zusätzlich in der privaten iCloud-Datenbank, wenige Kilobyte (siehe unten). Die Audiodateien bleiben lokal auf jedem Gerät. Ein Buch
-  gilt auf zwei Geräten als dasselbe, wenn der Originalname (normalisiert) gleich ist und die
-  Gesamtlänge höchstens 1 Minute abweicht.
+  liegen zusätzlich in der privaten iCloud-Datenbank, wenige Kilobyte (siehe unten). Die Audiodateien
+  bleiben lokal auf jedem Gerät. Ein Buch gilt auf zwei Geräten als dasselbe, wenn der Originalname
+  (normalisiert) gleich ist und die Gesamtlänge höchstens 1 Minute abweicht.
 - **Verteilung:** bezahlter Apple-Developer-Account, Installation über Xcode bzw. TestFlight für dich und
   einzelne Freunde. Kein App Store, solange es nicht ausdrücklich ansteht.
 - **Buch = eine Datei:** Jede Audiodatei in `Hörbücher/` ist ein Buch, M4B mit Kapitelmarken ist der
@@ -153,7 +153,6 @@ Einmalig vorher:
    App Store frei sein.
 4. Nach dem ersten Upload unter „TestFlight“ eine externe Gruppe anlegen, die Testangaben ausfüllen, den
    Build hinzufügen und den öffentlichen Link einschalten. Den ersten Build prüft Apple.
-
 5. Vor dem ersten Build mit iCloud-Sicherung (ab 1.1): die Schritte unter „iCloud-Sicherung“.
 
 Danach bei jedem Update: Skript starten, dann den neuen Build in App Store Connect der Gruppe hinzufügen.
@@ -198,10 +197,11 @@ Gibst du eine geänderte Fassung weiter, gehört ihr Quelltext unter derselben L
 
 Bibliotheksdaten (Fortschritt, Lesezeichen, Bewertungen, Sterne, Playlists, Korrekturen, Einstellungen)
 liegen zusätzlich in der privaten iCloud-Datenbank des Menschen (ADR 0002). Audiodateien, Einlesestand,
-Speicherort und Playlist-Cover bleiben auf dem Gerät.
+Speicherort, Playlist-Cover und die Einstellung „Linkshänder“ bleiben auf dem Gerät.
 
 - **Schalter:** `ICLOUD_SICHERUNG` in `project.yml`, an nur im Release-Build. Der Debug-Build (Xcode,
-  Simulator, `scripts/aufspielen/`) hat keine iCloud-Berechtigung und sichert nichts.
+  Simulator, `scripts/aufspielen/`) hat keine iCloud-Berechtigung und sichert nichts; nur
+  `scripts/icloud/schema.sh` schaltet sie für seine Hilfs-App ein.
 - **Im Simulator ansehen:** mit `-configuration Release` bauen. Ohne Anmeldung im Simulator arbeitet die
   App nur lokal.
 

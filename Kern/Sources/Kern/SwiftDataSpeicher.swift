@@ -7,8 +7,9 @@ import SwiftData
 ///
 /// CloudKit kennt keine Eindeutigkeit: Zu einem Buch kann es mehrere Einträge geben, etwa einen von vor
 /// und einen von nach einer Neuinstallation. Gelesen wird deshalb immer zusammengeführt
-/// (`Zusammenfuehrung.swift`), und eine Änderung schreibt alle Kopien gleich. Von selbst gelöscht wird
-/// keine, nur auf Wunsch des Menschen, dann alle.
+/// (`Zusammenfuehrung.swift`), und eine Änderung schreibt alle Doppelten gleich. Von selbst gelöscht wird
+/// keiner, nur auf Wunsch des Menschen, dann alle. Einstellungen haben je Installation eine Zeile, und
+/// jede schreibt nur ihre eigene.
 @MainActor
 public final class SwiftDataSpeicher: BuchdatenSpeicher {
     nonisolated static let modelle: [any PersistentModel.Type] = [
@@ -33,6 +34,9 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     private var beobachter: (any NSObjectProtocol)?
     private var pruefungGeplant = false
     private var kopieGeplant = false
+    /// Wann zuletzt etwas aus iCloud kam; solange dort noch gearbeitet wird, bleibt die lokale Kopie stehen.
+    private var letzterAbgleich: ContinuousClock.Instant?
+    private static let ruhe = Duration.seconds(10)
 
     /// Titeldaten liest jede Titelzeile; daher einmal geholt und erst nach dem Speichern neu.
     private var titelzwischenspeicher: [Titeldaten]?
@@ -55,16 +59,18 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         // Vor dem allerersten Abgleich ist der Speicher (etwa aus 1.0) das einzige Exemplar: erst lokal
         // öffnen und die Kopie schreiben, dann iCloud dazunehmen.
         let gleichMitIcloud = icloud != nil && kopie != nil
-        container = try Self.container(ort: ort, icloud: gleichMitIcloud ? icloud : nil, sonstLokal: true)
+        container = try Self.container(ort: ort, icloudFallsMoeglich: gleichMitIcloud ? icloud : nil)
         kontext = Self.kontext(container)
-        eigeneZeileSicherstellen(kopie)
-        sichereKopie()
-        if let icloud, !gleichMitIcloud {
-            container = try Self.container(ort: ort, icloud: icloud, sonstLokal: true)
-            kontext = Self.kontext(container)
-        }
+        // Vor allem anderen: Was iCloud ab hier ändert, auch während des Starts, fällt bei der Prüfung auf.
         gesehen = letzteTransaktion()
         beobachten()
+        eigeneZeileSicherstellen()
+        sichereKopie()
+        if let icloud, !gleichMitIcloud {
+            container = try Self.container(ort: ort, icloudFallsMoeglich: icloud)
+            kontext = Self.kontext(container)
+        }
+        pruefungPlanen()
     }
 
     isolated deinit {
@@ -78,10 +84,10 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         )
     }
 
-    private static func container(ort: URL, icloud: String?, sonstLokal: Bool) throws -> ModelContainer {
+    private static func container(ort: URL, icloudFallsMoeglich icloud: String?) throws -> ModelContainer {
         do {
             return try container(ort: ort, icloud: icloud)
-        } catch where icloud != nil && sonstLokal {
+        } catch where icloud != nil {
             print("Ohne iCloud-Sicherung, sie ließ sich nicht öffnen: \(error)")
             return try container(ort: ort, icloud: nil)
         }
@@ -100,6 +106,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(_ daten: Buchdaten, statt alte: [Buchkennung]) {
+        eigeneZeileSicherstellen()
         let gruppen = buchgruppen().filter { alte.contains($0.daten.kennung) }
         var zeilen = gruppen.flatMap(\.zeilen)
         // Die Stelle ändert sich beim Hören alle paar Sekunden und trägt ihre Zeit in `zuletztGehoert`.
@@ -113,7 +120,18 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         sichern("Buchdaten")
     }
 
+    /// Ändert nur die Kennung: Danach sind es Doppelte desselben Buchs, und jede Angabe behält ihre Zeit.
+    public func schlage(_ frueher: Buchkennung, zu heute: Buchkennung) {
+        eigeneZeileSicherstellen()
+        for zeile in buchgruppen().filter({ $0.daten.kennung == frueher }).flatMap(\.zeilen) {
+            zeile.setze(\.name, heute.name)
+            zeile.setze(\.dauer, heute.dauer)
+        }
+        sichern("Buchdaten")
+    }
+
     public func loescheBuchdaten(_ kennung: Buchkennung) {
+        eigeneZeileSicherstellen()
         // Die Lesezeichen gehen über die Kaskade der Beziehung mit.
         for gruppe in buchgruppen() where gruppe.daten.kennung == kennung {
             gruppe.zeilen.forEach(kontext.delete)
@@ -149,18 +167,18 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     // MARK: - Einstellungen
 
     public func letzterModus() -> Modus? {
-        einstellungen().letzterModus.flatMap(Modus.init(rawValue:))
+        einstellungen().letzterModus.flatMap { Modus(rawValue: $0.inhalt) }
     }
 
     public func speichere(letzterModus: Modus) {
-        aendereEinstellungen { $0.letzterModus = letzterModus.rawValue }
+        waehle(\.letzterModus, letzterModus.rawValue)
     }
 
     public func darstellung() -> Darstellung {
         let werte = einstellungen()
         return Darstellung(
-            erscheinungsbild: werte.erscheinungsbild.flatMap(Erscheinungsbild.init(rawValue:)) ?? .system,
-            akzentfarbe: werte.akzentfarbe.flatMap(Akzentfarbe.init(gespeichert:)) ?? .standard
+            erscheinungsbild: werte.erscheinungsbild.flatMap { Erscheinungsbild(rawValue: $0.inhalt) } ?? .system,
+            akzentfarbe: werte.akzentfarbe.flatMap { Akzentfarbe(gespeichert: $0.inhalt) } ?? .standard
         )
     }
 
@@ -168,36 +186,34 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     /// soll keins aus der Sicherung verdecken.
     public func speichere(darstellung: Darstellung) {
         let bisher = self.darstellung()
-        aendereEinstellungen { werte in
-            if darstellung.erscheinungsbild != bisher.erscheinungsbild { werte.erscheinungsbild = darstellung.erscheinungsbild.rawValue }
-            if darstellung.akzentfarbe != bisher.akzentfarbe { werte.akzentfarbe = darstellung.akzentfarbe.gespeichert }
-        }
+        if darstellung.erscheinungsbild != bisher.erscheinungsbild { waehle(\.erscheinungsbild, darstellung.erscheinungsbild.rawValue) }
+        if darstellung.akzentfarbe != bisher.akzentfarbe { waehle(\.akzentfarbe, darstellung.akzentfarbe.gespeichert) }
     }
 
     public func ueberblenden() -> Int? {
-        einstellungen().ueberblenden
+        einstellungen().ueberblenden?.inhalt
     }
 
     public func speichere(ueberblenden: Int) {
-        aendereEinstellungen { $0.ueberblenden = ueberblenden }
+        waehle(\.ueberblenden, ueberblenden)
     }
 
     private func einstellungen() -> Einstellungswerte {
-        .zusammengefuehrt(alle(GespeicherteEinstellungen.self).map { Fassung($0.werte, geaendert: $0.geaendert) })
+        .zusammengefuehrt(alle(GespeicherteEinstellungen.self).map(\.werte))
     }
 
-    /// Schreibt den ganzen heutigen Stand in die Zeile dieser Installation und macht sie zur neuesten,
-    /// auch wenn die Uhr eines anderen Geräts vorgeht.
-    private func aendereEinstellungen(_ aenderung: (inout Einstellungswerte) -> Void) {
-        var werte = einstellungen()
-        aenderung(&werte)
-        let zeilen = alle(GespeicherteEinstellungen.self)
-        let zeile = zeilen.first { $0.geraet == geraet } ?? neueZeile(GespeicherteEinstellungen())
-        zeile.geraet = geraet
-        zeile.werte = werte
-        let bisher = zeilen.compactMap(\.geaendert).max() ?? .distantPast
-        zeile.geaendert = max(uhr.jetzt, bisher.addingTimeInterval(0.001))
+    /// Schreibt die eine Einstellung in die Zeile dieser Installation. Sie ist damit die jüngste, auch
+    /// wenn die Uhr eines anderen Geräts vorgeht.
+    private func waehle<Wert>(_ einstellung: WritableKeyPath<Einstellungswerte, Fassung<Wert>?>, _ wert: Wert) {
+        eigeneZeileSicherstellen()
+        let bisher = einstellungen()[keyPath: einstellung]?.geaendert ?? .distantPast
+        guard let zeile = eigeneZeile() else { return }
+        zeile.werte[keyPath: einstellung] = Fassung(wert, geaendert: max(uhr.jetzt, bisher.addingTimeInterval(0.001)))
         sichern("Einstellungen")
+    }
+
+    private func eigeneZeile() -> GespeicherteEinstellungen? {
+        alle(GespeicherteEinstellungen.self).first { $0.geraet == geraet }
     }
 
     // MARK: - Titel
@@ -210,6 +226,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(_ daten: Titeldaten, statt alt: Titelkennung?) {
+        eigeneZeileSicherstellen()
         var zeilen = titelgruppen().first { $0.daten.kennung == alt }?.zeilen ?? []
         if zeilen.isEmpty { zeilen = [neueZeile(GespeicherteTiteldaten())] }
         for zeile in zeilen {
@@ -221,6 +238,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func loescheTiteldaten(_ kennung: Titelkennung) {
+        eigeneZeileSicherstellen()
         for gruppe in titelgruppen() where gruppe.daten.kennung == kennung {
             gruppe.zeilen.forEach(kontext.delete)
         }
@@ -242,6 +260,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(_ playlist: Playlist) {
+        eigeneZeileSicherstellen()
         var zeilen = alle(GespeichertePlaylist.self).filter { $0.kennung == playlist.id.uuidString }
         if zeilen.isEmpty { zeilen = [neueZeile(GespeichertePlaylist())] }
         for zeile in zeilen {
@@ -276,6 +295,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func loeschePlaylist(_ id: UUID) {
+        eigeneZeileSicherstellen()
         for zeile in alle(GespeichertePlaylist.self) where zeile.kennung == id.uuidString {
             kontext.delete(zeile)
         }
@@ -304,6 +324,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(albumart: Albumart?, fuer albumID: String) {
+        eigeneZeileSicherstellen()
         var zeilen = alle(GespeicherteAlbumart.self).filter { $0.albumID == albumID }
         if let albumart {
             if zeilen.isEmpty { zeilen = [neueZeile(GespeicherteAlbumart())] }
@@ -327,6 +348,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(albumsterne: Int?, fuer albumID: String) {
+        eigeneZeileSicherstellen()
         var zeilen = alle(GespeicherteAlbumsterne.self).filter { $0.albumID == albumID }
         if let albumsterne {
             if zeilen.isEmpty { zeilen = [neueZeile(GespeicherteAlbumsterne())] }
@@ -379,11 +401,12 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     /// gelesene Einträge fest.
     private func pruefen() {
         guard fremdeAenderungen() else { return }
+        letzterAbgleich = .now
         kontext = Self.kontext(container)
         titelzwischenspeicher = nil
         albumartzwischenspeicher = nil
         albumsternezwischenspeicher = nil
-        eigeneZeileSicherstellen(Bibliothekskopie.gelesen(von: Self.kopiedatei(zu: ort)))
+        eigeneZeileSicherstellen()
         kopiePlanen()
         beiAbgleich?()
     }
@@ -416,16 +439,22 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
 
     /// Meldet sich jemand von iCloud ab oder schaltet iCloud für Lauscher aus, löscht iOS mit Absicht
     /// alles aus dem abgeglichenen Speicher, auch was nie hochgeladen war. Die Zeile dieser Installation
-    /// löscht sonst niemand; fehlt sie, war es iOS, und die Daten kommen aus der Kopie zurück. Meldet
-    /// man sich wieder an, führt das Lesen beide zusammen.
-    private func eigeneZeileSicherstellen(_ kopie: Bibliothekskopie?) {
-        let zeilen = alle(GespeicherteEinstellungen.self)
-        guard !zeilen.contains(where: { $0.geraet == geraet }) else { return }
-        if let kopie {
+    /// löscht sonst niemand; fehlt sie, war es iOS, und die Daten kommen aus der lokalen Kopie zurück.
+    /// Meldet man sich wieder an, führt das Lesen beide zusammen.
+    ///
+    /// Vor jedem Schreiben aufrufen: Sonst entstünde die Zeile neu, bevor das Leeren auffällt, und die
+    /// Kopie würde mit dem leeren Stand überschrieben.
+    private func eigeneZeileSicherstellen() {
+        guard eigeneZeile() == nil else { return }
+        if let kopie = Bibliothekskopie.gelesen(von: Self.kopiedatei(zu: ort)) {
             zurueckholen(kopie)
+            titelzwischenspeicher = nil
+            albumartzwischenspeicher = nil
+            albumsternezwischenspeicher = nil
         } else {
             // Die Einstellungen aus 1.0 gehören dieser Installation.
-            (zeilen.first { $0.geraet == nil } ?? neueZeile(GespeicherteEinstellungen())).geraet = geraet
+            let ausVersion1 = alle(GespeicherteEinstellungen.self).first { $0.geraet == nil }
+            (ausVersion1 ?? neueZeile(GespeicherteEinstellungen())).geraet = geraet
         }
         sichern("Einstellungen")
     }
@@ -466,8 +495,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         }
         let einstellungen = neueZeile(GespeicherteEinstellungen())
         einstellungen.geraet = geraet
-        einstellungen.werte = kopie.einstellungen.inhalt
-        einstellungen.geaendert = kopie.einstellungen.geaendert
+        einstellungen.werte = kopie.einstellungen
     }
 
     /// Beim Hören wird alle paar Sekunden gespeichert; die Kopie folgt in größerem Abstand.
@@ -475,17 +503,18 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         guard !kopieGeplant else { return }
         kopieGeplant = true
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: Self.ruhe)
             self?.kopieGeplant = false
             self?.sichereKopie()
         }
     }
 
-    /// Schreibt die lokale Kopie sofort, etwa wenn die App in den Hintergrund geht.
+    /// Schreibt die lokale Kopie sofort, etwa wenn die App in den Hintergrund geht. Kam gerade erst etwas
+    /// aus iCloud, wartet sie: iOS könnte dabei sein, den Speicher Stück für Stück zu leeren.
     public func sichereKopie() {
-        let zeilen = alle(GespeicherteEinstellungen.self)
-        // Ist der Speicher gerade geleert worden, bleibt die Kopie, wie sie ist.
-        guard zeilen.contains(where: { $0.geraet == geraet }) else { return }
+        pruefen()
+        if let letzterAbgleich, .now - letzterAbgleich < Self.ruhe { return kopiePlanen() }
+        guard eigeneZeile() != nil else { return }
         let kopie = Bibliothekskopie(
             geraet: geraet,
             buecher: buchgruppen().map { Fassung($0.daten, geaendert: $0.zeilen.compactMap(\.geaendert).max()) },
@@ -493,7 +522,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
             playlists: playlistgruppen().map { Fassung($0.daten, geaendert: $0.zeilen.compactMap(\.geaendert).max()) },
             albumarten: Self.mitZeit(albumarten().mapValues(\.rawValue), alle(GespeicherteAlbumart.self), id: \.albumID, geaendert: \.geaendert),
             albumsterne: Self.mitZeit(albumsterne(), alle(GespeicherteAlbumsterne.self), id: \.albumID, geaendert: \.geaendert),
-            einstellungen: Fassung(einstellungen(), geaendert: zeilen.compactMap(\.geaendert).max())
+            einstellungen: einstellungen()
         )
         do {
             try kopie.schreiben(nach: Self.kopiedatei(zu: ort))
@@ -527,28 +556,6 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
             print("\(was) konnte nicht gespeichert werden: \(error)")
         }
         kopiePlanen()
-    }
-}
-
-/// Alles aus dem Speicher als Datei daneben, nur auf diesem Gerät. Sie ist die Rückversicherung, falls
-/// iOS den abgeglichenen Speicher leert.
-struct Bibliothekskopie: Codable, Hashable, Sendable {
-    var geraet: String
-    var buecher: [Fassung<Buchdaten>]
-    var titel: [Fassung<Titeldaten>]
-    var playlists: [Fassung<Playlist>]
-    /// `Albumart.rawValue` je `Album.id`.
-    var albumarten: [String: Fassung<String>]
-    var albumsterne: [String: Fassung<Int>]
-    var einstellungen: Fassung<Einstellungswerte>
-
-    static func gelesen(von datei: URL) -> Bibliothekskopie? {
-        guard let inhalt = try? Data(contentsOf: datei) else { return nil }
-        return try? JSONDecoder().decode(Bibliothekskopie.self, from: inhalt)
-    }
-
-    func schreiben(nach datei: URL) throws {
-        try JSONEncoder().encode(self).write(to: datei, options: .atomic)
     }
 }
 
@@ -590,7 +597,7 @@ final class GespeicherteBuchdaten {
     var korrigierterTeil: Double?
     /// Deine Sterne in halben Schritten; nil ohne Wertung.
     var halbeSterne: Int?
-    /// Wann zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
+    /// Wann angelegt oder zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
     var geaendert: Date?
     /// Optional und ohne Eindeutigkeit, wie CloudKit es verlangt.
     @Relationship(deleteRule: .cascade, inverse: \GespeichertesLesezeichen.buch)
@@ -672,7 +679,7 @@ final class GespeicherteTiteldaten {
     var dauer: Double = 0
     /// `Bewertung.rawValue`; nil: neutral.
     var bewertung: String?
-    /// Wann zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
+    /// Wann angelegt oder zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
     var geaendert: Date?
 
     init() {}
@@ -702,14 +709,14 @@ final class GespeichertePlaylist {
     var name: String = ""
     var ausM3u: Bool = false
     var erstellt: Date = Date.distantPast
-    /// Wann zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
+    /// Wann angelegt oder zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
     var geaendert: Date?
     @Relationship(deleteRule: .cascade, inverse: \GespeicherterPlaylisteintrag.playlist)
     var eintraege: [GespeicherterPlaylisteintrag]? = []
 
     init() {}
 
-    /// Ohne ihre Einträge; die kommen aus allen Kopien zusammen.
+    /// Ohne ihre Einträge; die kommen aus allen Doppelten zusammen.
     var playlist: Playlist? {
         UUID(uuidString: kennung).map { Playlist(id: $0, name: name, ausM3u: ausM3u, erstellt: erstellt) }
     }
@@ -769,22 +776,33 @@ final class GespeicherteEinstellungen {
     var akzentfarbe: String?
     /// Überblenden zwischen Musiktiteln in Sekunden; nil: aus.
     var ueberblenden: Int?
-    /// Wann zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
-    var geaendert: Date?
+    // Wann die Einstellung gewählt wurde; nil bei Daten aus Version 1.0. Je Einstellung eine Zeit, sonst
+    // machte ein Moduswechsel auch eine alte Farbe wieder zur jüngsten.
+    var letzterModusGeaendert: Date?
+    var erscheinungsbildGeaendert: Date?
+    var akzentfarbeGeaendert: Date?
+    var ueberblendenGeaendert: Date?
 
     init() {}
 
     var werte: Einstellungswerte {
         get {
             Einstellungswerte(
-                letzterModus: letzterModus, erscheinungsbild: erscheinungsbild, akzentfarbe: akzentfarbe, ueberblenden: ueberblenden
+                letzterModus: letzterModus.map { Fassung($0, geaendert: letzterModusGeaendert) },
+                erscheinungsbild: erscheinungsbild.map { Fassung($0, geaendert: erscheinungsbildGeaendert) },
+                akzentfarbe: akzentfarbe.map { Fassung($0, geaendert: akzentfarbeGeaendert) },
+                ueberblenden: ueberblenden.map { Fassung($0, geaendert: ueberblendenGeaendert) }
             )
         }
         set {
-            setze(\.letzterModus, newValue.letzterModus)
-            setze(\.erscheinungsbild, newValue.erscheinungsbild)
-            setze(\.akzentfarbe, newValue.akzentfarbe)
-            setze(\.ueberblenden, newValue.ueberblenden)
+            setze(\.letzterModus, newValue.letzterModus?.inhalt)
+            setze(\.letzterModusGeaendert, newValue.letzterModus?.geaendert)
+            setze(\.erscheinungsbild, newValue.erscheinungsbild?.inhalt)
+            setze(\.erscheinungsbildGeaendert, newValue.erscheinungsbild?.geaendert)
+            setze(\.akzentfarbe, newValue.akzentfarbe?.inhalt)
+            setze(\.akzentfarbeGeaendert, newValue.akzentfarbe?.geaendert)
+            setze(\.ueberblenden, newValue.ueberblenden?.inhalt)
+            setze(\.ueberblendenGeaendert, newValue.ueberblenden?.geaendert)
         }
     }
 }
@@ -796,7 +814,7 @@ final class GespeicherteAlbumart {
     var albumID: String = ""
     /// `Albumart.rawValue`.
     var art: String = ""
-    /// Wann zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
+    /// Wann angelegt oder zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
     var geaendert: Date?
 
     init() {}
@@ -809,7 +827,7 @@ final class GespeicherteAlbumsterne {
     var albumID: String = ""
     /// Halbe Sterne, 1…10.
     var halbeSterne: Int = 0
-    /// Wann zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
+    /// Wann angelegt oder zuletzt von Hand geändert; nil bei Daten aus Version 1.0.
     var geaendert: Date?
 
     init() {}

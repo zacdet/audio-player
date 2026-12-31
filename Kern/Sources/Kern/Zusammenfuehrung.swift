@@ -9,7 +9,7 @@ import Foundation
 /// Ein Eintrag, wie ihn ein Gerät geschrieben hat.
 struct Fassung<Inhalt: Hashable & Sendable>: Hashable, Sendable {
     var inhalt: Inhalt
-    /// Wann dieser Inhalt zuletzt von Hand geändert wurde; nil bei Daten aus Version 1.0.
+    /// Wann dieser Inhalt angelegt oder zuletzt von Hand geändert wurde; nil bei Daten aus Version 1.0.
     var geaendert: Date?
 
     init(_ inhalt: Inhalt, geaendert: Date?) {
@@ -50,6 +50,11 @@ private func gleichstand(_ links: some Any, _ rechts: some Any) -> Bool {
     String(describing: links) > String(describing: rechts)
 }
 
+/// Ob `links` später geändert wurde als `rechts`.
+private func juenger<Inhalt>(_ links: Fassung<Inhalt>, _ rechts: Fassung<Inhalt>) -> Bool {
+    links.zeit != rechts.zeit ? links.zeit > rechts.zeit : gleichstand(links.inhalt, rechts.inhalt)
+}
+
 extension Buchdaten {
     /// Ein Buch aus allen seinen Einträgen (mindestens einem). Stelle und Status kommen aus dem zuletzt
     /// gehörten Eintrag. Tempo, Sterne und Korrekturen gelten je für sich, wie zuletzt geändert; ein
@@ -67,12 +72,9 @@ extension Buchdaten {
             if l.zuletztGehoert != r.zuletztGehoert { return l.zuletztGehoert ?? .distantPast > r.zuletztGehoert ?? .distantPast }
             if (l.status == nil) != (r.status == nil) { return l.status != nil }
             if l.position != r.position { return l.position > r.position }
-            if links.zeit != rechts.zeit { return links.zeit > rechts.zeit }
-            return gleichstand(l, r)
+            return juenger(links, rechts)
         }!.inhalt
-        let geaendert = ohneLesezeichen.sorted { links, rechts in
-            links.zeit != rechts.zeit ? links.zeit > rechts.zeit : gleichstand(links.inhalt, rechts.inhalt)
-        }.map(\.inhalt)
+        let geaendert = ohneLesezeichen.sorted(by: juenger).map(\.inhalt)
 
         var ergebnis = gehoert
         ergebnis.tempo = geaendert.first { $0.tempo != 1 }?.tempo ?? 1
@@ -125,9 +127,7 @@ extension Playlist {
             var fassung = fassung
             fassung.inhalt.eintraege = []
             return fassung
-        }.min { links, rechts in
-            links.zeit != rechts.zeit ? links.zeit > rechts.zeit : gleichstand(links.inhalt, rechts.inhalt)
-        }!.inhalt
+        }.min(by: juenger)!.inhalt
         // Zwei Geräte können denselben Titel je selbst angehängt haben. Gesucht wird nur unter
         // gleichnamigen, sonst dauerte das bei langen Playlists.
         var gesehen: [String: [Titelkennung]] = [:]
@@ -141,24 +141,25 @@ extension Playlist {
     }
 }
 
-/// Die Einstellungen, wie sie gespeichert sind; nil heißt nie gewählt.
+/// Die Einstellungen, wie sie gespeichert sind, je mit der Zeit ihrer Wahl; nil heißt nie gewählt.
 struct Einstellungswerte: Hashable, Sendable, Codable {
-    var letzterModus: String?
-    var erscheinungsbild: String?
-    var akzentfarbe: String?
-    var ueberblenden: Int?
+    var letzterModus: Fassung<String>?
+    var erscheinungsbild: Fassung<String>?
+    var akzentfarbe: Fassung<String>?
+    var ueberblenden: Fassung<Int>?
 
-    /// Jede Einstellung für sich, wie zuletzt gesetzt. So verdeckt ein frisch installiertes Lauscher, in
+    /// Jede Einstellung für sich, wie zuletzt gewählt. So verdeckt ein frisch installiertes Lauscher, in
     /// dem erst der Modus gewechselt wurde, nicht die gesicherte Akzentfarbe.
-    static func zusammengefuehrt(_ fassungen: [Fassung<Einstellungswerte>]) -> Einstellungswerte {
-        let sortiert = fassungen.sorted { links, rechts in
-            links.zeit != rechts.zeit ? links.zeit > rechts.zeit : gleichstand(links.inhalt, rechts.inhalt)
-        }.map(\.inhalt)
-        return Einstellungswerte(
-            letzterModus: sortiert.lazy.compactMap(\.letzterModus).first,
-            erscheinungsbild: sortiert.lazy.compactMap(\.erscheinungsbild).first,
-            akzentfarbe: sortiert.lazy.compactMap(\.akzentfarbe).first,
-            ueberblenden: sortiert.lazy.compactMap(\.ueberblenden).first
+    static func zusammengefuehrt(_ alle: [Einstellungswerte]) -> Einstellungswerte {
+        Einstellungswerte(
+            letzterModus: juengste(alle.compactMap(\.letzterModus)),
+            erscheinungsbild: juengste(alle.compactMap(\.erscheinungsbild)),
+            akzentfarbe: juengste(alle.compactMap(\.akzentfarbe)),
+            ueberblenden: juengste(alle.compactMap(\.ueberblenden))
         )
+    }
+
+    private static func juengste<Wert>(_ fassungen: [Fassung<Wert>]) -> Fassung<Wert>? {
+        fassungen.min(by: juenger)
     }
 }

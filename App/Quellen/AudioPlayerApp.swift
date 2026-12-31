@@ -8,7 +8,6 @@ struct AudioPlayerApp: App {
     @State private var speicherort: Speicherort
     @State private var umzug: Umzug
     private let sperrbildschirm: Sperrbildschirm
-    private let speicher: BuchdatenSpeicher
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -20,8 +19,7 @@ struct AudioPlayerApp: App {
         #if DEBUG
         Schemaanlage.startenWennGewuenscht()
         #endif
-        speicher = Self.speicher()
-        let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: speicher, coverordner: Self.coverordner))
+        let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher(), coverordner: Self.coverordner))
         _steuerung = State(initialValue: steuerung)
         sperrbildschirm = Sperrbildschirm(steuerung: steuerung)
     }
@@ -32,8 +30,7 @@ struct AudioPlayerApp: App {
                 .darstellung(aus: steuerung.daten)
         }
         .onChange(of: phase) { _, neu in
-            // Danach kann der Mensch sich von iCloud abmelden; dann zählt die Kopie.
-            if neu == .background { (speicher as? SwiftDataSpeicher)?.sichereKopie() }
+            if neu == .background { steuerung.daten.sichereKopie() }
         }
     }
 
@@ -49,14 +46,13 @@ struct AudioPlayerApp: App {
     /// Cover eigener Playlists im Speicher der App (Application Support), nicht im Quellordner `Musik/`.
     private static let coverordner = URL.applicationSupportDirectory.appendingPathComponent("Playlistcover")
 
-    /// Der CloudKit-Container aus der Info.plist; nil in Builds ohne iCloud-Berechtigung (Schalter
-    /// `ICLOUD_SICHERUNG` in `project.yml`). Debug-Builds sichern nie: Sonst landeten Testdaten in der
+    /// Womit gesichert wird; nil: nur auf dem Gerät. Debug-Builds sichern nie: Sonst landeten Testdaten in der
     /// Sicherung und Daten vom iPhone in der Entwicklungsumgebung.
     private static var icloud: String? {
         #if DEBUG
         nil
         #else
-        (Bundle.main.object(forInfoDictionaryKey: "LauscherIcloudContainer") as? String).flatMap { $0.isEmpty ? nil : $0 }
+        Bundle.main.icloudContainer
         #endif
     }
 
@@ -70,5 +66,13 @@ struct AudioPlayerApp: App {
             print("Bibliotheksdaten konnten nicht geöffnet werden: \(error)")
             return SpeicherImArbeitsspeicher()
         }
+    }
+}
+
+extension Bundle {
+    /// Der CloudKit-Container aus der Info.plist; nil in Builds ohne iCloud-Berechtigung (Schalter
+    /// `ICLOUD_SICHERUNG` in `project.yml`).
+    var icloudContainer: String? {
+        (object(forInfoDictionaryKey: "LauscherIcloudContainer") as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 }

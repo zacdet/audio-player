@@ -161,17 +161,21 @@ struct ZusammenfuehrungTests {
 
     @Test("Je Einstellung gilt der zuletzt gesetzte Wert; Leeres verdeckt nichts")
     func einstellungen() {
-        let gesichert = Fassung(
-            Einstellungswerte(letzterModus: "hoerbuecher", erscheinungsbild: "dunkel", akzentfarbe: "blau", ueberblenden: 4),
-            geaendert: tag(1)
+        let alt = tag(1), neu = tag(5)
+        let gesichert = Einstellungswerte(
+            letzterModus: Fassung("hoerbuecher", geaendert: alt), erscheinungsbild: Fassung("dunkel", geaendert: nil),
+            akzentfarbe: Fassung("blau", geaendert: neu), ueberblenden: Fassung(4, geaendert: alt)
         )
-        let frisch = Fassung(Einstellungswerte(letzterModus: "musik"), geaendert: tag(5))
-        let leer = Fassung(Einstellungswerte(), geaendert: nil)
+        let frisch = Einstellungswerte(letzterModus: Fassung("musik", geaendert: neu), akzentfarbe: Fassung("rot", geaendert: alt))
+        let leer = Einstellungswerte()
 
         for liste in reihenfolgen([gesichert, frisch, leer]) {
             #expect(
                 Einstellungswerte.zusammengefuehrt(liste)
-                    == Einstellungswerte(letzterModus: "musik", erscheinungsbild: "dunkel", akzentfarbe: "blau", ueberblenden: 4)
+                    == Einstellungswerte(
+                        letzterModus: Fassung("musik", geaendert: neu), erscheinungsbild: Fassung("dunkel", geaendert: nil),
+                        akzentfarbe: Fassung("blau", geaendert: neu), ueberblenden: Fassung(4, geaendert: alt)
+                    )
             )
         }
     }

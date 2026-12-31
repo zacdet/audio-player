@@ -29,7 +29,7 @@ Was Lauscher sich vom letzten Einlesen eines Quellordners merkt: je Datei die ge
 _Avoid_: Cache, Zwischenspeicher, Index
 
 **Sicherung**:
-Die Bibliotheksdaten (Fortschritt, Lesezeichen, Bewertungen, Sterne, Playlists, Korrekturen, Einstellungen) liegen zusätzlich in der privaten iCloud-Datenbank des Menschen und kommen nach einer Neuinstallation von selbst zurück. Audiodateien gehören nie dazu.
+Die Bibliotheksdaten (Fortschritt, Lesezeichen, Bewertungen, Sterne, Playlists, Korrekturen, Einstellungen) liegen zusätzlich in der privaten iCloud-Datenbank des Menschen und kommen nach einer Neuinstallation von selbst zurück. Audiodateien und die Einstellung „Linkshänder“ gehören nie dazu.
 _Avoid_: Backup, Sync, Cloud-Speicher
 
 **Import**:
