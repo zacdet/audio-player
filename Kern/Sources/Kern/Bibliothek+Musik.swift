@@ -76,7 +76,7 @@ extension Bibliothek {
     }
 
     /// Ohne Ordnercover; das ergänzt der Abgleich. `merken` wie bei `buch(aus:pfad:)`.
-    private static func titel(aus datei: URL, pfad: String) async -> (titel: Titel, merken: Bool) {
+    static func titel(aus datei: URL, pfad: String) async -> (titel: Titel, merken: Bool) {
         let dateiname = datei.deletingPathExtension().lastPathComponent
         let ordnername = (pfad as NSString).deletingLastPathComponent
         let albumAusOrdner = ordnername.isEmpty ? Titel.unbekannt : (ordnername as NSString).lastPathComponent

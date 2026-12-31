@@ -6,11 +6,14 @@ import SwiftUI
 struct AudioPlayerApp: App {
     @State private var steuerung: Abspielsteuerung
     @State private var speicherort: Speicherort
+    @State private var umzug: Umzug
     private let sperrbildschirm: Sperrbildschirm
 
     init() {
         // Legt `Musik/` und `Hörbücher/` an, sichtbar in der Dateien-App und im Finder.
-        _speicherort = State(initialValue: Speicherort(dokumente: .documentsDirectory, speicher: .applicationSupportDirectory))
+        let speicherort = Speicherort(dokumente: .documentsDirectory, speicher: .applicationSupportDirectory)
+        _speicherort = State(initialValue: speicherort)
+        _umzug = State(initialValue: Umzug(speicherort: speicherort))
         Self.audioSitzungEinrichten()
         let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher(), coverordner: Self.coverordner))
         _steuerung = State(initialValue: steuerung)
@@ -19,7 +22,7 @@ struct AudioPlayerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Hauptansicht(steuerung: steuerung, speicherort: speicherort)
+            Hauptansicht(steuerung: steuerung, speicherort: speicherort, umzug: umzug)
                 .darstellung(aus: steuerung.daten)
         }
     }

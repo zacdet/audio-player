@@ -20,8 +20,12 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   an und spielt direkt von dort, und die Dateien bleiben auch nach dem Löschen der App. Nach einer
   Neuinstallation wählt man ihn einmal neu. Ist er nicht erreichbar, erscheint ein Hinweis statt einer leeren
   Bibliothek, und nichts wird vergessen. Ordner in iCloud Drive, bei anderen Anbietern, auf Sticks und der
-  Ordner der App selbst werden abgelehnt. Beim Wechsel bleiben vorhandene Dateien liegen, und die Wiedergabe
-  hält an.
+  Ordner der App selbst werden abgelehnt. Beim Wechsel hält die Wiedergabe an.
+- **Umzug:** Nach dem Wechsel bietet Lauscher an, die vorhandenen Dateien mitzunehmen; später geht das in den
+  Einstellungen. Jede Datei wird kopiert, die Kopie geprüft und erst dann das Original gelöscht. Nach einem
+  Abbruch geht es beim nächsten Mal weiter. Überschrieben wird nichts: Gibt es am neuen Ort eine andere Datei
+  desselben Namens, bekommt die verschobene eine Nummer; hinge ihr Fortschritt am Dateinamen (keine Tags),
+  bleibt sie liegen und wird genannt.
 - **Apple Music:** nicht in Version 1. Später als eigene Quelle nur für Musik, abgespielt an Ort und
   Stelle (nur lokale Titel ohne DRM; Abo- und Cloud-Titel gehen technisch nicht).
 - **Formate:** was iOS selbst abspielt (MP3, AAC/M4A, M4B, ALAC, FLAC, WAV, AIFF). Andere Dateien
@@ -171,6 +175,7 @@ darüber installiert, Bibliothek und Fortschritt bleiben.
 **Anders als auf dem iPhone:**
 
 - Beim ersten Start wählst du einen Ordner auf dem Handy; darin legt die App `Musik/` und `Hörbücher/` an.
+- Kein Umzug: Wählst du später einen anderen Ordner, bleiben die Dateien im alten liegen.
 - Kein CarPlay und kein Android Auto.
 - Nach einem Anruf oder wenn eine andere App spielt, bleibt die Wiedergabe angehalten.
 

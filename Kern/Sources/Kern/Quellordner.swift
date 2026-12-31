@@ -9,7 +9,7 @@ public enum Quellordner {
     }
 
     /// Fest, unabhängig von der Bezeichnung in der App: Die Ordner gehören den Dateien des Menschen.
-    private static func ordnername(für modus: Modus) -> String {
+    static func ordnername(für modus: Modus) -> String {
         switch modus {
         case .musik: "Musik"
         case .hoerbuecher: "Hörbücher"
@@ -24,6 +24,14 @@ public enum Quellordner {
                 withIntermediateDirectories: true
             )
         }
+    }
+
+    /// Wie im Finder, wenn der Name vergeben ist: „Name.mp3“, „Name 2.mp3“, „Name 3.mp3“, …
+    static func dateiname(_ name: String, nummer: Int) -> String {
+        guard nummer > 1 else { return name }
+        let endung = (name as NSString).pathExtension
+        let stamm = "\((name as NSString).deletingPathExtension) \(nummer)"
+        return endung.isEmpty ? stamm : "\(stamm).\(endung)"
     }
 
     /// Wirft `OrdnerNichtErreichbar`, wenn sich `ordner` nicht auflisten lässt. Wer aus dem Ordner liest
