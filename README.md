@@ -84,7 +84,7 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - **Playlist-Cover:** Eine eigene Playlist bekommt über „Cover wählen…“ (Kontextmenü, „…“-Menü) ein Bild
   aus der Fotoauswahl. Es wird quadratisch zugeschnitten, auf höchstens 600 × 600 verkleinert und im
   Speicher der App abgelegt, nicht im Quellordner. „Cover entfernen“ zeigt wieder die Farbfläche; mit der
-  Playlist verschwindet auch ihr Cover. Ob Playlist-Cover mitsynchronisiert werden, entscheidet der Sync.
+  Playlist verschwindet auch ihr Cover. Playlist-Cover bleiben auf dem Gerät, sie gehören nicht zur iCloud-Sicherung.
 - **Korrekturen** (Serie, Umbenennen, Autor, …) liegen in den Bibliotheksdaten der App, die Dateien
   bleiben unverändert. Als Name eines Buchs gilt das Album-Tag der Datei, sonst das Titel-Tag (wenn dort
   nicht der Autor steht), sonst der bereinigte Dateiname. Als Autor gilt der Interpret, sonst der

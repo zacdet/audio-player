@@ -20,5 +20,4 @@ Verworfen: ein zweiter, eigener Speicher nur für iCloud (jede Löschung bräuch
 
 Das Schema in der Produktion von CloudKit lässt sich nur ergänzen. Neue Felder brauchen einen Standardwert, und bestehende werden nie umbenannt.
 
-
 Zwei Dateien mit gleichem Namen und gleicher Länge gelten als ein Buch. Ein Buch, dessen Länge sich ändert (z. B. neu umgewandelt mit anderen Kapiteln), verliert seinen Fortschritt.
