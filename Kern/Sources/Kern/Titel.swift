@@ -68,7 +68,7 @@ public struct Titel: Sendable, Hashable, Identifiable {
 
 /// Woran ein Titel wiedererkannt wird (Spec, „Erkennung“): Künstler, Album, Titelnummer, Titel und
 /// Dauer. Daten hängen an dieser Kennung, nicht am Pfad.
-public struct Titelkennung: Sendable, Hashable {
+public struct Titelkennung: Sendable, Hashable, Codable {
     public let kuenstler: String
     public let album: String
     public let titelnummer: Int?

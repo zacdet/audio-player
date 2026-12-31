@@ -2,7 +2,7 @@ import Foundation
 
 /// Woran ein Buch wiedererkannt wird (ADR 0002): normalisierter Originalname und Gesamtlänge
 /// (±1 Minute). Daten hängen an dieser Kennung, nicht am Pfad.
-public struct Buchkennung: Sendable, Hashable {
+public struct Buchkennung: Sendable, Hashable, Codable {
     /// Originalname, normalisiert: ohne Groß-/Kleinschreibung, Akzente und doppelte Leerzeichen.
     public let name: String
     public let dauer: TimeInterval

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Eine gemerkte Stelle in einem Buch, optional mit Notiz.
-public struct Lesezeichen: Sendable, Hashable, Identifiable {
+public struct Lesezeichen: Sendable, Hashable, Identifiable, Codable {
     public let id: UUID
     /// Stelle im Buch in Sekunden.
     public var position: TimeInterval

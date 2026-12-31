@@ -2,7 +2,7 @@ import Foundation
 
 /// Was du in der App an einem Buch korrigiert hast. Geht den Angaben der Datei (Tags, Ordner,
 /// Dateiname) vor; die Datei selbst bleibt unverändert. Jedes Feld nil heißt: keine Korrektur.
-public struct Buchkorrektur: Sendable, Hashable {
+public struct Buchkorrektur: Sendable, Hashable, Codable {
     /// Der Name in der App statt des Originalnamens.
     public var name: String?
     /// Der Autor in der App statt des Autors aus Tags oder Dateiname.
@@ -25,7 +25,7 @@ public struct Buchkorrektur: Sendable, Hashable {
 
 /// Wohin du ein Buch gestellt hast: in eine Serie oder ausdrücklich in keine, auch wenn Tag oder
 /// Ordner eine nennen.
-public enum Serienzuordnung: Sendable, Hashable {
+public enum Serienzuordnung: Sendable, Hashable, Codable {
     /// Aus jeder Serie genommen.
     case keine
     /// In die Serie mit diesem Namen gestellt.

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Was die App je Buch merkt. Hängt an der Buchkennung, nicht am Pfad (ADR 0002).
-public struct Buchdaten: Sendable, Hashable {
+public struct Buchdaten: Sendable, Hashable, Codable {
     public var kennung: Buchkennung
     public var position: TimeInterval
     /// Wiedergabetempo des Buchs, 1 = normal.
@@ -39,8 +39,9 @@ public struct Buchdaten: Sendable, Hashable {
 @MainActor
 public protocol BuchdatenSpeicher: AnyObject {
     func alleBuchdaten() -> [Buchdaten]
-    /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
-    func speichere(_ daten: Buchdaten, statt alt: Buchkennung?)
+    /// Ersetzt die Einträge mit den Kennungen `alte`; danach meinen sie alle dieses Buch. Ohne passenden
+    /// Eintrag kommt ein neuer hinzu.
+    func speichere(_ daten: Buchdaten, statt alte: [Buchkennung])
     /// Entfernt den Eintrag mit genau dieser Kennung samt Lesezeichen.
     func loescheBuchdaten(_ kennung: Buchkennung)
     /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
@@ -69,6 +70,8 @@ public protocol BuchdatenSpeicher: AnyObject {
     func albumsterne() -> [String: Int]
     /// Merkt die Sterne für das Album; nil vergisst sie.
     func speichere(albumsterne: Int?, fuer albumID: String)
+    /// Meldet, dass sich der Inhalt an der App vorbei geändert hat (aus iCloud).
+    var beiAbgleich: (() -> Void)? { get set }
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
@@ -83,6 +86,10 @@ public final class Bibliotheksdaten {
     @ObservationIgnored private let playlistcover: Playlistcover
     /// Zählt Änderungen, damit Lesende sie beobachten; der Inhalt liegt im Speicher.
     private var stand = 0
+    /// Zählt, wie oft Änderungen aus iCloud ankamen.
+    public private(set) var abgleiche = 0
+    /// Folgt auf jeden Abgleich; die `Abspielsteuerung` zieht dann nach.
+    @ObservationIgnored var beiAbgleich: (() -> Void)?
 
     /// `coverordner`: wo die Cover eigener Playlists liegen, im Speicher der App, nicht in einem
     /// Quellordner. Ohne Angabe ein eigener Ordner im temporären Verzeichnis (Tests, Vorschau).
@@ -92,6 +99,12 @@ public final class Bibliotheksdaten {
             ordner: coverordner
                 ?? FileManager.default.temporaryDirectory.appendingPathComponent("Playlistcover-\(UUID().uuidString)")
         )
+        speicher.beiAbgleich = { [weak self] in
+            guard let self else { return }
+            stand += 1
+            abgleiche += 1
+            beiAbgleich?()
+        }
     }
 
     /// Die gemerkte Position eines Buchs, auch wenn die Datei inzwischen anders heißt oder liegt.
@@ -541,7 +554,7 @@ public final class Bibliotheksdaten {
         neu.kennung = buch.kennung
         aenderung(&neu)
         guard neu != alt else { return }
-        speicher.speichere(neu, statt: alt?.kennung)
+        speicher.speichere(neu, statt: alt.map { [$0.kennung] } ?? [])
         stand += 1
     }
 
@@ -613,6 +626,8 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
 
     public init() {}
 
+    public var beiAbgleich: (() -> Void)?
+
     public func albumarten() -> [String: Albumart] { gemerkteAlbumarten }
     private var gemerkteAlbumsterne: [String: Int] = [:]
     public func albumsterne() -> [String: Int] { gemerkteAlbumsterne }
@@ -630,12 +645,9 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
 
     public func alleBuchdaten() -> [Buchdaten] { eintraege }
 
-    public func speichere(_ daten: Buchdaten, statt alt: Buchkennung?) {
-        if let alt, let index = eintraege.firstIndex(where: { $0.kennung == alt }) {
-            eintraege[index] = daten
-        } else {
-            eintraege.append(daten)
-        }
+    public func speichere(_ daten: Buchdaten, statt alte: [Buchkennung]) {
+        eintraege.removeAll { alte.contains($0.kennung) }
+        eintraege.append(daten)
     }
 
     public func loescheBuchdaten(_ kennung: Buchkennung) {

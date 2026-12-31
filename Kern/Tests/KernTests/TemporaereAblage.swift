@@ -6,9 +6,9 @@ func temporaereAblage() -> URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("KernTests-\(UUID().uuidString).store")
 }
 
-/// Löscht die Ablage samt den Begleitdateien von SQLite.
+/// Löscht die Ablage samt den Begleitdateien von SQLite und der lokalen Kopie.
 func wegraeumen(_ ablage: URL) {
-    for endung in ["", "-shm", "-wal"] {
+    for endung in ["", "-shm", "-wal", ".kopie"] {
         try? FileManager.default.removeItem(atPath: ablage.path + endung)
     }
 }
