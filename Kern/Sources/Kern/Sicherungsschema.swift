@@ -7,8 +7,7 @@ import SwiftData
 /// diesen Schritt kennt CloudKit nur Felder, die schon einmal einen Wert hatten, und die Produktion
 /// legt nie selbst etwas an.
 public enum Sicherungsschema {
-    /// `nurPruefen`: das Modell gegen die Regeln von CloudKit prüfen, ohne etwas zu senden.
-    public static func anlegen(container kennung: String, nurPruefen: Bool = false) throws {
+    public static func anlegen(container kennung: String) throws {
         guard let modell = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataSpeicher.modelle) else {
             throw CocoaError(.persistentStoreIncompatibleSchema)
         }
@@ -24,7 +23,7 @@ public enum Sicherungsschema {
         var fehler: (any Error)?
         container.loadPersistentStores { fehler = $1 }
         if let fehler { throw fehler }
-        try container.initializeCloudKitSchema(options: nurPruefen ? [.dryRun, .printSchema] : [])
+        try container.initializeCloudKitSchema()
         for speicher in container.persistentStoreCoordinator.persistentStores {
             try container.persistentStoreCoordinator.remove(speicher)
         }

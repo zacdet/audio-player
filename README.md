@@ -32,8 +32,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   erscheinen als „nicht abspielbar“. Android spielt zusätzlich OGG und Opus, aber kein AIFF; ALAC nur, wenn
   das Handy es kann.
 - **Plattform:** zuerst iPhone, SwiftUI. Der Kern bleibt plattformneutral, damit eine Mac-App folgen kann.
-- **Sync (später):** über iCloud werden nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und
-  Einstellungen abgeglichen, wenige Kilobyte. Die Audiodateien bleiben lokal auf jedem Gerät. Ein Buch
+- **iCloud-Sicherung:** Nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und Einstellungen
+  liegen zusätzlich in der privaten iCloud-Datenbank, wenige Kilobyte (siehe unten). Die Audiodateien bleiben lokal auf jedem Gerät. Ein Buch
   gilt auf zwei Geräten als dasselbe, wenn der Originalname (normalisiert) gleich ist und die
   Gesamtlänge höchstens 1 Minute abweicht.
 - **Verteilung:** bezahlter Apple-Developer-Account, Installation über Xcode bzw. TestFlight für dich und
