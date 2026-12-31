@@ -4,15 +4,16 @@ import UniformTypeIdentifiers
 
 /// Die Einstellungen nach Mockup: „Darstellung“ mit Erscheinungsbild (System / Hell / Dunkel) und
 /// Akzentfarbe (sechs Vorschläge oder „+“ mit dem Farbwähler des Systems), eine kleine Vorschau,
-/// „Musik“ mit „Überblenden“ (0–12 s, #49) und „Bibliothek“ mit „Playlist aus .m3u importieren“ und
-/// „Bibliothek neu einlesen“. Die Darstellung gilt sofort in der ganzen App (`DarstellungAnwenden`);
-/// sie und das Überblenden liegen in den Bibliotheksdaten.
+/// „Musik“ mit „Überblenden“ (0–12 s, #49), „Speicherort“ (#114) und „Bibliothek“ mit „Playlist aus
+/// .m3u importieren“ und „Bibliothek neu einlesen“. Die Darstellung gilt sofort in der ganzen App
+/// (`DarstellungAnwenden`); sie und das Überblenden liegen in den Bibliotheksdaten.
 ///
 /// Der m3u-Import liest die gewählte Datei einmalig, sucht ihre Titel in `Musik/` und legt eine normale
 /// Playlist an; Audiodateien werden nicht kopiert. Danach steht das Ergebnis darunter, mit den
 /// Einträgen, die nicht gefunden wurden.
 struct Einstellungen: View {
     let steuerung: Abspielsteuerung
+    let speicherort: Speicherort
     /// Liest beide Quellordner neu ein und sagt, was gefunden wurde.
     let neuEinlesen: () async -> String
     @Environment(\.dismiss) private var schliessen
@@ -55,6 +56,7 @@ struct Einstellungen: View {
                 } footer: {
                     Text("Nicht zwischen direkt aufeinanderfolgenden Titeln eines Albums und nie bei Hörbüchern.")
                 }
+                Speicherortabschnitt(speicherort: speicherort)
                 Section("Bibliothek") {
                     Button {
                         dateiwahlOffen = true
@@ -278,8 +280,7 @@ struct Einstellungen: View {
         let musik: Musikbibliothek
         do {
             musik = try await Bibliothek.musik(
-                in: Quellordner.url(für: .musik, in: .documentsDirectory),
-                stand: Einlesestand(für: .musik, in: .applicationSupportDirectory)
+                in: speicherort.quellordner(für: .musik), stand: speicherort.einlesestand(für: .musik)
             ).inhalt
         } catch {
             fehler = "Die Musikbibliothek konnte nicht gelesen werden: \(error.localizedDescription)"

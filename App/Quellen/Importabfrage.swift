@@ -71,19 +71,18 @@ struct Importabfrage: View {
 }
 
 extension Importauftrag {
-    /// Kopiert die Dateien abseits der Oberfläche in den Quellordner von `modus` und gibt die Namen
-    /// der Dateien zurück, die nicht übernommen werden konnten. Der Zugriff auf Dateien außerhalb der
-    /// App (Dateiauswahl, „Öffnen in“) gilt nur während des Kopierens.
-    func ausfuehren(nach modus: Modus) async -> [String] {
+    /// Kopiert die Dateien abseits der Oberfläche in den Quellordner von `modus` unter `basis` (dem
+    /// Speicherort) und gibt die Namen der Dateien zurück, die nicht übernommen werden konnten. Der
+    /// Zugriff auf Dateien außerhalb der App (Dateiauswahl, „Öffnen in“) gilt nur während des Kopierens.
+    func ausfuehren(nach modus: Modus, in basis: URL, dokumente: URL) async -> [String] {
         let dateien = dateien
-        let dokumente = URL.documentsDirectory
         return await Task.detached(priority: .userInitiated) {
             var fehlgeschlagen: [String] = []
             for datei in dateien {
                 let freigegeben = datei.startAccessingSecurityScopedResource()
                 defer { if freigegeben { datei.stopAccessingSecurityScopedResource() } }
                 do {
-                    try Import.uebernehmen(datei, nach: modus, in: dokumente)
+                    try Import.uebernehmen(datei, nach: modus, in: basis, dokumente: dokumente)
                 } catch {
                     print("Import von \(datei.lastPathComponent) gescheitert: \(error)")
                     fehlgeschlagen.append(datei.lastPathComponent)

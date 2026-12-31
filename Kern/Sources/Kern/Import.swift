@@ -11,17 +11,18 @@ public enum Import {
         return alleM4b ? .hoerbuecher : .musik
     }
 
-    /// Kopiert `datei` in den Quellordner von `modus` unterhalb von `basis` (in der App: der
-    /// Dokumente-Ordner) und gibt den Ort der Kopie zurück. Gibt es dort schon eine Datei dieses
+    /// Kopiert `datei` in den Quellordner von `modus` unterhalb von `basis` (dem
+    /// Speicherort) und gibt den Ort der Kopie zurück. `dokumente` ist der Dokumente-Ordner der App; darin
+    /// liegt der Eingang, auch wenn der Speicherort ein eigener Ordner ist. Gibt es dort schon eine Datei dieses
     /// Namens, bleibt sie unverändert, und die Kopie heißt wie im Finder „Name 2.mp3“, „Name 3.mp3“, …
     @discardableResult
-    public static func uebernehmen(_ datei: URL, nach modus: Modus, in basis: URL) throws -> URL {
+    public static func uebernehmen(_ datei: URL, nach modus: Modus, in basis: URL, dokumente: URL) throws -> URL {
         let ordner = Quellordner.url(für: modus, in: basis)
         // Aus dem eigenen Quellordner geöffnet (Dateien-App, „Öffnen in“): Die Datei ist schon da.
-        if liegt(datei, unter: ordner) { return datei }
+        if datei.liegt(unter: ordner) { return datei }
         // Im Eingang legt iOS Dateien ab, die eine andere App übergibt; er ist in der Dateien-App
         // sichtbar. Von dort wird verschoben statt kopiert, damit nichts doppelt liegen bleibt.
-        let ausEingang = liegt(datei, unter: eingang(in: basis))
+        let ausEingang = datei.liegt(unter: eingang(in: dokumente))
         let stamm = datei.deletingPathExtension().lastPathComponent
         let endung = datei.pathExtension
         var nummer = 1
@@ -45,22 +46,28 @@ public enum Import {
 
     /// Für einen abgebrochenen Import: Was im Eingang lag, wird gelöscht, damit dort nichts liegen
     /// bleibt. Dateien von anderswo (Dateiauswahl, „Öffnen in“) bleiben unberührt.
-    public static func verwerfen(_ dateien: [URL], in basis: URL) {
-        for datei in dateien where liegt(datei, unter: eingang(in: basis)) {
+    public static func verwerfen(_ dateien: [URL], dokumente: URL) {
+        for datei in dateien where datei.liegt(unter: eingang(in: dokumente)) {
             try? FileManager.default.removeItem(at: datei)
         }
     }
 
     /// Hier legt iOS Dateien ab, die eine andere App übergibt.
-    private static func eingang(in basis: URL) -> URL {
-        basis.appendingPathComponent("Inbox", isDirectory: true)
+    private static func eingang(in dokumente: URL) -> URL {
+        dokumente.appendingPathComponent("Inbox", isDirectory: true)
+    }
+}
+
+extension URL {
+    /// Ob diese Datei irgendwo unterhalb von `ordner` liegt. Beide Seiten ohne Symlinks verglichen, weil
+    /// iOS denselben Ort mal als `/var/…`, mal als `/private/var/…` liefert.
+    func liegt(unter ordner: URL) -> Bool {
+        let teile = ortsteile, ordnerTeile = ordner.ortsteile
+        return teile.count > ordnerTeile.count && teile.starts(with: ordnerTeile)
     }
 
-    /// Ob `datei` irgendwo unterhalb von `ordner` liegt. Beide Seiten ohne Symlinks verglichen, weil
-    /// iOS denselben Ort mal als `/var/…`, mal als `/private/var/…` liefert.
-    private static func liegt(_ datei: URL, unter ordner: URL) -> Bool {
-        let dateiTeile = datei.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-        let ordnerTeile = ordner.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-        return dateiTeile.count > ordnerTeile.count && Array(dateiTeile.prefix(ordnerTeile.count)) == ordnerTeile
-    }
+    /// Ob beide denselben Ort meinen, verglichen wie in `liegt(unter:)`.
+    func istGleicherOrt(wie anderer: URL) -> Bool { ortsteile == anderer.ortsteile }
+
+    private var ortsteile: [String] { standardizedFileURL.resolvingSymlinksInPath().pathComponents }
 }

@@ -61,6 +61,22 @@ struct LoeschenTests {
         #expect(daten.status(für: wieder) == .neu)
     }
 
+    @Test("Ist der Quellordner nicht erreichbar, scheitert das Löschen und vergisst nichts")
+    func quellordnerNichtErreichbar() throws {
+        let effi = try buch("Reihe/Effi Briest.m4b", name: "Effi Briest")
+        let lied = try titel("Album/Lied.mp3", name: "Lied")
+        daten.merke(position: 120, zuletztGehoert: .now, für: effi)
+        daten.setzeBewertung(.gefaelltMir, für: lied)
+        let steuerung = Abspielsteuerung(engine: engine, daten: daten)
+        aufraeumen()
+
+        #expect(throws: (any Error).self) { try steuerung.loesche(effi, aus: [effi]) }
+        #expect(throws: (any Error).self) { try steuerung.loesche([lied], aus: [lied]) }
+
+        #expect(daten.position(für: effi) == 120)
+        #expect(daten.bewertung(für: lied) == .gefaelltMir)
+    }
+
     @Test("Läuft das gelöschte Buch, hält die Wiedergabe vorher an und der Mini-Player ist leer")
     func laufendesBuch() throws {
         defer { aufraeumen() }

@@ -18,10 +18,19 @@ public struct Einlesestand: Sendable, Hashable {
 
     /// Der Stand eines Modus unterhalb von `basis` (in der App: Application Support). Dort und nicht
     /// in `Caches`, weil iOS `Caches` bei knappem Speicher leert und dann wieder alles gelesen würde.
-    public init(für modus: Modus, in basis: URL) {
-        self.init(datei: basis
-            .appendingPathComponent("Einlesestand", isDirectory: true)
-            .appendingPathComponent("\(modus.rawValue).plist"))
+    /// `ordner`: Kennung eines eigenen Ordners; ohne sie der Stand des Standardordners.
+    public init(für modus: Modus, in basis: URL, ordner: String? = nil) {
+        self.init(datei: Self.ablage(in: basis, ordner: ordner).appendingPathComponent("\(modus.rawValue).plist"))
+    }
+
+    /// Entfernt die Stände beider Modi für einen eigenen Ordner.
+    static func entferne(ordner: String, in basis: URL) {
+        try? FileManager.default.removeItem(at: ablage(in: basis, ordner: ordner))
+    }
+
+    private static func ablage(in basis: URL, ordner: String?) -> URL {
+        let alle = basis.appendingPathComponent("Einlesestand", isDirectory: true)
+        return ordner.map { alle.appendingPathComponent($0, isDirectory: true) } ?? alle
     }
 
     /// Hochzählen, sobald `Bibliothek` aus derselben Datei etwas anderes liest (neuer Tag, andere
@@ -110,12 +119,14 @@ extension Bibliothek {
     /// Das Ergebnis steht in der Reihenfolge der relativen Pfade.
     ///
     /// Wird die Aufgabe abgebrochen, merkt sich der Stand, was bis dahin fertig gelesen war, und der
-    /// Aufruf wirft `CancellationError`; das nächste Einlesen macht dort weiter.
+    /// Aufruf wirft `CancellationError`; das nächste Einlesen macht dort weiter. Ist der Quellordner nicht
+    /// erreichbar, wirft er `OrdnerNichtErreichbar`, und der Stand bleibt unverändert.
     static func abgleichen<Angaben: Codable & Hashable & Sendable>(
         wurzel: URL, stand: Einlesestand?, allesNeu: Bool,
         lesen: @escaping @Sendable (Fund) async -> Gelesen<Angaben>,
         auffrischen: (Fund, Angaben) -> Angaben = { $1 }
     ) async throws -> Abgleich<[(fund: Fund, angaben: Angaben)]> {
+        try Quellordner.pruefen(wurzel)
         let funde = funde(in: wurzel)
         let gemerkt: [String: GemerkteDatei<Angaben>]? = stand?.laden()
         let nutzbar = allesNeu ? [:] : gemerkt ?? [:]
@@ -150,6 +161,9 @@ extension Bibliothek {
                 }
             }
         }
+
+        // Ging der Ordner während des Lesens verloren, wären die Lücken keine gelöschten Dateien.
+        try Quellordner.pruefen(wurzel)
 
         var ergebnis: [(fund: Fund, angaben: Angaben)] = []
         var neuerStand: [String: GemerkteDatei<Angaben>] = [:]
