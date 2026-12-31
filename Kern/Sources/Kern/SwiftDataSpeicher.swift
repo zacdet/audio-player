@@ -11,7 +11,7 @@ import SwiftData
 /// keine, nur auf Wunsch des Menschen, dann alle.
 @MainActor
 public final class SwiftDataSpeicher: BuchdatenSpeicher {
-    static let modelle: [any PersistentModel.Type] = [
+    nonisolated static let modelle: [any PersistentModel.Type] = [
         GespeicherteBuchdaten.self, GespeichertesLesezeichen.self, GespeicherteEinstellungen.self,
         GespeicherteTiteldaten.self, GespeichertePlaylist.self, GespeicherterPlaylisteintrag.self,
         GespeicherteAlbumart.self, GespeicherteAlbumsterne.self,

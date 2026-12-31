@@ -10,6 +10,18 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
+    # iCloud-Sicherung (#116): ein Schalter für Berechtigungen und Container, an nur im Release-Build.
+    # Aus im Debug-Build, denn `scripts/aufspielen/` baut ihn täglich von `main` und ließe Xcode sonst
+    # den Container ungefragt im Apple-Konto anlegen; Tests und Simulator brauchen ihn auch nicht.
+    ICLOUD_CONTAINER_YES: iCloud.io.github.zacdet.audioplayer
+    ICLOUD_CONTAINER_NO: ""
+    ICLOUD_RECHTE_YES: App/Lauscher.entitlements
+    ICLOUD_RECHTE_NO: ""
+  configs:
+    Debug:
+      ICLOUD_SICHERUNG: "NO"
+    Release:
+      ICLOUD_SICHERUNG: "YES"
 packages:
   Kern:
     path: Kern
@@ -25,6 +37,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.zacdet.audioplayer
+        CODE_SIGN_ENTITLEMENTS: $(ICLOUD_RECHTE_$(ICLOUD_SICHERUNG))
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -38,7 +51,10 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIBackgroundModes: [audio]
+        # `remote-notification`: iCloud meldet Änderungen anderer Geräte still im Hintergrund (#116).
+        UIBackgroundModes: [audio, remote-notification]
+        # Leer in Builds ohne iCloud-Berechtigung; dann bleibt alles auf dem Gerät.
+        LauscherIcloudContainer: $(ICLOUD_CONTAINER_$(ICLOUD_SICHERUNG))
         # Keine eigene Verschlüsselung: erspart die Rückfrage bei jedem TestFlight-Build (#98).
         ITSAppUsesNonExemptEncryption: false
         # Dokumente-Ordner (mit Musik/ und Hörbücher/) in der Dateien-App und im Finder zeigen.

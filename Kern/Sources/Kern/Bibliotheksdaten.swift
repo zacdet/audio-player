@@ -567,7 +567,41 @@ public final class Bibliotheksdaten {
         guard !bleibende.contains(where: { $0.kennung.passt(zu: buch.kennung) }),
               let alt = eintrag(für: buch) else { return }
         speicher.loescheBuchdaten(alt.kennung)
+        // Aus iCloud kann dazu noch der Eintrag unter der früheren Kennung gekommen sein.
+        if let frueher = Self.fruehererEintrag(von: buch, neben: bleibende, in: speicher.alleBuchdaten()) { speicher.loescheBuchdaten(frueher.kennung) }
         stand += 1
+    }
+
+    // MARK: - Frühere Kennung
+
+    /// Macht aus zwei Einträgen eines Buchs einen: Unter der heutigen Kennung wurde schon gehört, und aus
+    /// iCloud kam der Stand unter der Kennung von vor #56 dazu. `buecher`: alle Bücher der Bibliothek;
+    /// könnte der frühere Eintrag auch einem anderen davon gehören, bleibt er stehen. Rückgabe: ob sich
+    /// etwas geändert hat.
+    func vereinigeFruehere(aus buecher: [Buch]) -> Bool {
+        var alle = speicher.alleBuchdaten()
+        var geaendert = false
+        for buch in buecher where buch.fruehereKennung != nil {
+            guard let heute = Self.eintrag(für: buch.kennung, in: alle),
+                  let frueher = Self.fruehererEintrag(von: buch, neben: buecher, in: alle) else { continue }
+            var neu = Buchdaten.zusammengefuehrt([heute, frueher].map { Fassung($0, geaendert: nil) })
+            neu.kennung = heute.kennung
+            speicher.speichere(neu, statt: [heute.kennung, frueher.kennung])
+            alle = speicher.alleBuchdaten()
+            geaendert = true
+        }
+        if geaendert { stand += 1 }
+        return geaendert
+    }
+
+    /// Der Eintrag unter der früheren Kennung, wenn er nur zu diesem Buch gehören kann.
+    private static func fruehererEintrag(von buch: Buch, neben andere: [Buch], in eintraege: [Buchdaten]) -> Buchdaten? {
+        guard let kennung = buch.fruehereKennung, !kennung.passt(zu: buch.kennung),
+              !andere.contains(where: { anderes in
+                  !anderes.kennung.passt(zu: buch.kennung)
+                      && (anderes.kennung.passt(zu: kennung) || anderes.fruehereKennung?.passt(zu: kennung) == true)
+              }) else { return nil }
+        return eintrag(für: kennung, in: eintraege)
     }
 
     /// Vergisst, was die App zu den Titeln merkt: Bewertung und Einträge in Playlists (die Playlists

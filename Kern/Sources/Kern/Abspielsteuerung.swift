@@ -81,6 +81,7 @@ public final class Abspielsteuerung {
         engine.beiEnde = { [weak self] in self?.zuEnde() }
         engine.beiAnhalten = { [weak self] in self?.angehalten() }
         engine.beiWechsel = { [weak self] in self?.gewechselt() }
+        daten.beiAbgleich = { [weak self] in self?.uebernehmeGemerktes() }
     }
 
     /// Das geladene Buch bzw. der geladene Titel.
@@ -644,6 +645,31 @@ public final class Abspielsteuerung {
         if let titel { titelLaden(titel) }
     }
 
+    // MARK: - Abgleich mit iCloud
+
+    /// Zieht nach, wenn sich die Bibliotheksdaten an der Steuerung vorbei geändert haben. Was läuft,
+    /// läuft unverändert weiter und merkt sich gleich wieder seine Stelle. Ein pausiertes Buch steht
+    /// danach dort, wo es zuletzt gehört wurde; sonst überschriebe seine alte Stelle die neue.
+    private func uebernehmeGemerktes() {
+        if let geparkt = geparktesBuch { geparktesBuch = daten.korrigiert(geparkt) }
+        if titel != nil { vormerkungAktualisieren() }
+        guard let buch else { return }
+        self.buch = daten.korrigiert(buch)
+        guard !spielt, let stelle = daten.position(für: buch) else { return }
+        tempo = daten.tempo(für: buch) ?? 1
+        engine.setzeTempo(tempo)
+        gemerkt = stelle
+        guard stelle != position else { return }
+        position = stelle
+        engine.spulen(zu: stelle)
+    }
+
+    /// Vereinigt Einträge unter heutiger und früherer Kennung (`Bibliotheksdaten.vereinigeFruehere`).
+    /// Aufrufen, sobald die Bücher eingelesen sind und nach jedem Abgleich.
+    public func vereinigeFruehere(aus buecher: [Buch]) {
+        if daten.vereinigeFruehere(aus: buecher) { uebernehmeGemerktes() }
+    }
+
     // MARK: - Speicherort
 
     /// Hält an, merkt die Stelle des Buchs und gibt alle Dateien frei; auch „Als Nächstes“ und der
@@ -765,7 +791,9 @@ public final class Abspielsteuerung {
 
     /// Speichert die Position; `gehoert`: Das Buch lief bis eben, der Zeitpunkt wird mit gemerkt.
     private func merken(gehoert: Bool) {
-        guard let buch else { return }
+        // Weder gehört noch bewegt: nichts zu merken. Ein nur geöffnetes Buch überschriebe sonst mit
+        // seinem Anfang eine Stelle, die inzwischen aus iCloud kam.
+        guard let buch, gehoert || position != gemerkt else { return }
         daten.merke(position: position, zuletztGehoert: gehoert ? uhr.jetzt : nil, für: buch)
         gemerkt = position
     }
