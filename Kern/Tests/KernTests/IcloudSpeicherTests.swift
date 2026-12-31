@@ -454,6 +454,78 @@ struct IcloudSpeicherTests {
         #expect(daten.playlists.count == 1)
     }
 
+    @Test("Leert iOS zuerst die Einstellungen und erst danach den Rest, kommt trotzdem alles zurück")
+    func leerenBeginntMitEinstellungen() async throws {
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
+        let (speicher, daten) = try bestand(ablage)
+
+        try ausIcloud(ablage) { kontext in
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherteEinstellungen>()) { kontext.delete(zeile) }
+        }
+        try await warte { daten.abgleiche == 1 }
+        try ausIcloud(ablage) { kontext in
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherteBuchdaten>()) { kontext.delete(zeile) }
+            for zeile in try kontext.fetch(FetchDescriptor<GespeichertePlaylist>()) { kontext.delete(zeile) }
+        }
+        try await warte { daten.abgleiche == 2 }
+        speicher.sichereKopie()
+
+        let danach = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
+        for stand in [daten, danach] {
+            #expect(stand.position(für: buch) == 1234)
+            #expect(stand.lesezeichen(für: buch).count == 2)
+            #expect(stand.playlists.first?.eintraege.count == 2)
+        }
+    }
+
+    @Test("Endet die App mitten im Leeren, wird beim nächsten Start ergänzt")
+    func leerenUeberNeustart() throws {
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
+        do { _ = try bestand(ablage) }
+        try ausIcloud(ablage) { kontext in
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherteEinstellungen>()) { kontext.delete(zeile) }
+        }
+        do { _ = try SwiftDataSpeicher(ablage: ablage) }
+        try ausIcloud(ablage) { kontext in
+            for zeile in try kontext.fetch(FetchDescriptor<GespeichertesLesezeichen>()) { kontext.delete(zeile) }
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherterPlaylisteintrag>()) { kontext.delete(zeile) }
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherteAlbumsterne>()) { kontext.delete(zeile) }
+        }
+
+        let danach = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
+        #expect(danach.lesezeichen(für: buch).count == 2)
+        #expect(danach.playlists.count == 1)
+        #expect(danach.playlists.first?.eintraege.count == 2)
+        #expect(try anzahl(GespeicherteAlbumsterne.self, in: ablage) == 1)
+    }
+
+    @Test("Was der Mensch gleich nach dem Zurückholen löscht oder hört, bleibt so, auch wenn iOS weiter leert")
+    func aenderungWaehrendDesLeerens() async throws {
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
+        let (_, daten) = try bestand(ablage)
+        try ausIcloud(ablage) { kontext in
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherteEinstellungen>()) { kontext.delete(zeile) }
+        }
+        try await warte { daten.abgleiche == 1 }
+
+        daten.loesche(daten.playlists[0])
+        daten.merke(position: 1300, zuletztGehoert: tag(30000), für: buch)
+        try ausIcloud(ablage) { kontext in
+            for zeile in try kontext.fetch(FetchDescriptor<GespeicherteBuchdaten>()) { kontext.delete(zeile) }
+        }
+        try await warte { daten.abgleiche == 2 }
+
+        let danach = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
+        for stand in [daten, danach] {
+            #expect(stand.position(für: buch) == 1300)
+            #expect(stand.lesezeichen(für: buch).count == 2)
+            #expect(stand.playlists.isEmpty)
+        }
+    }
+
     @Test("Lässt sich die Kopie nicht schreiben, etwa bei vollem iPhone, bleibt iCloud aus")
     func ohneKopieKeinIcloud() throws {
         let ablage = temporaereAblage()

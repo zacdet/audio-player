@@ -37,6 +37,10 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     /// Wann zuletzt etwas aus iCloud kam; solange dort noch gearbeitet wird, bleibt die lokale Kopie stehen.
     private var letzterAbgleich: ContinuousClock.Instant?
     private static let ruhe = Duration.seconds(10)
+    /// Gesetzt, solange nach dem Zurückholen noch etwas verschwinden kann: der vollständige Stand.
+    private var offeneKopie: Bibliothekskopie?
+    /// Ob `beiAbgleich` noch aussteht.
+    private var ungemeldet = false
 
     /// Titeldaten liest jede Titelzeile; daher einmal geholt und erst nach dem Speichern neu.
     private var titelzwischenspeicher: [Titeldaten]?
@@ -64,7 +68,9 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         // Vor allem anderen: Was iCloud ab hier ändert, auch während des Starts, fällt bei der Prüfung auf.
         gesehen = letzteTransaktion()
         beobachten()
-        eigeneZeileSicherstellen()
+        // Endete die App mitten im Zurückholen, geht es hier weiter.
+        if let kopie, kopie.offen == true { wiederherstellen(aus: kopie) }
+        nachziehen()
         sichereKopie()
         // Ließ sich die Kopie nicht schreiben, etwa bei vollem iPhone, bleibt es bis zum nächsten Start lokal.
         if let icloud, !gleichMitIcloud, Bibliothekskopie.gelesen(von: Self.kopiedatei(zu: ort)) != nil {
@@ -110,7 +116,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(_ daten: Buchdaten, statt alte: [Buchkennung]) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         let gruppen = buchgruppen().filter { alte.contains($0.daten.kennung) }
         var zeilen = gruppen.flatMap(\.zeilen)
         // Die Stelle ändert sich beim Hören alle paar Sekunden und trägt ihre Zeit in `zuletztGehoert`.
@@ -126,7 +132,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
 
     /// Ändert nur die Kennung: Danach sind es Doppelte desselben Buchs, und jede Angabe behält ihre Zeit.
     public func schlage(_ frueher: Buchkennung, zu heute: Buchkennung) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         for zeile in buchgruppen().filter({ $0.daten.kennung == frueher }).flatMap(\.zeilen) {
             zeile.setze(\.name, heute.name)
             zeile.setze(\.dauer, heute.dauer)
@@ -135,7 +141,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func loescheBuchdaten(_ kennung: Buchkennung) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         // Die Lesezeichen gehen über die Kaskade der Beziehung mit.
         for gruppe in buchgruppen() where gruppe.daten.kennung == kennung {
             gruppe.zeilen.forEach(kontext.delete)
@@ -209,7 +215,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     /// Schreibt die eine Einstellung in die Zeile dieser Installation. Sie ist damit die jüngste, auch
     /// wenn die Uhr eines anderen Geräts vorgeht.
     private func waehle<Wert>(_ einstellung: WritableKeyPath<Einstellungswerte, Fassung<Wert>?>, _ wert: Wert) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         let bisher = einstellungen()[keyPath: einstellung]?.geaendert ?? .distantPast
         guard let zeile = eigeneZeile() else { return }
         zeile.werte[keyPath: einstellung] = Fassung(wert, geaendert: max(uhr.jetzt, bisher.addingTimeInterval(0.001)))
@@ -230,7 +236,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(_ daten: Titeldaten, statt alt: Titelkennung?) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         var zeilen = titelgruppen().first { $0.daten.kennung == alt }?.zeilen ?? []
         if zeilen.isEmpty { zeilen = [neueZeile(GespeicherteTiteldaten())] }
         for zeile in zeilen {
@@ -242,7 +248,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func loescheTiteldaten(_ kennung: Titelkennung) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         for gruppe in titelgruppen() where gruppe.daten.kennung == kennung {
             gruppe.zeilen.forEach(kontext.delete)
         }
@@ -264,7 +270,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(_ playlist: Playlist) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         var zeilen = alle(GespeichertePlaylist.self).filter { $0.kennung == playlist.id.uuidString }
         if zeilen.isEmpty { zeilen = [neueZeile(GespeichertePlaylist())] }
         for zeile in zeilen {
@@ -299,7 +305,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func loeschePlaylist(_ id: UUID) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         for zeile in alle(GespeichertePlaylist.self) where zeile.kennung == id.uuidString {
             kontext.delete(zeile)
         }
@@ -328,7 +334,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(albumart: Albumart?, fuer albumID: String) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         var zeilen = alle(GespeicherteAlbumart.self).filter { $0.albumID == albumID }
         if let albumart {
             if zeilen.isEmpty { zeilen = [neueZeile(GespeicherteAlbumart())] }
@@ -352,7 +358,7 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     }
 
     public func speichere(albumsterne: Int?, fuer albumID: String) {
-        eigeneZeileSicherstellen()
+        nachziehen()
         var zeilen = alle(GespeicherteAlbumsterne.self).filter { $0.albumID == albumID }
         if let albumsterne {
             if zeilen.isEmpty { zeilen = [neueZeile(GespeicherteAlbumsterne())] }
@@ -401,32 +407,64 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         }
     }
 
-    /// Übernimmt, was an der App vorbei in den Speicher kam. Ein neuer Kontext, denn der alte hält
-    /// gelesene Einträge fest.
     private func pruefen() {
-        guard fremdeAenderungen() else { return }
-        letzterAbgleich = .now
-        kontext = Self.kontext(container)
-        titelzwischenspeicher = nil
-        albumartzwischenspeicher = nil
-        albumsternezwischenspeicher = nil
-        eigeneZeileSicherstellen()
-        kopiePlanen()
+        nachziehen()
+        guard ungemeldet else { return }
+        ungemeldet = false
         beiAbgleich?()
     }
 
-    private func fremdeAenderungen() -> Bool {
+    /// Übernimmt, was an der App vorbei in den Speicher kam, und ergänzt, was iOS daraus gelöscht hat.
+    /// Vor jedem Schreiben aufrufen: Sonst entstünde die Zeile dieser Installation neu, bevor das Leeren
+    /// auffällt, und die Kopie würde mit dem leeren Stand überschrieben.
+    ///
+    /// Meldet sich jemand von iCloud ab oder schaltet iCloud für Lauscher aus, löscht iOS mit Absicht
+    /// alles aus dem abgeglichenen Speicher, auch was nie hochgeladen war. Die Zeile dieser Installation
+    /// löscht sonst niemand; fehlt sie, war es iOS, und die Daten kommen aus der lokalen Kopie zurück.
+    /// Meldet man sich wieder an, führt das Lesen beide zusammen.
+    private func nachziehen() {
+        let (fremd, bis) = neuesInHistorie()
+        gesehen = bis
+        if fremd {
+            letzterAbgleich = .now
+            ungemeldet = true
+            // Ein neuer Kontext, denn der alte hält gelesene Einträge fest.
+            kontext = Self.kontext(container)
+            verwerfeZwischenspeicher()
+            pruefungPlanen()
+            kopiePlanen()
+        }
+        if eigeneZeile() == nil {
+            if let kopie = offeneKopie ?? Bibliothekskopie.gelesen(von: Self.kopiedatei(zu: ort)) {
+                wiederherstellen(aus: kopie)
+            } else {
+                // Die Einstellungen aus 1.0 gehören dieser Installation.
+                let ausVersion1 = alle(GespeicherteEinstellungen.self).first { $0.geraet == nil }
+                (ausVersion1 ?? neueZeile(GespeicherteEinstellungen())).geraet = geraet
+                sichern("Einstellungen")
+            }
+        } else if fremd, let offeneKopie {
+            wiederherstellen(aus: offeneKopie)
+        }
+    }
+
+    /// Ob seit der letzten Prüfung jemand anderes geschrieben hat, und bis wohin die Historie reicht.
+    private func neuesInHistorie() -> (fremd: Bool, bis: DefaultHistoryToken?) {
         do {
             let neue = try gesehen.map { bekannt in
                 try kontext.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(predicate: #Predicate { $0.token > bekannt }))
             } ?? kontext.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>())
-            gesehen = neue.map(\.token).max() ?? gesehen
-            return neue.contains { $0.author != Self.verfasser && !$0.changes.isEmpty }
+            return (neue.contains { $0.author != Self.verfasser && !$0.changes.isEmpty }, neue.map(\.token).max() ?? gesehen)
         } catch {
             // Lieber einmal zu oft auffrischen als eine Änderung verpassen.
-            gesehen = letzteTransaktion()
-            return true
+            return (true, letzteTransaktion())
         }
+    }
+
+    private func verwerfeZwischenspeicher() {
+        titelzwischenspeicher = nil
+        albumartzwischenspeicher = nil
+        albumsternezwischenspeicher = nil
     }
 
     private func letzteTransaktion() -> DefaultHistoryToken? {
@@ -441,41 +479,40 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         ort.appendingPathExtension("kopie")
     }
 
-    /// Meldet sich jemand von iCloud ab oder schaltet iCloud für Lauscher aus, löscht iOS mit Absicht
-    /// alles aus dem abgeglichenen Speicher, auch was nie hochgeladen war. Die Zeile dieser Installation
-    /// löscht sonst niemand; fehlt sie, war es iOS, und die Daten kommen aus der lokalen Kopie zurück.
-    /// Meldet man sich wieder an, führt das Lesen beide zusammen.
-    ///
-    /// Vor jedem Schreiben aufrufen: Sonst entstünde die Zeile neu, bevor das Leeren auffällt, und die
-    /// Kopie würde mit dem leeren Stand überschrieben.
-    private func eigeneZeileSicherstellen() {
-        guard eigeneZeile() == nil else { return }
-        if let kopie = Bibliothekskopie.gelesen(von: Self.kopiedatei(zu: ort)) {
-            zurueckholen(kopie)
-            titelzwischenspeicher = nil
-            albumartzwischenspeicher = nil
-            albumsternezwischenspeicher = nil
-        } else {
-            // Die Einstellungen aus 1.0 gehören dieser Installation.
-            let ausVersion1 = alle(GespeicherteEinstellungen.self).first { $0.geraet == nil }
-            (ausVersion1 ?? neueZeile(GespeicherteEinstellungen())).geraet = geraet
-        }
-        sichern("Einstellungen")
-    }
+    /// Ergänzt, was gegenüber `kopie` fehlt. iOS löscht womöglich in mehreren Schritten und in beliebiger
+    /// Reihenfolge; bis Ruhe ist, bleibt die Kopie deshalb offen, und jeder weitere Schritt führt wieder
+    /// hierher. Ergänzt wird als weiterer Eintrag, das Lesen führt zusammen.
+    private func wiederherstellen(aus kopie: Bibliothekskopie) {
+        letzterAbgleich = .now
+        ungemeldet = true
+        pruefungPlanen()
+        var kopie = kopie
+        kopie.offen = true
+        offeneKopie = kopie
 
-    private func zurueckholen(_ kopie: Bibliothekskopie) {
+        let buecher = buchgruppen()
         for fassung in kopie.buecher {
+            let da = buecher.first { $0.daten.kennung.passt(zu: fassung.inhalt.kennung) }
+            let fassungen = da?.zeilen.map { Fassung($0.buchdaten, geaendert: $0.geaendert) } ?? []
+            guard da?.daten != .zusammengefuehrt(fassungen + [fassung]) else { continue }
             let zeile = neueZeile(GespeicherteBuchdaten())
             zeile.uebernehmen(fassung.inhalt)
             zeile.geaendert = fassung.geaendert
             uebernehmeLesezeichen(fassung.inhalt.lesezeichen, in: [zeile])
         }
+        let titel = Dictionary(grouping: titelgruppen(), by: \.daten.kennung.name)
         for fassung in kopie.titel {
+            let da = titel[fassung.inhalt.kennung.name]?.first { $0.daten.kennung.passt(zu: fassung.inhalt.kennung) }
+            let fassungen = da?.zeilen.map { Fassung($0.titeldaten, geaendert: $0.geaendert) } ?? []
+            guard da?.daten != .zusammengefuehrt(fassungen + [fassung]) else { continue }
             let zeile = neueZeile(GespeicherteTiteldaten())
             zeile.uebernehmen(fassung.inhalt)
             zeile.geaendert = fassung.geaendert
         }
+        let playlists = playlistgruppen()
         for fassung in kopie.playlists {
+            let da = playlists.first { $0.daten.id == fassung.inhalt.id }?.daten
+            guard !fassung.inhalt.enthalten(in: da) else { continue }
             let zeile = neueZeile(GespeichertePlaylist())
             zeile.uebernehmen(fassung.inhalt)
             zeile.geaendert = fassung.geaendert
@@ -485,21 +522,24 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
                 gespeichert.playlist = zeile
             }
         }
-        for (albumID, art) in kopie.albumarten {
+        let albumarten = albumarten(), albumsterne = albumsterne()
+        for (albumID, art) in kopie.albumarten where albumarten[albumID] == nil {
             let zeile = neueZeile(GespeicherteAlbumart())
             zeile.albumID = albumID
             zeile.art = art.inhalt
             zeile.geaendert = art.geaendert
         }
-        for (albumID, sterne) in kopie.albumsterne {
+        for (albumID, sterne) in kopie.albumsterne where albumsterne[albumID] == nil {
             let zeile = neueZeile(GespeicherteAlbumsterne())
             zeile.albumID = albumID
             zeile.halbeSterne = sterne.inhalt
             zeile.geaendert = sterne.geaendert
         }
-        let einstellungen = neueZeile(GespeicherteEinstellungen())
+        let einstellungen = eigeneZeile() ?? neueZeile(GespeicherteEinstellungen())
         einstellungen.geraet = geraet
-        einstellungen.werte = kopie.einstellungen
+        einstellungen.werte = .zusammengefuehrt([einstellungen.werte, kopie.einstellungen])
+        verwerfeZwischenspeicher()
+        sichern("Zurückgeholtes")
     }
 
     /// Beim Hören wird alle paar Sekunden gespeichert; die Kopie folgt in größerem Abstand.
@@ -518,7 +558,12 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
     public func sichereKopie() {
         pruefen()
         if let letzterAbgleich, .now - letzterAbgleich < Self.ruhe { return kopiePlanen() }
-        guard eigeneZeile() != nil else { return }
+        guard let kopie = vollstaendigerStand() else { return kopiePlanen() }
+        if schreibe(kopie) { offeneKopie = nil }
+    }
+
+    /// Alles aus dem Speicher; nil, wenn während des Lesens jemand anderes schrieb.
+    private func vollstaendigerStand() -> Bibliothekskopie? {
         let kopie = Bibliothekskopie(
             geraet: geraet,
             buecher: buchgruppen().map { Fassung($0.daten, geaendert: $0.zeilen.compactMap(\.geaendert).max()) },
@@ -528,10 +573,17 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
             albumsterne: Self.mitZeit(albumsterne(), alle(GespeicherteAlbumsterne.self), id: \.albumID, geaendert: \.geaendert),
             einstellungen: einstellungen()
         )
+        return neuesInHistorie().fremd ? nil : kopie
+    }
+
+    @discardableResult
+    private func schreibe(_ kopie: Bibliothekskopie) -> Bool {
         do {
             try kopie.schreiben(nach: Self.kopiedatei(zu: ort))
+            return true
         } catch {
             print("Lokale Kopie konnte nicht geschrieben werden: \(error)")
+            return false
         }
     }
 
@@ -559,6 +611,12 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         } catch {
             print("\(was) konnte nicht gespeichert werden: \(error)")
         }
+        // Was der Mensch jetzt löscht oder ändert, darf das Ergänzen nicht zurückdrehen.
+        if offeneKopie != nil, var stand = vollstaendigerStand() {
+            stand.offen = true
+            offeneKopie = stand
+            schreibe(stand)
+        }
         kopiePlanen()
     }
 }
@@ -568,6 +626,15 @@ extension Buchdaten {
     fileprivate func gleichtVonHand(_ andere: Buchdaten) -> Bool {
         tempo == andere.tempo && halbeSterne == andere.halbeSterne && korrektur == andere.korrektur
             && Set(lesezeichen) == Set(andere.lesezeichen)
+    }
+}
+
+extension Playlist {
+    /// Ob es sie gibt und keiner ihrer Titel fehlt.
+    fileprivate func enthalten(in andere: Playlist?) -> Bool {
+        guard let andere else { return false }
+        let jeName = Dictionary(grouping: andere.eintraege.map(\.kennung), by: \.name)
+        return eintraege.allSatisfy { eintrag in jeName[eintrag.kennung.name]?.contains { $0.passt(zu: eintrag.kennung) } == true }
     }
 }
 

@@ -11,6 +11,9 @@ struct Bibliothekskopie: Codable, Hashable, Sendable {
     var albumarten: [String: Fassung<String>]
     var albumsterne: [String: Fassung<Int>]
     var einstellungen: Einstellungswerte
+    /// true, solange nach dem Zurückholen noch etwas aus dem Speicher verschwinden kann. Neue Felder hier
+    /// und in den Inhalten müssen wie dieses optional sein, sonst ist eine ältere Kopie unlesbar.
+    var offen: Bool?
 
     static func gelesen(von datei: URL) -> Bibliothekskopie? {
         guard let inhalt = try? Data(contentsOf: datei) else { return nil }
