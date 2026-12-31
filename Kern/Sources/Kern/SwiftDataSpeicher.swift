@@ -66,12 +66,16 @@ public final class SwiftDataSpeicher: BuchdatenSpeicher {
         beobachten()
         eigeneZeileSicherstellen()
         sichereKopie()
-        if let icloud, !gleichMitIcloud {
+        // Ließ sich die Kopie nicht schreiben, etwa bei vollem iPhone, bleibt es bis zum nächsten Start lokal.
+        if let icloud, !gleichMitIcloud, Bibliothekskopie.gelesen(von: Self.kopiedatei(zu: ort)) != nil {
             container = try Self.container(ort: ort, icloudFallsMoeglich: icloud)
             kontext = Self.kontext(container)
         }
         pruefungPlanen()
     }
+
+    /// Ob dieser Speicher gerade mit iCloud abgeglichen wird; für Tests.
+    var mitIcloud: Bool { container.configurations.contains { $0.cloudKitContainerIdentifier != nil } }
 
     isolated deinit {
         if let beobachter { NotificationCenter.default.removeObserver(beobachter) }

@@ -454,6 +454,20 @@ struct IcloudSpeicherTests {
         #expect(daten.playlists.count == 1)
     }
 
+    @Test("Lässt sich die Kopie nicht schreiben, etwa bei vollem iPhone, bleibt iCloud aus")
+    func ohneKopieKeinIcloud() throws {
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
+        try FileManager.default.createDirectory(at: ablage.appendingPathExtension("kopie"), withIntermediateDirectories: false)
+
+        let speicher = try SwiftDataSpeicher(ablage: ablage, icloud: "iCloud.test")
+        let daten = Bibliotheksdaten(speicher: speicher)
+        daten.merke(position: 100, zuletztGehoert: tag(1), für: buch)
+
+        #expect(!speicher.mitIcloud)
+        #expect(daten.position(für: buch) == 100)
+    }
+
     // MARK: - Modell
 
     @Test("Das Modell erfüllt, was CloudKit verlangt")
