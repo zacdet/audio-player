@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Was die App je Buch merkt. Hängt an der Buchkennung, nicht am Pfad (ADR 0002).
-public struct Buchdaten: Sendable, Hashable {
+public struct Buchdaten: Sendable, Hashable, Codable {
     public var kennung: Buchkennung
     public var position: TimeInterval
     /// Wiedergabetempo des Buchs, 1 = normal.
@@ -39,8 +39,11 @@ public struct Buchdaten: Sendable, Hashable {
 @MainActor
 public protocol BuchdatenSpeicher: AnyObject {
     func alleBuchdaten() -> [Buchdaten]
-    /// Ersetzt den Eintrag mit der Kennung `alt` (oder legt einen neuen an, wenn `alt` nil ist).
-    func speichere(_ daten: Buchdaten, statt alt: Buchkennung?)
+    /// Ersetzt die Einträge mit den Kennungen `alte`; danach meinen sie alle dieses Buch. Ohne passenden
+    /// Eintrag kommt ein neuer hinzu.
+    func speichere(_ daten: Buchdaten, statt alte: [Buchkennung])
+    /// Vereinigt den Eintrag unter der früheren Kennung mit dem unter der heutigen.
+    func schlage(_ frueher: Buchkennung, zu heute: Buchkennung)
     /// Entfernt den Eintrag mit genau dieser Kennung samt Lesezeichen.
     func loescheBuchdaten(_ kennung: Buchkennung)
     /// Der zuletzt benutzte Modus; nil, solange keiner gemerkt ist.
@@ -69,6 +72,10 @@ public protocol BuchdatenSpeicher: AnyObject {
     func albumsterne() -> [String: Int]
     /// Merkt die Sterne für das Album; nil vergisst sie.
     func speichere(albumsterne: Int?, fuer albumID: String)
+    /// Meldet, dass sich der Inhalt an der App vorbei geändert hat (aus iCloud).
+    var beiAbgleich: (() -> Void)? { get set }
+    /// Bringt die lokale Kopie auf den heutigen Stand, falls der Speicher eine führt.
+    func sichereKopie()
 }
 
 /// Fortschritt, Tempo, letzte Wiedergabe und Lesezeichen je Buch, wiedererkannt über die Buchkennung,
@@ -83,6 +90,10 @@ public final class Bibliotheksdaten {
     @ObservationIgnored private let playlistcover: Playlistcover
     /// Zählt Änderungen, damit Lesende sie beobachten; der Inhalt liegt im Speicher.
     private var stand = 0
+    /// Zählt, wie oft Änderungen aus iCloud ankamen.
+    public private(set) var abgleiche = 0
+    /// Folgt auf jeden Abgleich; die `Abspielsteuerung` zieht dann nach.
+    @ObservationIgnored var beiAbgleich: (() -> Void)?
 
     /// `coverordner`: wo die Cover eigener Playlists liegen, im Speicher der App, nicht in einem
     /// Quellordner. Ohne Angabe ein eigener Ordner im temporären Verzeichnis (Tests, Vorschau).
@@ -92,6 +103,18 @@ public final class Bibliotheksdaten {
             ordner: coverordner
                 ?? FileManager.default.temporaryDirectory.appendingPathComponent("Playlistcover-\(UUID().uuidString)")
         )
+        speicher.beiAbgleich = { [weak self] in
+            guard let self else { return }
+            stand += 1
+            abgleiche += 1
+            beiAbgleich?()
+        }
+    }
+
+    /// Aufrufen, wenn die App in den Hintergrund geht: Dort kann der Mensch sich von iCloud abmelden, und
+    /// danach zählt die lokale Kopie.
+    public func sichereKopie() {
+        speicher.sichereKopie()
     }
 
     /// Die gemerkte Position eines Buchs, auch wenn die Datei inzwischen anders heißt oder liegt.
@@ -541,7 +564,7 @@ public final class Bibliotheksdaten {
         neu.kennung = buch.kennung
         aenderung(&neu)
         guard neu != alt else { return }
-        speicher.speichere(neu, statt: alt?.kennung)
+        speicher.speichere(neu, statt: alt.map { [$0.kennung] } ?? [])
         stand += 1
     }
 
@@ -554,7 +577,41 @@ public final class Bibliotheksdaten {
         guard !bleibende.contains(where: { $0.kennung.passt(zu: buch.kennung) }),
               let alt = eintrag(für: buch) else { return }
         speicher.loescheBuchdaten(alt.kennung)
+        // Aus iCloud kann dazu noch der Eintrag unter der früheren Kennung gekommen sein.
+        if let frueher = Self.fruehererEintrag(von: buch, neben: bleibende, in: speicher.alleBuchdaten()) {
+            speicher.loescheBuchdaten(frueher.kennung)
+        }
         stand += 1
+    }
+
+    // MARK: - Frühere Kennung
+
+    /// Macht aus zwei Einträgen eines Buchs einen: Unter der heutigen Kennung wurde schon gehört, und aus
+    /// iCloud kam der Stand unter der Kennung von vor #56 dazu. `buecher`: alle Bücher der Bibliothek;
+    /// könnte der frühere Eintrag auch einem anderen davon gehören, bleibt er stehen. Rückgabe: ob sich
+    /// etwas geändert hat.
+    func vereinigeFruehere(aus buecher: [Buch]) -> Bool {
+        var alle = speicher.alleBuchdaten()
+        var geaendert = false
+        for buch in buecher where buch.fruehereKennung != nil {
+            guard let heute = Self.eintrag(für: buch.kennung, in: alle),
+                  let frueher = Self.fruehererEintrag(von: buch, neben: buecher, in: alle) else { continue }
+            speicher.schlage(frueher.kennung, zu: heute.kennung)
+            alle = speicher.alleBuchdaten()
+            geaendert = true
+        }
+        if geaendert { stand += 1 }
+        return geaendert
+    }
+
+    /// Der Eintrag unter der früheren Kennung, wenn er nur zu diesem Buch gehören kann.
+    private static func fruehererEintrag(von buch: Buch, neben andere: [Buch], in eintraege: [Buchdaten]) -> Buchdaten? {
+        guard let kennung = buch.fruehereKennung, !kennung.passt(zu: buch.kennung),
+              !andere.contains(where: { anderes in
+                  !anderes.kennung.passt(zu: buch.kennung)
+                      && (anderes.kennung.passt(zu: kennung) || anderes.fruehereKennung?.passt(zu: kennung) == true)
+              }) else { return nil }
+        return eintrag(für: kennung, in: eintraege)
     }
 
     /// Vergisst, was die App zu den Titeln merkt: Bewertung und Einträge in Playlists (die Playlists
@@ -613,6 +670,9 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
 
     public init() {}
 
+    public var beiAbgleich: (() -> Void)?
+    public func sichereKopie() {}
+
     public func albumarten() -> [String: Albumart] { gemerkteAlbumarten }
     private var gemerkteAlbumsterne: [String: Int] = [:]
     public func albumsterne() -> [String: Int] { gemerkteAlbumsterne }
@@ -630,12 +690,17 @@ public final class SpeicherImArbeitsspeicher: BuchdatenSpeicher {
 
     public func alleBuchdaten() -> [Buchdaten] { eintraege }
 
-    public func speichere(_ daten: Buchdaten, statt alt: Buchkennung?) {
-        if let alt, let index = eintraege.firstIndex(where: { $0.kennung == alt }) {
-            eintraege[index] = daten
-        } else {
-            eintraege.append(daten)
-        }
+    public func speichere(_ daten: Buchdaten, statt alte: [Buchkennung]) {
+        eintraege.removeAll { alte.contains($0.kennung) }
+        eintraege.append(daten)
+    }
+
+    public func schlage(_ frueher: Buchkennung, zu heute: Buchkennung) {
+        let beide = eintraege.filter { $0.kennung == frueher || $0.kennung == heute }
+        guard !beide.isEmpty else { return }
+        var neu = Buchdaten.zusammengefuehrt(beide.map { Fassung($0, geaendert: nil) })
+        neu.kennung = heute
+        speichere(neu, statt: beide.map(\.kennung))
     }
 
     public func loescheBuchdaten(_ kennung: Buchkennung) {

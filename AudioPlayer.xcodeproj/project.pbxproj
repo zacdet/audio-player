@@ -18,6 +18,7 @@
 		425356CB42EE3F73F7DF11B8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 010776FFFCEF5CE8F43F586C /* Assets.xcassets */; };
 		4F3A64E634E3482F2114F61F /* Umzugsansicht.swift in Sources */ = {isa = PBXBuildFile; fileRef = 838AEDADFD8616BCAFED647F /* Umzugsansicht.swift */; };
 		5E65EE6BF08677EA9AB696CB /* Suchansicht.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2352BA5D9C20E4107DBE30 /* Suchansicht.swift */; };
+		6301C99839F0172BDE1B182F /* Schemaanlage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC6CC47EE0561BA75C85BB9 /* Schemaanlage.swift */; };
 		73BE96FC9D413F115FC9752D /* HoerbuchPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24E90E2F72F78661D46DDCC /* HoerbuchPlayer.swift */; };
 		85D73A7B3074095DE05B37E4 /* Sperrbildschirm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE49F06F1769D5F0C5FECA3 /* Sperrbildschirm.swift */; };
 		90962902FAB07874580E2D94 /* Importabfrage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED33D8608D12C79A03C9155 /* Importabfrage.swift */; };
@@ -54,6 +55,7 @@
 		3489BB664FA632F401AB3C19 /* DarstellungAnwenden.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DarstellungAnwenden.swift; sourceTree = "<group>"; };
 		39517866574A149B70934BFF /* Musikansicht.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Musikansicht.swift; sourceTree = "<group>"; };
 		3955C63BC0A47AA1509BB153 /* Laufschrift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Laufschrift.swift; sourceTree = "<group>"; };
+		4BC6CC47EE0561BA75C85BB9 /* Schemaanlage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Schemaanlage.swift; sourceTree = "<group>"; };
 		5AA152D05A17A837C6C2014C /* MiniPlayerLeiste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerLeiste.swift; sourceTree = "<group>"; };
 		5E39CDA533478B0C73576C4D /* GeheZu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeheZu.swift; sourceTree = "<group>"; };
 		7C8A9A80B133E17CE06E7AE6 /* Playlists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playlists.swift; sourceTree = "<group>"; };
@@ -131,6 +133,7 @@
 				39517866574A149B70934BFF /* Musikansicht.swift */,
 				A86F05979C9FA69B1EC8AFD7 /* MusikPlayer.swift */,
 				7C8A9A80B133E17CE06E7AE6 /* Playlists.swift */,
+				4BC6CC47EE0561BA75C85BB9 /* Schemaanlage.swift */,
 				0FE67C15786B14E853D2174C /* Speicherortwahl.swift */,
 				2BE49F06F1769D5F0C5FECA3 /* Sperrbildschirm.swift */,
 				0D42257CC29548C6FAA05EE6 /* Sterneleiste.swift */,
@@ -263,6 +266,7 @@
 				DCE0C898EBF9533352C6EE81 /* MusikPlayer.swift in Sources */,
 				9CB98ADC68B3F3265EC08D15 /* Musikansicht.swift in Sources */,
 				CDCD5F3B251D9D0A37155312 /* Playlists.swift in Sources */,
+				6301C99839F0172BDE1B182F /* Schemaanlage.swift in Sources */,
 				ADDB84E60AE1E17FB13175C4 /* Speicherortwahl.swift in Sources */,
 				85D73A7B3074095DE05B37E4 /* Sperrbildschirm.swift in Sources */,
 				97993BC69C35ECC41B175A90 /* Sterneleiste.swift in Sources */,
@@ -328,6 +332,11 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				ICLOUD_CONTAINER_NO = "";
+				ICLOUD_CONTAINER_YES = iCloud.io.github.zacdet.audioplayer;
+				ICLOUD_RECHTE_NO = "";
+				ICLOUD_RECHTE_YES = App/Lauscher.entitlements;
+				ICLOUD_SICHERUNG = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -346,6 +355,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(ICLOUD_RECHTE_$(ICLOUD_SICHERUNG))";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
@@ -408,6 +418,11 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				ICLOUD_CONTAINER_NO = "";
+				ICLOUD_CONTAINER_YES = iCloud.io.github.zacdet.audioplayer;
+				ICLOUD_RECHTE_NO = "";
+				ICLOUD_RECHTE_YES = App/Lauscher.entitlements;
+				ICLOUD_SICHERUNG = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
@@ -425,6 +440,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(ICLOUD_RECHTE_$(ICLOUD_SICHERUNG))";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;

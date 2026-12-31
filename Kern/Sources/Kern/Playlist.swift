@@ -2,7 +2,7 @@ import Foundation
 
 /// Eine eigene Playlist: selbst angelegt oder einmalig aus einer `.m3u`-Datei importiert. Die Einträge
 /// hängen an der Titelkennung, nicht am Pfad; ein Titel steht höchstens einmal darin.
-public struct Playlist: Sendable, Hashable, Identifiable {
+public struct Playlist: Sendable, Hashable, Identifiable, Codable {
     public let id: UUID
     public var name: String
     /// In der Reihenfolge der Playlist, auch Einträge, deren Datei gerade fehlt.
@@ -21,7 +21,7 @@ public struct Playlist: Sendable, Hashable, Identifiable {
 }
 
 /// Ein Titel in einer Playlist, wiedererkannt über seine Kennung.
-public struct Playlisteintrag: Sendable, Hashable, Identifiable {
+public struct Playlisteintrag: Sendable, Hashable, Identifiable, Codable {
     public let id: UUID
     public let kennung: Titelkennung
 

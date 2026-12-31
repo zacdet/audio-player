@@ -213,6 +213,8 @@ struct Hauptansicht: View {
             musik = .leer
             eingelesen = []
         }
+        // Aus iCloud kam ein neuer Stand (#116): etwa das zuletzt gehörte Buch nach einer Neuinstallation.
+        .onChange(of: steuerung.daten.abgleiche) { zeige(buecher) }
         // Der Hinweis steht an der Wurzel; Album, Serie oder Suche lägen sonst darüber.
         .onChange(of: speicherort.erreichbar) { _, erreichbar in
             guard !erreichbar else { return }
@@ -417,6 +419,7 @@ struct Hauptansicht: View {
 
     private func zeige(_ neu: [Buch]) {
         if neu != buecher { buecher = neu }
+        steuerung.vereinigeFruehere(aus: buecher)
         // Nach einem Neustart zeigt der Mini-Player das zuletzt gehörte Buch.
         if let weiter = steuerung.daten.weiterhoeren(aus: buecher) {
             steuerung.zuletztGespielt(steuerung.daten.korrigiert(weiter))

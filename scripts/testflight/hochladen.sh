@@ -11,6 +11,7 @@
 set -euo pipefail
 
 BUNDLE="io.github.zacdet.audioplayer"
+CONTAINER="iCloud.io.github.zacdet.audioplayer"
 LOG="$HOME/Library/Logs/lauscher-testflight.log"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -100,6 +101,21 @@ angabe() { plutil -extract "$1" raw -o - "$app/Info.plist" 2>/dev/null || true; 
 [[ "$(angabe CFBundleVersion)" == "$nummer" ]] || abbruch "Falsche Buildnummer im Archiv."
 [[ "$(angabe ITSAppUsesNonExemptEncryption)" == false ]] || abbruch "Verschlüsselungsangabe fehlt."
 [[ -f "$app/PrivacyInfo.xcprivacy" ]] || abbruch "Datenschutzdatei PrivacyInfo.xcprivacy fehlt."
+# iCloud-Sicherung (#116): Mit Container in der Info.plist, aber ohne Berechtigung in der Signatur
+# beendet CloudKit die App bei jedem Start.
+[[ "$(angabe LauscherIcloudContainer)" == "$CONTAINER" ]] || abbruch "iCloud-Container fehlt in der Info.plist."
+[[ "$(plutil -extract UIBackgroundModes json -o - "$app/Info.plist")" == *remote-notification* ]] \
+  || abbruch "Hintergrundmodus für iCloud-Mitteilungen fehlt."
+rechte="$arbeit/rechte.plist"
+if $pruefen; then
+  cp "$arbeit/App/Lauscher.entitlements" "$rechte"
+else
+  codesign -d --entitlements - --xml "$app" >"$rechte" 2>>"$LOG" || abbruch "Signatur nicht lesbar. Ganze Ausgabe: $LOG"
+fi
+recht() { plutil -extract "$1" json -o - "$rechte" 2>/dev/null || true; }
+[[ "$(recht 'com\.apple\.developer\.icloud-container-identifiers')" == *"\"$CONTAINER\""* \
+  && "$(recht 'com\.apple\.developer\.icloud-services')" == *CloudKit* ]] || abbruch "iCloud-Berechtigung fehlt."
+[[ -n "$(plutil -extract aps-environment raw -o - "$rechte" 2>/dev/null)" ]] || abbruch "Berechtigung für Mitteilungen fehlt."
 version="$(angabe CFBundleShortVersionString)"
 
 if $pruefen; then
@@ -116,6 +132,7 @@ cat > "$arbeit/export.plist" <<PLIST
   <key>destination</key><string>upload</string>
   <key>teamID</key><string>$team</string>
   <key>signingStyle</key><string>automatic</string>
+  <key>iCloudContainerEnvironment</key><string>Production</string>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict>
 </plist>
@@ -124,6 +141,8 @@ xcode "Hochladen zu App Store Connect" -exportArchive -archivePath "$archiv" \
   -exportPath "$arbeit/export" -exportOptionsPlist "$arbeit/export.plist" -allowProvisioningUpdates
 
 echo "Hochgeladen: Version $version, Build $nummer (Commit $commit)."
+echo "Die iCloud-Sicherung nutzt die Produktion von CloudKit. Sie arbeitet erst, wenn das Schema dort"
+echo "freigeschaltet ist: README, „iCloud-Sicherung“."
 echo "Läuft ab am $(date -v+90d '+%d.%m.%Y'). Lade spätestens dann einen neuen Build hoch."
 echo "Jetzt noch in App Store Connect → TestFlight: Sobald der Build verarbeitet ist, der Gruppe"
 echo "deiner Freunde hinzufügen. Erst dann bekommen sie ihn."

@@ -32,10 +32,10 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   erscheinen als „nicht abspielbar“. Android spielt zusätzlich OGG und Opus, aber kein AIFF; ALAC nur, wenn
   das Handy es kann.
 - **Plattform:** zuerst iPhone, SwiftUI. Der Kern bleibt plattformneutral, damit eine Mac-App folgen kann.
-- **Sync (später):** über iCloud werden nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und
-  Einstellungen abgeglichen, wenige Kilobyte. Die Audiodateien bleiben lokal auf jedem Gerät. Ein Buch
-  gilt auf zwei Geräten als dasselbe, wenn der Originalname (normalisiert) gleich ist und die
-  Gesamtlänge höchstens 1 Minute abweicht.
+- **iCloud-Sicherung:** Nur Fortschritt, Lesezeichen, Bewertungen, Playlists, Korrekturen und Einstellungen
+  liegen zusätzlich in der privaten iCloud-Datenbank, wenige Kilobyte (siehe unten). Die Audiodateien
+  bleiben lokal auf jedem Gerät. Ein Buch gilt auf zwei Geräten als dasselbe, wenn der Originalname
+  (normalisiert) gleich ist und die Gesamtlänge höchstens 1 Minute abweicht.
 - **Verteilung:** bezahlter Apple-Developer-Account, Installation über Xcode bzw. TestFlight für dich und
   einzelne Freunde. Kein App Store, solange es nicht ausdrücklich ansteht.
 - **Buch = eine Datei:** Jede Audiodatei in `Hörbücher/` ist ein Buch, M4B mit Kapitelmarken ist der
@@ -84,7 +84,7 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
 - **Playlist-Cover:** Eine eigene Playlist bekommt über „Cover wählen…“ (Kontextmenü, „…“-Menü) ein Bild
   aus der Fotoauswahl. Es wird quadratisch zugeschnitten, auf höchstens 600 × 600 verkleinert und im
   Speicher der App abgelegt, nicht im Quellordner. „Cover entfernen“ zeigt wieder die Farbfläche; mit der
-  Playlist verschwindet auch ihr Cover. Ob Playlist-Cover mitsynchronisiert werden, entscheidet der Sync.
+  Playlist verschwindet auch ihr Cover. Playlist-Cover bleiben auf dem Gerät, sie gehören nicht zur iCloud-Sicherung.
 - **Korrekturen** (Serie, Umbenennen, Autor, …) liegen in den Bibliotheksdaten der App, die Dateien
   bleiben unverändert. Als Name eines Buchs gilt das Album-Tag der Datei, sonst das Titel-Tag (wenn dort
   nicht der Autor steht), sonst der bereinigte Dateiname. Als Autor gilt der Interpret, sonst der
@@ -153,6 +153,7 @@ Einmalig vorher:
    App Store frei sein.
 4. Nach dem ersten Upload unter „TestFlight“ eine externe Gruppe anlegen, die Testangaben ausfüllen, den
    Build hinzufügen und den öffentlichen Link einschalten. Den ersten Build prüft Apple.
+5. Vor dem ersten Build mit iCloud-Sicherung (ab 1.1): die Schritte unter „iCloud-Sicherung“.
 
 Danach bei jedem Update: Skript starten, dann den neuen Build in App Store Connect der Gruppe hinzufügen.
 Ein Build läuft nach 90 Tagen ab, spätestens dann braucht es einen neuen.
@@ -191,3 +192,30 @@ die App im Emulator mit einer erfundenen Bibliothek bedient. Die Bilder davon h�
 
 [GNU General Public License, Version 3](LICENSE) (GPL-3.0). Du darfst Lauscher nutzen, ändern und weitergeben.
 Gibst du eine geänderte Fassung weiter, gehört ihr Quelltext unter derselben Lizenz dazu.
+
+## iCloud-Sicherung
+
+Bibliotheksdaten (Fortschritt, Lesezeichen, Bewertungen, Sterne, Playlists, Korrekturen, Einstellungen)
+liegen zusätzlich in der privaten iCloud-Datenbank des Menschen (ADR 0002). Audiodateien, Einlesestand,
+Speicherort, Playlist-Cover und die Einstellung „Linkshänder“ bleiben auf dem Gerät.
+
+- **Schalter:** `ICLOUD_SICHERUNG` in `project.yml`, an nur im Release-Build. Der Debug-Build (Xcode,
+  Simulator, `scripts/aufspielen/`) hat keine iCloud-Berechtigung und sichert nichts; nur
+  `scripts/icloud/schema.sh` schaltet sie für seine Hilfs-App ein.
+- **Im Simulator ansehen:** mit `-configuration Release` bauen. Ohne Anmeldung im Simulator arbeitet die
+  App nur lokal.
+
+Einmalig vor dem ersten Upload mit Sicherung, danach nach jeder Änderung am Datenmodell. Das macht ein
+Mensch, denn Container und Schema der Produktion lassen sich nicht mehr löschen:
+
+1. iPhone anschließen, dann `bash scripts/icloud/schema.sh <iPhone> <Team-ID>`. Das legt den Container
+   `iCloud.io.github.zacdet.audioplayer` und das Schema in der Entwicklungsumgebung an.
+2. [CloudKit Console](https://icloud.developer.apple.com) → Container → „Schema“, „Record Types“: Es gibt
+   acht Typen, die mit `CD_Gespeichert…` beginnen, bei `CD_GespeicherteBuchdaten` mit dem Feld
+   `CD_geaendert`.
+3. Dort „Deploy Schema Changes…“ → Production. **Nicht umkehrbar:** Typen und Felder lassen sich in der
+   Produktion danach nur noch ergänzen, nie umbenennen oder löschen.
+4. [Identifiers](https://developer.apple.com/account/resources/identifiers/list) →
+   `io.github.zacdet.audioplayer`: „iCloud“ (mit CloudKit und dem Container) und „Push Notifications“
+   einschalten.
+5. Hochladen mit `scripts/testflight/hochladen.sh`. Es bricht ab, wenn der Signatur eine Berechtigung fehlt.

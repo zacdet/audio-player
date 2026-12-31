@@ -28,6 +28,10 @@ _Avoid_: Migration, Synchronisierung
 Was Lauscher sich vom letzten Einlesen eines Quellordners merkt: je Datei die gelesenen Angaben samt Größe und Änderungsdatum. Beim Start erscheint daraus sofort die Bibliothek; geöffnet werden danach nur Dateien, die neu sind oder sich geändert haben. „Bibliothek neu einlesen“ in den Einstellungen liest trotzdem alles. Jeder Speicherort hat seinen eigenen. Er lässt sich jederzeit aus den Dateien neu bilden und gehört nicht zu den Daten, die an einer Kennung hängen.
 _Avoid_: Cache, Zwischenspeicher, Index
 
+**Sicherung**:
+Die Bibliotheksdaten (Fortschritt, Lesezeichen, Bewertungen, Sterne, Playlists, Korrekturen, Einstellungen) liegen zusätzlich in der privaten iCloud-Datenbank des Menschen und kommen nach einer Neuinstallation von selbst zurück. Audiodateien und die Einstellung „Linkshänder“ gehören nie dazu.
+_Avoid_: Backup, Sync, Cloud-Speicher
+
 **Import**:
 Eine Datei aus einem anderen Ort in einen Quellordner kopieren, nach der Frage „Musik oder Hörbuch?“. Was iOS beim Teilen im Eingang (`Inbox`) ablegt, wird verschoben statt kopiert, damit dort nichts liegen bleibt. Ausnahme ist der m3u-Import: Er liest eine `.m3u`-Datei einmalig, legt daraus eine Playlist an und kopiert nichts.
 _Avoid_: Hinzufügen, Upload

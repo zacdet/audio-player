@@ -8,6 +8,7 @@ struct AudioPlayerApp: App {
     @State private var speicherort: Speicherort
     @State private var umzug: Umzug
     private let sperrbildschirm: Sperrbildschirm
+    @Environment(\.scenePhase) private var phase
 
     init() {
         // Legt `Musik/` und `Hörbücher/` an, sichtbar in der Dateien-App und im Finder.
@@ -15,6 +16,9 @@ struct AudioPlayerApp: App {
         _speicherort = State(initialValue: speicherort)
         _umzug = State(initialValue: Umzug(speicherort: speicherort))
         Self.audioSitzungEinrichten()
+        #if DEBUG
+        Schemaanlage.startenWennGewuenscht()
+        #endif
         let steuerung = Abspielsteuerung(engine: AVEngine(), daten: Bibliotheksdaten(speicher: Self.speicher(), coverordner: Self.coverordner))
         _steuerung = State(initialValue: steuerung)
         sperrbildschirm = Sperrbildschirm(steuerung: steuerung)
@@ -24,6 +28,9 @@ struct AudioPlayerApp: App {
         WindowGroup {
             Hauptansicht(steuerung: steuerung, speicherort: speicherort, umzug: umzug)
                 .darstellung(aus: steuerung.daten)
+        }
+        .onChange(of: phase) { _, neu in
+            if neu == .background { steuerung.daten.sichereKopie() }
         }
     }
 
@@ -39,14 +46,33 @@ struct AudioPlayerApp: App {
     /// Cover eigener Playlists im Speicher der App (Application Support), nicht im Quellordner `Musik/`.
     private static let coverordner = URL.applicationSupportDirectory.appendingPathComponent("Playlistcover")
 
-    /// Bibliotheksdaten in SwiftData (Standardort der App, nicht im Dokumente-Ordner). Scheitert das
+    /// Womit gesichert wird; nil: nur auf dem Gerät. Debug-Builds sichern nie: Sonst landeten Testdaten in der
+    /// Sicherung und Daten vom iPhone in der Entwicklungsumgebung.
+    private static var icloud: String? {
+        #if DEBUG
+        nil
+        #else
+        Bundle.main.icloudContainer
+        #endif
+    }
+
+    /// Bibliotheksdaten in SwiftData (Standardort der App, nicht im Dokumente-Ordner), gesichert in der
+    /// privaten iCloud-Datenbank, wenn der Build das darf. Scheitert das
     /// Öffnen, läuft die App mit Daten nur im Arbeitsspeicher weiter, statt abzustürzen.
     private static func speicher() -> BuchdatenSpeicher {
         do {
-            return try SwiftDataSpeicher()
+            return try SwiftDataSpeicher(icloud: icloud)
         } catch {
             print("Bibliotheksdaten konnten nicht geöffnet werden: \(error)")
             return SpeicherImArbeitsspeicher()
         }
+    }
+}
+
+extension Bundle {
+    /// Der CloudKit-Container aus der Info.plist; nil in Builds ohne iCloud-Berechtigung (Schalter
+    /// `ICLOUD_SICHERUNG` in `project.yml`).
+    var icloudContainer: String? {
+        (object(forInfoDictionaryKey: "LauscherIcloudContainer") as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
