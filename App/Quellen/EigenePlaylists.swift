@@ -174,7 +174,10 @@ struct EigenePlaylistansicht: View {
                     .deleteDisabled(true)
             }
             ForEach(Array(zeilen.enumerated()), id: \.element.id) { stelle, zeile in
-                Titelzeile(titel: zeile.titel, steuerung: steuerung, unterzeile: .kuenstlerUndAlbum) {
+                Titelzeile(
+                    titel: zeile.titel, steuerung: steuerung, unterzeile: .kuenstlerUndAlbum,
+                    ausPlaylistEntfernen: { entferne(zeile, aus: playlist) }
+                ) {
                     abspielen(titel, stelle)
                 }
                 .listRowInsets(Self.rand)
@@ -184,8 +187,9 @@ struct EigenePlaylistansicht: View {
                 neu.move(fromOffsets: quelle, toOffset: ziel)
                 steuerung.daten.ordne(playlist, neu: neu)
             }
+            // Lässt unter „Bearbeiten“ das rote Minus erscheinen; was dahinter steht, sagt die `Titelzeile`.
             .onDelete { stellen in
-                for stelle in stellen { steuerung.daten.entferne(zeilen[stelle].eintrag, aus: playlist) }
+                for stelle in stellen { entferne(zeilen[stelle], aus: playlist) }
             }
         }
         .listStyle(.plain)
@@ -221,6 +225,10 @@ struct EigenePlaylistansicht: View {
         .loeschabfrage(playlist, isPresented: $loeschenFragen, daten: steuerung.daten) {
             schliessen()
         }
+    }
+
+    private func entferne(_ zeile: Playlistzeile, aus playlist: Playlist) {
+        withAnimation { steuerung.daten.entferne(zeile.eintrag, aus: playlist) }
     }
 }
 

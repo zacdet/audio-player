@@ -68,6 +68,8 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   nach über einer Stunde Pause 10 s zurück. Kein Sleep-Timer in Version 1.
 - **Wischgesten (Musik):** In Titellisten fügt Wischen nach links den Titel zu einer Playlist hinzu,
   Wischen nach rechts hängt ihn an „Als Nächstes“ an.
+- **Titel aus einer Playlist nehmen:** In einer eigenen Playlist über „Bearbeiten“ und das rote Minus oder
+  lange drücken und „Aus Playlist entfernen“. Die Datei bleibt; „Datei löschen“ steht im Menü abgesetzt darunter.
 - **Hörbuch-Player:** Der Balken zum Spulen zeigt das aktuelle Kapitel. Darüber zeigt ein schmaler grauer
   Balken den Fortschritt im ganzen Buch, mit Lücken zwischen den Kapiteln, nur als Anzeige. Die Kapitelliste öffnet sich über „Kapitel 12 von 38“.
 - **Darstellung:** Hell und Dunkel folgen dem System oder werden in den Einstellungen fest gewählt.

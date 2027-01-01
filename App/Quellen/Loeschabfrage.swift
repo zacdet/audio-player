@@ -58,15 +58,17 @@ extension EnvironmentValues {
 /// „Löschen“ für ein Kontextmenü: fragt über `loeschaktionen` nach.
 struct Loeschknopf: View {
     let auftrag: Loeschauftrag
+    /// Eigene Beschriftung, wo „Löschen“ allein missverständlich wäre.
+    var beschriftung: String?
     @Environment(\.loeschen) private var loeschen
 
     var body: some View {
         if let loeschen {
-            Button(titel, systemImage: "trash", role: .destructive) { loeschen(auftrag) }
+            Button(beschriftung ?? standard, systemImage: "trash", role: .destructive) { loeschen(auftrag) }
         }
     }
 
-    private var titel: String {
+    private var standard: String {
         if case .album = auftrag { return "Album löschen" }
         return "Löschen"
     }

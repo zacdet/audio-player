@@ -582,8 +582,9 @@ struct AbspielenUndZufaellig: View {
 /// steht in der Akzentfarbe; nicht abspielbare und abgelehnte sind grau, nicht abspielbare lassen sich
 /// nicht wählen. Rechts steht ein kleines Symbol für die Bewertung. Nach rechts gewischt, hängt er sich
 /// an „Als Nächstes“ an, nach links gewischt öffnet er „Zu Playlist“; beides wirkt nur in einer `List`.
+/// Wird eine eigene Playlist bearbeitet, tritt „Entfernen“ an die Stelle von „Zu Playlist“.
 /// Langes Drücken bietet „Gehe zu Künstler“, „Gehe zu Album“ (nicht in dessen Albumansicht) und
-/// „Löschen“ an.
+/// „Löschen“ an, in einer eigenen Playlist auch „Aus Playlist entfernen“.
 struct Titelzeile: View {
     enum Unterzeile { case keine, kuenstler, kuenstlerUndAlbum }
 
@@ -593,7 +594,10 @@ struct Titelzeile: View {
     var nummer: Int?
     /// Ob das Kontextmenü „Gehe zu Album“ anbietet; nicht in der Albumansicht desselben Albums.
     var mitAlbumziel = true
+    /// Nimmt den Titel aus der eigenen Playlist, in der die Zeile steht; nil außerhalb davon.
+    var ausPlaylistEntfernen: (() -> Void)?
     let abspielen: () -> Void
+    @Environment(\.editMode) private var bearbeiten
     @State private var playlistWahlOffen = false
 
     var body: some View {
@@ -640,7 +644,13 @@ struct Titelzeile: View {
         // Auch nicht abspielbare Titel lassen sich löschen.
         .contextMenu {
             GeheZuKnoepfe(titel: titel, mitAlbum: mitAlbumziel)
-            Loeschknopf(auftrag: .titel(titel))
+            if let ausPlaylistEntfernen {
+                Button("Aus Playlist entfernen", systemImage: "text.badge.minus", action: ausPlaylistEntfernen)
+                // Abgesetzt und mit „Datei“, damit niemand die Datei löscht, der nur die Playlist meint.
+                Section { Loeschknopf(auftrag: .titel(titel), beschriftung: "Datei löschen") }
+            } else {
+                Loeschknopf(auftrag: .titel(titel))
+            }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if titel.abspielbar {
@@ -653,19 +663,29 @@ struct Titelzeile: View {
                 .tint(steuerung.daten.akzentfarbe.farbe)
             }
         }
+        // Das rote Minus unter „Bearbeiten“ zeigt diese Knöpfe, nicht das „Löschen“ von `onDelete`.
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button {
-                playlistWahlOffen = true
-            } label: {
-                Label("Zu Playlist", systemImage: "text.badge.plus")
+            if let ausPlaylistEntfernen, bearbeiten?.wrappedValue.isEditing == true {
+                Button("Entfernen", role: .destructive, action: ausPlaylistEntfernen)
+            } else {
+                Button {
+                    playlistWahlOffen = true
+                } label: {
+                    Label("Zu Playlist", systemImage: "text.badge.plus")
+                }
+                .tint(.indigo)
             }
-            .tint(.indigo)
         }
         .accessibilityAction(named: "An „Als Nächstes“ anhängen") {
             steuerung.anhaengen(titel)
         }
         .accessibilityAction(named: "Zu Playlist hinzufügen") {
             playlistWahlOffen = true
+        }
+        .accessibilityActions {
+            if let ausPlaylistEntfernen {
+                Button("Aus Playlist entfernen", action: ausPlaylistEntfernen)
+            }
         }
         .sheet(isPresented: $playlistWahlOffen) {
             PlaylistWahl(titel: titel, daten: steuerung.daten)
