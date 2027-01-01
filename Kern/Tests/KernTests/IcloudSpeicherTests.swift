@@ -294,6 +294,39 @@ struct IcloudSpeicherTests {
         #expect(try anzahl(GespeicherterPlaylisteintrag.self, in: ablage) == 0)
     }
 
+    @Test("Ein entfernter Titel bleibt weg, auch wenn ein anderes Gerät ihn ebenfalls angehängt hatte")
+    func entfernterTitelBleibtWeg() throws {
+        let ablage = temporaereAblage()
+        defer { wegraeumen(ablage) }
+        let titel = (1...3).map { (nummer: Int) in
+            Titel(url: URL(fileURLWithPath: "/x/\(nummer).mp3"), pfad: "\(nummer).mp3", name: "Lied \(nummer)", kuenstler: "Band", album: "Platte", titelnummer: nummer, dauer: 180)
+        }
+        let id = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage)).legePlaylistAn(name: "Liste", titel: titel).id
+        try ausIcloud(ablage) { kontext in
+            let playlist = try #require(try kontext.fetch(FetchDescriptor<GespeichertePlaylist>()).first)
+            let nochmal = GespeicherterPlaylisteintrag()
+            kontext.insert(nochmal)
+            let kennung = Titelkennung(kuenstler: "Band", album: "Platte", titelnummer: 2, name: "Lied 2", dauer: 180.4)
+            nochmal.uebernehmen(Playlisteintrag(kennung: kennung), stelle: 3)
+            nochmal.playlist = playlist
+        }
+        let speicher = try SwiftDataSpeicher(ablage: ablage)
+        let daten = Bibliotheksdaten(speicher: speicher)
+        let liste = try #require(daten.playlist(id))
+        let zeilen = daten.zeilen(in: liste, aus: titel)
+        #expect(zeilen.map(\.titel.name) == ["Lied 1", "Lied 2", "Lied 3"])
+        #expect(try anzahl(GespeicherterPlaylisteintrag.self, in: ablage) == 4)
+
+        daten.entferne(zeilen[1].eintrag, aus: liste)
+
+        speicher.sichereKopie()
+        let danach = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
+        for stand in [daten, danach] {
+            #expect(stand.titel(in: liste, aus: titel).map(\.name) == ["Lied 1", "Lied 3"])
+        }
+        #expect(try anzahl(GespeicherterPlaylisteintrag.self, in: ablage) == 2)
+    }
+
     @Test("Umsortieren und Anhängen schreibt nur, was sich ändert; vorhandene Einträge bleiben dieselben Zeilen")
     func playlistZeilenBleiben() throws {
         let ablage = temporaereAblage()
