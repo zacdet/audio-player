@@ -31,11 +31,12 @@ xcodebuild build -project AudioPlayer.xcodeproj -scheme AudioPlayer -configurati
   -allowProvisioningUpdates "DEVELOPMENT_TEAM=$team" CODE_SIGN_STYLE=Automatic \
   "PRODUCT_BUNDLE_IDENTIFIER=$bundle" ICLOUD_SICHERUNG=YES
 
+# `--`: Sonst hält devicectl das Startargument der App für ein eigenes.
 echo "== Schema anlegen (dauert bis zu einer Minute, iPhone entsperrt lassen)"
 xcrun devicectl device install app --device "$geraet" \
   "$arbeit/DerivedData/Build/Products/Debug-iphoneos/AudioPlayer.app" >/dev/null
 xcrun devicectl device process launch --console --terminate-existing --device "$geraet" \
-  "$bundle" -icloudSchemaAnlegen YES 2>&1 | tee "$arbeit/ausgabe" || true
+  -- "$bundle" -icloudSchemaAnlegen YES 2>&1 | tee "$arbeit/ausgabe" || true
 xcrun devicectl device uninstall app --device "$geraet" "$bundle" >/dev/null || true
 
 grep -q '^SCHEMA ANGELEGT' "$arbeit/ausgabe" || { echo "Fehlgeschlagen, siehe oben." >&2; exit 1; }
