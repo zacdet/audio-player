@@ -6,9 +6,7 @@ struct LesezeichenListe: View {
     let steuerung: Abspielsteuerung
     let buch: Buch
     let gesprungen: () -> Void
-    @State private var neuesOffen = false
-    @State private var bearbeitet: Lesezeichen?
-    @State private var notiz = ""
+    @State private var notizauftrag: Notizauftrag?
 
     var body: some View {
         let lesezeichen = steuerung.daten.lesezeichen(für: buch)
@@ -31,19 +29,19 @@ struct LesezeichenListe: View {
                     Button("Löschen", role: .destructive) { loesche(zeichen) }
                 }
                 .contextMenu {
-                    // „…“: Es folgt eine Abfrage, wie bei „Umbenennen…“.
-                    Button("Notiz bearbeiten…", systemImage: "pencil") { bearbeite(zeichen) }
+                    // „…“: Es folgt das Notizfenster.
+                    Button("Notiz bearbeiten…", systemImage: "pencil") { notizauftrag = .bearbeiten(zeichen) }
                     Section {
                         Button("Löschen", systemImage: "trash", role: .destructive) { loesche(zeichen) }
                     }
                 }
-                .accessibilityAction(named: "Notiz bearbeiten") { bearbeite(zeichen) }
+                .accessibilityAction(named: "Notiz bearbeiten") { notizauftrag = .bearbeiten(zeichen) }
             }
         }
         .listStyle(.plain)
         .safeAreaInset(edge: .bottom) {
             Button {
-                neuesOffen = true
+                notizauftrag = .setzen(stelle: steuerung.position)
             } label: {
                 Text("Lesezeichen an aktueller Stelle")
                     .font(.body.weight(.semibold))
@@ -56,23 +54,14 @@ struct LesezeichenListe: View {
             .padding(.vertical, 10)
             .background(.background)
         }
-        .lesezeichenSetzen(isPresented: $neuesOffen, steuerung: steuerung)
-        .alert(
-            "Notiz bearbeiten", isPresented: Binding(get: { bearbeitet != nil }, set: { if !$0 { bearbeitet = nil } }),
-            presenting: bearbeitet
-        ) { zeichen in
-            TextField("Notiz (optional)", text: $notiz)
-            Button("Abbrechen", role: .cancel) {}
-            Button("Sichern") { steuerung.daten.setze(notiz: notiz, von: zeichen, für: buch) }
-                .keyboardShortcut(.defaultAction)
-        } message: { zeichen in
-            Text("an der Stelle \(Zeitangabe.stelle(zeichen.position, in: buch))")
+        .sheet(item: $notizauftrag) { auftrag in
+            Notizfenster(auftrag: auftrag, buch: buch) { notiz in
+                switch auftrag {
+                case let .setzen(stelle): steuerung.lesezeichenSetzen(bei: stelle, notiz: notiz)
+                case let .bearbeiten(zeichen): steuerung.daten.setze(notiz: notiz, von: zeichen, für: buch)
+                }
+            }
         }
-    }
-
-    private func bearbeite(_ zeichen: Lesezeichen) {
-        notiz = zeichen.notiz ?? ""
-        bearbeitet = zeichen
     }
 
     private func loesche(_ zeichen: Lesezeichen) {
@@ -96,9 +85,10 @@ private struct LesezeichenZeile: View {
                     .foregroundStyle(.secondary)
             }
             Text(lesezeichen.notiz ?? "Ohne Notiz")
-                .font(.footnote)
+                .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 2)
         .contentShape(.rect)
@@ -107,37 +97,89 @@ private struct LesezeichenZeile: View {
     }
 }
 
-extension View {
-    /// Fragt nach einer optionalen Notiz und setzt dann ein Lesezeichen an der aktuellen Stelle.
-    func lesezeichenSetzen(isPresented: Binding<Bool>, steuerung: Abspielsteuerung) -> some View {
-        modifier(LesezeichenDialog(offen: isPresented, steuerung: steuerung))
+/// Wofür das Notizfenster offen ist. Die Stelle steht beim Öffnen fest: Die Wiedergabe läuft weiter,
+/// während man die Notiz tippt.
+private enum Notizauftrag: Identifiable {
+    case setzen(stelle: TimeInterval)
+    case bearbeiten(Lesezeichen)
+
+    var id: UUID? {
+        if case let .bearbeiten(zeichen) = self { zeichen.id } else { nil }
+    }
+
+    var stelle: TimeInterval {
+        switch self {
+        case let .setzen(stelle): stelle
+        case let .bearbeiten(zeichen): zeichen.position
+        }
+    }
+
+    var bisher: String {
+        if case let .bearbeiten(zeichen) = self { zeichen.notiz ?? "" } else { "" }
     }
 }
 
-/// Hält die Stelle beim Öffnen fest: Die Wiedergabe läuft weiter, während man die Notiz tippt.
-private struct LesezeichenDialog: ViewModifier {
-    @Binding var offen: Bool
-    let steuerung: Abspielsteuerung
-    @State private var notiz = ""
-    @State private var stelle: TimeInterval = 0
+/// Die optionale Notiz eines Lesezeichens, mehrzeilig. Ein Fenster statt einer Abfrage, weil deren
+/// Felder nur eine Zeile haben.
+private struct Notizfenster: View {
+    let auftrag: Notizauftrag
+    let buch: Buch
+    let fertig: (String) -> Void
+    @State private var notiz: String
+    @FocusState private var tippt: Bool
+    @Environment(\.dismiss) private var schliessen
 
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: offen) { _, jetztOffen in
-                if jetztOffen { stelle = steuerung.position }
+    init(auftrag: Notizauftrag, buch: Buch, fertig: @escaping (String) -> Void) {
+        self.auftrag = auftrag
+        self.buch = buch
+        self.fertig = fertig
+        _notiz = State(initialValue: auftrag.bisher)
+    }
+
+    private var neu: Bool {
+        if case .setzen = auftrag { true } else { false }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("an der Stelle \(Zeitangabe.stelle(auftrag.stelle, in: buch))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                // Kein `TextField`: Dort schließt die Eingabetaste die Tastatur, statt umzubrechen.
+                TextEditor(text: $notiz)
+                    .focused($tippt)
+                    .accessibilityLabel("Notiz (optional)")
+                    .overlay(alignment: .topLeading) {
+                        if notiz.isEmpty {
+                            // Abstand wie der Text im `TextEditor`.
+                            Text("Notiz (optional)")
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 8)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
-            .alert("Lesezeichen setzen", isPresented: $offen) {
-                TextField("Notiz (optional)", text: $notiz)
-                Button("Abbrechen", role: .cancel) { notiz = "" }
-                Button("Setzen") {
-                    steuerung.lesezeichenSetzen(bei: stelle, notiz: notiz)
-                    notiz = ""
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .navigationTitle(neu ? "Lesezeichen" : "Notiz")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { schliessen() }
                 }
-                .keyboardShortcut(.defaultAction)
-            } message: {
-                if let buch = steuerung.buch {
-                    Text("an der Stelle \(Zeitangabe.stelle(stelle, in: buch))")
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(neu ? "Setzen" : "Sichern") {
+                        fertig(notiz)
+                        schliessen()
+                    }
                 }
             }
+        }
+        // Getipptes geht nicht durch versehentliches Herunterziehen verloren.
+        .interactiveDismissDisabled(notiz != auftrag.bisher)
+        .onAppear { tippt = true }
     }
 }
