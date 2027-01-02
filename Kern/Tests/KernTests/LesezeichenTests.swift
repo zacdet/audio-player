@@ -50,6 +50,23 @@ struct LesezeichenTests {
         #expect(daten.lesezeichen(für: effi).map(\.notiz) == ["zwei"])
     }
 
+    @Test("Die Notiz lässt sich ändern; Stelle, Datum und die anderen Lesezeichen bleiben")
+    func notizAendern() {
+        let eins = daten.setzeLesezeichen(bei: 100, notiz: "eins", erstellt: uhr.jetzt, für: effi)
+        let zwei = daten.setzeLesezeichen(bei: 200, notiz: "zwei", erstellt: uhr.jetzt, für: effi)
+
+        daten.setze(notiz: " Turnier ", von: eins, für: effi)
+
+        let lesezeichen = daten.lesezeichen(für: effi)
+        #expect(lesezeichen.map(\.id) == [eins.id, zwei.id])
+        #expect(lesezeichen.map(\.position) == [100, 200])
+        #expect(lesezeichen.map(\.erstellt) == [uhr.jetzt, uhr.jetzt])
+        #expect(lesezeichen.map(\.notiz) == ["Turnier", "zwei"])
+
+        daten.setze(notiz: "   ", von: eins, für: effi)
+        #expect(daten.lesezeichen(für: effi).map(\.notiz) == [nil, "zwei"])
+    }
+
     @Test("Ein Tipp auf ein Lesezeichen springt dorthin")
     func anspringen() {
         let steuerung = Abspielsteuerung(engine: engine, daten: daten, uhr: uhr)
@@ -105,7 +122,7 @@ struct LesezeichenErkennungTests {
         #expect(daten.lesezeichen(für: nachher).map(\.notiz) == ["Hier"])
     }
 
-    @Test("Lesezeichen überstehen einen Neustart mit SwiftData, auch nach Löschen")
+    @Test("Lesezeichen überstehen einen Neustart mit SwiftData, auch nach Löschen und Bearbeiten")
     func neustartMitSwiftData() throws {
         let ablage = temporaereAblage()
         defer { wegraeumen(ablage) }
@@ -118,11 +135,12 @@ struct LesezeichenErkennungTests {
         let weg = vorher.setzeLesezeichen(bei: 100, erstellt: am, für: effi)
         vorher.setzeLesezeichen(bei: 300, erstellt: am, für: effi)
         vorher.loesche(weg, für: effi)
+        vorher.setze(notiz: "Crampas", von: vorher.lesezeichen(für: effi)[1], für: effi)
 
         let nachher = Bibliotheksdaten(speicher: try SwiftDataSpeicher(ablage: ablage))
         let lesezeichen = nachher.lesezeichen(für: effi)
         #expect(lesezeichen.map(\.position) == [300, 700])
-        #expect(lesezeichen.map(\.notiz) == [nil, "Strand"])
+        #expect(lesezeichen.map(\.notiz) == [nil, "Crampas"])
         #expect(lesezeichen.map(\.erstellt) == [am, am])
         #expect(nachher.position(für: effi) == 900)
     }

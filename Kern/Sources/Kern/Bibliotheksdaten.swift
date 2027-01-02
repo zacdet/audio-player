@@ -315,6 +315,14 @@ public final class Bibliotheksdaten {
         return neu
     }
 
+    /// Ändert die Notiz eines Lesezeichens; eine leere zählt als keine.
+    public func setze(notiz: String?, von lesezeichen: Lesezeichen, für buch: Buch) {
+        aendere(buch) { daten in
+            guard let stelle = daten.lesezeichen.firstIndex(where: { $0.id == lesezeichen.id }) else { return }
+            daten.lesezeichen[stelle].notiz = Lesezeichen.bereinigt(notiz)
+        }
+    }
+
     public func loesche(_ lesezeichen: Lesezeichen, für buch: Buch) {
         aendere(buch) { $0.lesezeichen.removeAll { $0.id == lesezeichen.id } }
     }

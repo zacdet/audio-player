@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Kapitel und Lesezeichen des laufenden Buchs nach Mockup (Seite „Player“, „Kapitel und
 /// Lesezeichen“), umgeschaltet über ein Segment oben. Kapitel: gehörte grau, das aktuelle in der
-/// Akzentfarbe. Lesezeichen: Stelle, Datum und Notiz; Wischen löscht. Ein Tipp springt hin.
+/// Akzentfarbe. Lesezeichen: Stelle, Datum und Notiz; Wischen löscht,
+/// langes Drücken bearbeitet. Ein Tipp springt hin.
 struct Kapitelliste: View {
     let steuerung: Abspielsteuerung
     @State var tab: Tab = .kapitel
