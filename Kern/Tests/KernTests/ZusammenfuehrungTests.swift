@@ -90,6 +90,24 @@ struct ZusammenfuehrungTests {
         #expect(ergebnis.lesezeichen == [links, gemeinsam, rechts])
     }
 
+    @Test("Dasselbe Lesezeichen mit verschiedener Notiz: Es gilt die zuletzt geänderte, auch eine gelöschte")
+    func geaenderteNotiz() {
+        let id = UUID()
+        func fassung(_ notiz: String?, am zeit: Date?) -> Fassung<Buchdaten> {
+            let zeichen = Lesezeichen(id: id, position: 50, notiz: notiz, erstellt: tag(1))
+            return Fassung(Buchdaten(kennung: weg, lesezeichen: [zeichen]), geaendert: zeit)
+        }
+        func notizen(_ fassungen: [Fassung<Buchdaten>]) -> Set<[String?]> {
+            Set(reihenfolgen(fassungen).map { Buchdaten.zusammengefuehrt($0).lesezeichen.map(\.notiz) })
+        }
+
+        #expect(notizen([fassung("A", am: tag(1)), fassung("Z", am: tag(5))]) == [["Z"]])
+        #expect(notizen([fassung("Z", am: tag(1)), fassung("A", am: tag(5))]) == [["A"]])
+        #expect(notizen([fassung("Z", am: nil), fassung(nil, am: tag(5))]) == [[nil]])
+        // Gleiche Zeiten: Welche gilt, ist egal, aber überall dieselbe.
+        #expect(notizen([fassung("A", am: tag(5)), fassung("Z", am: tag(5))]).count == 1)
+    }
+
     @Test("Das Ergebnis hängt nicht von der Reihenfolge ab, auch bei gleichen Zeiten")
     func reihenfolgeEgalBuecher() {
         let fassungen = [

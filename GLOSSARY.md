@@ -65,7 +65,7 @@ Wie schnell ein Buch abgespielt wird, von 0,5× bis 3,0×; die Tonhöhe bleibt g
 _Avoid_: Geschwindigkeit, Rate
 
 **Lesezeichen**:
-Eine gemerkte Stelle in einem Buch, optional mit Notiz. Ein Tipp darauf springt dorthin.
+Eine gemerkte Stelle in einem Buch, optional mit Notiz. Ein Tipp darauf springt dorthin, langes Drücken öffnet ein Menü zum Ändern der Notiz und zum Löschen.
 _Avoid_: Markierung, Bookmark
 
 **Status**:

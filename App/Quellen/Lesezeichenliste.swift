@@ -1,18 +1,20 @@
 import Kern
 import SwiftUI
 
-/// Die Lesezeichen eines Buchs nach Position, darunter „Lesezeichen an aktueller Stelle“.
+/// Die Lesezeichen eines Buchs nach Position, darunter fest „Lesezeichen an aktueller Stelle“.
 struct LesezeichenListe: View {
     let steuerung: Abspielsteuerung
     let buch: Buch
     let gesprungen: () -> Void
     @State private var neuesOffen = false
+    @State private var bearbeitet: Lesezeichen?
+    @State private var notiz = ""
 
     var body: some View {
         let lesezeichen = steuerung.daten.lesezeichen(für: buch)
         List {
             if lesezeichen.isEmpty {
-                Text("Noch keine Lesezeichen. Setze eines im Player oder hier an der aktuellen Stelle.")
+                Text("Noch keine Lesezeichen. Setze hier eines an der aktuellen Stelle.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .listRowSeparator(.hidden)
@@ -26,11 +28,20 @@ struct LesezeichenListe: View {
                     LesezeichenZeile(buch: buch, lesezeichen: zeichen)
                 }
                 .swipeActions {
-                    Button("Löschen", role: .destructive) {
-                        steuerung.daten.loesche(zeichen, für: buch)
+                    Button("Löschen", role: .destructive) { loesche(zeichen) }
+                }
+                .contextMenu {
+                    // „…“: Es folgt eine Abfrage, wie bei „Umbenennen…“.
+                    Button("Notiz bearbeiten…", systemImage: "pencil") { bearbeite(zeichen) }
+                    Section {
+                        Button("Löschen", systemImage: "trash", role: .destructive) { loesche(zeichen) }
                     }
                 }
+                .accessibilityAction(named: "Notiz bearbeiten") { bearbeite(zeichen) }
             }
+        }
+        .listStyle(.plain)
+        .safeAreaInset(edge: .bottom) {
             Button {
                 neuesOffen = true
             } label: {
@@ -41,11 +52,31 @@ struct LesezeichenListe: View {
             .buttonStyle(.borderedProminent)
             .tint(.primary)
             .foregroundStyle(Color(.systemBackground))
-            .listRowSeparator(.hidden)
-            .padding(.top, 10)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(.background)
         }
-        .listStyle(.plain)
         .lesezeichenSetzen(isPresented: $neuesOffen, steuerung: steuerung)
+        .alert(
+            "Notiz bearbeiten", isPresented: Binding(get: { bearbeitet != nil }, set: { if !$0 { bearbeitet = nil } }),
+            presenting: bearbeitet
+        ) { zeichen in
+            TextField("Notiz (optional)", text: $notiz)
+            Button("Abbrechen", role: .cancel) {}
+            Button("Sichern") { steuerung.daten.setze(notiz: notiz, von: zeichen, für: buch) }
+                .keyboardShortcut(.defaultAction)
+        } message: { zeichen in
+            Text("an der Stelle \(Zeitangabe.stelle(zeichen.position, in: buch))")
+        }
+    }
+
+    private func bearbeite(_ zeichen: Lesezeichen) {
+        notiz = zeichen.notiz ?? ""
+        bearbeitet = zeichen
+    }
+
+    private func loesche(_ zeichen: Lesezeichen) {
+        steuerung.daten.loesche(zeichen, für: buch)
     }
 }
 

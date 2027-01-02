@@ -58,7 +58,8 @@ private func juenger<Inhalt>(_ links: Fassung<Inhalt>, _ rechts: Fassung<Inhalt>
 extension Buchdaten {
     /// Ein Buch aus allen seinen Einträgen (mindestens einem). Stelle und Status kommen aus dem zuletzt
     /// gehörten Eintrag. Tempo, Sterne und Korrekturen gelten je für sich, wie zuletzt geändert; ein
-    /// Eintrag ohne Angabe verdeckt keinen mit. Lesezeichen werden vereinigt.
+    /// Eintrag ohne Angabe verdeckt keinen mit. Lesezeichen werden vereinigt;
+    /// dasselbe mit verschiedener Notiz gilt wie zuletzt geändert.
     static func zusammengefuehrt(_ fassungen: [Fassung<Buchdaten>]) -> Buchdaten {
         precondition(!fassungen.isEmpty)
         // Lesezeichen haben keine feste Reihenfolge und dürfen den Gleichstand nicht entscheiden.
@@ -85,15 +86,18 @@ extension Buchdaten {
         let einordnung = geaendert.first { $0.korrektur.serie != nil || $0.korrektur.teil != nil }?.korrektur
         ergebnis.korrektur.serie = einordnung?.serie
         ergebnis.korrektur.teil = einordnung?.teil
-        ergebnis.lesezeichen = Lesezeichen.vereinigt(fassungen.flatMap(\.inhalt.lesezeichen))
+        ergebnis.lesezeichen = Lesezeichen.vereinigt(fassungen.flatMap { fassung in
+            fassung.inhalt.lesezeichen.map { Fassung($0, geaendert: fassung.geaendert) }
+        })
         return ergebnis
     }
 }
 
 extension Lesezeichen {
-    /// Jedes Lesezeichen einmal, nach Stelle.
-    static func vereinigt(_ alle: [Lesezeichen]) -> [Lesezeichen] {
-        Dictionary(alle.map { ($0.id, $0) }, uniquingKeysWith: { gleichstand($0, $1) ? $0 : $1 }).values.sorted {
+    /// Jedes Lesezeichen einmal, wie zuletzt geändert, nach Stelle. Es zählt die Zeit des Buchs, an dem
+    /// es hängt; eine eigene hat es nicht.
+    static func vereinigt(_ alle: [Fassung<Lesezeichen>]) -> [Lesezeichen] {
+        Dictionary(alle.map { ($0.inhalt.id, $0) }, uniquingKeysWith: { juenger($0, $1) ? $0 : $1 }).values.map(\.inhalt).sorted {
             ($0.position, $0.erstellt, $0.id.uuidString) < ($1.position, $1.erstellt, $1.id.uuidString)
         }
     }

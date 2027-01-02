@@ -64,7 +64,7 @@ Begriffe: [GLOSSARY.md](GLOSSARY.md).
   lückenlose Wiedergabe, Überblenden (Crossfade) 0–12 s in den Einstellungen, standardmäßig aus; nicht
   zwischen direkt aufeinanderfolgenden Titeln eines Albums. Nicht: Equalizer, Songtexte, Statistiken.
 - **Version 1, Hörbücher:** Tempo 0,5×–3,0× in 0,25-Schritten mit Vorschlägen 1×, 2×, 3×, pro Buch
-  gemerkt; Lesezeichen mit optionaler Notiz; Status neu / angefangen / gehört (automatisch, änderbar);
+  gemerkt; Lesezeichen mit optionaler, änderbarer Notiz; Status neu / angefangen / gehört (automatisch, änderbar);
   nach über einer Stunde Pause 10 s zurück. Kein Sleep-Timer in Version 1.
 - **Wischgesten (Musik):** In Titellisten fügt Wischen nach links den Titel zu einer Playlist hinzu,
   Wischen nach rechts hängt ihn an „Als Nächstes“ an.

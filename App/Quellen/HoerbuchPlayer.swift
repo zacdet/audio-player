@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Der Hörbuch-Player nach Mockup (Seite „Player“): Cover, Name, „Kapitel n von m“ öffnet die
 /// Kapitelliste, Buchbalken, Balken zum Spulen im aktuellen Kapitel, Kapitel vor/zurück, ±15/30 s
-/// und Play/Pause; unten „Tempo“ öffnet das Tempo-Fenster, „Lesezeichen“ setzt eines an der
-/// aktuellen Stelle; „…“ oben rechts ist das Menü des Buchs. Ausgabe kommt mit einem späteren Ticket.
+/// und Play/Pause; unten „Tempo“ öffnet das Tempo-Fenster, „Lesezeichen“ die Liste der
+/// Lesezeichen, in der man auch neue setzt; „…“ oben rechts ist das Menü des Buchs. Ausgabe kommt mit einem späteren Ticket.
 struct HoerbuchPlayer: View {
     let steuerung: Abspielsteuerung
     /// Alle Bücher, für „Zur Serie hinzufügen…“ im „…“-Menü.
@@ -12,7 +12,6 @@ struct HoerbuchPlayer: View {
     @Environment(\.dismiss) private var schliessen
     /// Welches Fenster über dem Player liegt.
     @State private var fenster: Fenster?
-    @State private var lesezeichenOffen = false
     private enum Fenster: Identifiable {
         case kapitel, lesezeichen, tempo
         var id: Self { self }
@@ -62,7 +61,7 @@ struct HoerbuchPlayer: View {
                     .accessibilityLabel(kapitelangabe)
                     .accessibilityHint("Öffnet die Kapitelliste")
                 } else if case let anzahl = steuerung.daten.lesezeichen(für: buch).count, anzahl > 0 {
-                    // Ohne Kapitelmarken gibt es keine Kapitelangabe; die Lesezeichen bleiben erreichbar.
+                    // Ohne Kapitelmarken gibt es keine Kapitelangabe; hier steht dann die Zahl der Lesezeichen.
                     Button {
                         fenster = .lesezeichen
                     } label: {
@@ -163,7 +162,7 @@ struct HoerbuchPlayer: View {
             .accessibilityLabel("Tempo \(Zeitangabe.tempo(steuerung.tempo))")
             .accessibilityHint("Öffnet die Tempo-Wahl")
             Button {
-                lesezeichenOffen = true
+                fenster = .lesezeichen
             } label: {
                 VStack(spacing: 4) {
                     Image(systemName: "bookmark")
@@ -179,13 +178,12 @@ struct HoerbuchPlayer: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Lesezeichen setzen")
-            .accessibilityHint("Setzt ein Lesezeichen an der aktuellen Stelle, optional mit Notiz")
+            .accessibilityLabel("Lesezeichen")
+            .accessibilityHint("Öffnet die Lesezeichen; dort setzt du auch neue")
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
         // Bei großer Schrift gibt das Cover nach, nicht diese Leiste.
         .fixedSize(horizontal: false, vertical: true)
-        .lesezeichenSetzen(isPresented: $lesezeichenOffen, steuerung: steuerung)
     }
 
     private func kopf(_ buch: Buch) -> some View {
