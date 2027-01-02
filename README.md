@@ -210,8 +210,11 @@ Speicherort, Playlist-Cover und die Einstellung „Linkshänder“ bleiben auf d
 Einmalig vor dem ersten Upload mit Sicherung, danach nach jeder Änderung am Datenmodell. Das macht ein
 Mensch, denn Container und Schema der Produktion lassen sich nicht mehr löschen:
 
-1. iPhone anschließen, dann `bash scripts/icloud/schema.sh <iPhone> <Team-ID>`. Das legt den Container
-   `iCloud.io.github.zacdet.audioplayer` und das Schema in der Entwicklungsumgebung an.
+1. iPhone anschließen und entsperren, dann `bash scripts/icloud/schema.sh <iPhone> <Team-ID>`. Das legt das
+   Schema in der Entwicklungsumgebung an. Beim ersten Mal meldet der Bau „doesn't match … icloud-container-identifiers“,
+   weil Xcode den Container nicht selbst anlegt: dann unter Identifiers den Container
+   `iCloud.io.github.zacdet.audioplayer` anlegen (Apple setzt „iCloud.“ selbst davor), ihn der App-ID
+   `io.github.zacdet.audioplayer.schema` zuordnen und das Skript erneut starten.
 2. [CloudKit Console](https://icloud.developer.apple.com) → Container → „Schema“, „Record Types“: Es gibt
    acht Typen, die mit `CD_Gespeichert…` beginnen, bei `CD_GespeicherteBuchdaten` mit dem Feld
    `CD_geaendert`.
